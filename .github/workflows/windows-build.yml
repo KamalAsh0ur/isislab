@@ -30,11 +30,14 @@ jobs:
     - name: Setup MSVC & CMake
       uses: ilammy/msvc-dev-cmd@v1
 
+    - name: Install C++ Dependencies
+      run: vcpkg install sqlite3:x64-windows openssl:x64-windows
+
     - name: Configure CMake
       run: |
         mkdir build
         cd build
-        cmake .. -DCMAKE_BUILD_TYPE=Release
+        cmake .. -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE=C:/vcpkg/scripts/buildsystems/vcpkg.cmake
 
     - name: Build Backend
       run: |
