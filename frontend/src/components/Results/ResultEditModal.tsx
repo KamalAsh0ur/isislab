@@ -28,6 +28,9 @@ export const ResultEditModal = ({ isOpen, onClose, result, onSuccess }: ResultEd
     status: 'PENDING' as TestResult['status'],
     measured_by: '',
     comment: '',
+    reviewed_by: '',
+    notes: '',
+    parameter: '',
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -98,7 +101,7 @@ export const ResultEditModal = ({ isOpen, onClose, result, onSuccess }: ResultEd
     }
   };
 
-  const handleChange = (field: keyof typeof formData, value: string) => {
+  const handleChange = (field: keyof typeof formData, value: string | number) => {
     if (field === 'flag') setFlagManuallySet(true);
     setFormData((prev) => ({ ...prev, [field]: value }));
   };

@@ -91,7 +91,7 @@ export const getOrderById = async (id: string): Promise<Order> => {
   return transformOrder(response.data.data);
 };
 
-export const createOrder = async (order: Omit<Order, 'id' | 'requested_date' | 'completed_date'>): Promise<Order> => {
+export const createOrder = async (order: Partial<Order>): Promise<Order> => {
   const response = await api.post<{ data: BackendOrder }>('/orders', order);
   return transformOrder(response.data.data);
 };

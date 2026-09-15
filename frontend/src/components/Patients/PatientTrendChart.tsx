@@ -9,11 +9,11 @@ import {
   ResponsiveContainer,
   Legend
 } from 'recharts';
-import type { Result } from '../../types/result';
+import type { TestResult } from '../../types/result';
 import { formatDate } from '../../utils/formatters';
 
 interface PatientTrendChartProps {
-  results: Result[];
+  results: TestResult[];
   parameter: string;
 }
 
