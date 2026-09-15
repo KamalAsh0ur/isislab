@@ -34,10 +34,14 @@ public:
   TestDefinition();
   TestDefinition(const std::string &code, const std::string &nameAr,
                  const std::string &nameEn);
+  TestDefinition(const std::string &code, const std::string &nameAr,
+                 const std::string &nameEn, const std::string &shortName,
+                 const std::string &category, const std::string &department);
   ~TestDefinition() = default;
 
   int getId() const { return id_; }
   const std::string &getTestCode() const { return testCode_; }
+  const std::string &getCode() const { return testCode_; }
   const std::string &getNameAr() const { return nameAr_; }
   const std::string &getNameEn() const { return nameEn_; }
   const std::string &getUnit() const { return unit_; }
