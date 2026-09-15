@@ -25,6 +25,15 @@ TestResult::TestResult(const std::string &resultId, int orderId,
       reviewedBy_(""), validatedDate_(0), validatedBy_(""), releasedDate_(0),
       releasedBy_(""), comment_("") {}
 
+TestResult::TestResult(const std::string &resultId, int orderId,
+                       const std::string &testParameter)
+    : id_(0), resultId_(resultId), orderId_(orderId),
+      testDefinitionId_(0), value_(""), unit_(""), referenceRange_(""),
+      referenceLow_(0.0), referenceHigh_(0.0), status_(Status::PENDING),
+      flag_(Flag::UNDEFINED), measuredDate_(0), measuredBy_(""), reviewedDate_(0),
+      reviewedBy_(""), validatedDate_(0), validatedBy_(""), releasedDate_(0),
+      releasedBy_(""), comment_(""), testParameter_(testParameter) {}
+
 // Status-Hilfsfunktionen
 std::string TestResult::getStatusString() const {
   return statusToString(status_);

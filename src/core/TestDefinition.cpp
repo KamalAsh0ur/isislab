@@ -28,5 +28,12 @@ TestDefinition::TestDefinition(const std::string &code, const std::string &nameA
       turnaroundTimeMins_(0), isActive_(true), resultType_("NUMERIC"),
       decimalPrecision_(2) {}
 
+TestDefinition::TestDefinition(const std::string &code, const std::string &nameAr,
+                               const std::string &nameEn, const std::string &shortName,
+                               const std::string &category, const std::string &department)
+    : id_(0), testCode_(code), nameAr_(nameAr), nameEn_(nameEn),
+      department_(department), turnaroundTimeMins_(0), isActive_(true),
+      resultType_("NUMERIC"), decimalPrecision_(2) {}
+
 } // namespace core
 } // namespace opensylab

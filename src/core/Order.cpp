@@ -27,8 +27,6 @@ Order::Order(const std::string &orderId, const std::string &sampleId,
       status_(Status::REQUESTED), priority_(Priority::NORMAL),
       requestedDate_(std::time(nullptr)), completedDate_(0), requestedBy_(""),
       notes_("") {}
-      requestedDate_(std::time(nullptr)), completedDate_(0), requestedBy_(""),
-      notes_("") {}
 
 // Status-Hilfsfunktionen
 std::string Order::getStatusString() const { return statusToString(status_); }

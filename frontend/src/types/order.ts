@@ -9,6 +9,9 @@ export interface OrderItem {
 export interface Order {
   id: number;
   order_id: string;
+  sample_id: string;
+  test_type: string;
+  test_definition_id: number;
   visit_id: number;
   patient_id: number;
   price: number;

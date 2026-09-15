@@ -44,6 +44,9 @@ public:
   TestResult();
   TestResult(const std::string &resultId, int orderId,
              int testDefinitionId);
+  // Legacy constructor (used by tests): 3rd arg is testParameter string
+  TestResult(const std::string &resultId, int orderId,
+             const std::string &testParameter);
 
   // Destruktor
   ~TestResult() = default;
@@ -69,6 +72,7 @@ public:
   std::time_t getReleasedDate() const { return releasedDate_; }
   const std::string &getReleasedBy() const { return releasedBy_; }
   const std::string &getComment() const { return comment_; }
+  const std::string &getTestParameter() const { return testParameter_; } // deprecated
 
   // Setter
   void setId(int id) { id_ = id; }
@@ -91,6 +95,7 @@ public:
   void setReleasedDate(std::time_t date) { releasedDate_ = date; }
   void setReleasedBy(const std::string &user) { releasedBy_ = user; }
   void setComment(const std::string &comment) { comment_ = comment; }
+  void setTestParameter(const std::string &param) { testParameter_ = param; } // deprecated
 
   // Hilfsfunktionen für Status
   std::string getStatusString() const;
@@ -128,6 +133,7 @@ private:
   std::time_t releasedDate_;   // Freigabedatum
   std::string releasedBy_;     // Freigebender Benutzer
   std::string comment_;        // Kommentar
+  std::string testParameter_;   // Deprecated: old test name string
 };
 
 } // namespace core
