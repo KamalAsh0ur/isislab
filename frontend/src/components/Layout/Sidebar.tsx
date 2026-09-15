@@ -188,7 +188,7 @@ export const Sidebar = ({ isOpen, onClose }: SidebarProps) => {
 
   // RTL: active border on right; LTR: active border on left
   const borderSide = isRTL ? 'border-r-4' : 'border-l-4';
-  const borderActive = isRTL ? 'border-[#0055FF]' : 'border-[#0055FF]';
+  const borderActive = 'border-teal';
 
   const closeButtonPosition = isRTL
     ? 'md:hidden absolute top-3 left-3'
@@ -212,15 +212,15 @@ export const Sidebar = ({ isOpen, onClose }: SidebarProps) => {
       aria-current={isActive(item.path) ? 'page' : undefined}
       className={`group flex items-center px-5 py-3 text-sm font-medium transition-colors ${borderSide} ${
         isActive(item.path)
-          ? `text-white bg-gray-800 ${borderActive}`
-          : 'text-gray-400 hover:text-white hover:bg-gray-800 border-transparent'
+          ? `text-white bg-blue ${borderActive}`
+          : 'text-blue-100 hover:text-white hover:bg-blue border-transparent'
       }`}
     >
       <span
         className={`${iconMargin} ${
           isActive(item.path)
-            ? 'text-[#0055FF]'
-            : 'text-gray-500 group-hover:text-white transition-colors'
+            ? 'text-white'
+            : 'text-blue-200 group-hover:text-white transition-colors'
         }`}
       >
         {item.icon}
@@ -231,14 +231,14 @@ export const Sidebar = ({ isOpen, onClose }: SidebarProps) => {
 
   return (
     <aside
-      className={`${sidebarPosition} bg-[#1A1C20] border-gray-800 flex flex-col z-50 ${isRTL ? 'border-l' : 'border-r'}`}
+      className={`${sidebarPosition} bg-navy border-blue/20 flex flex-col z-50 ${isRTL ? 'border-l' : 'border-r'}`}
       aria-label={t('common.openNavigation')}
     >
       {/* Mobile close button */}
       <button
         onClick={onClose}
         aria-label={t('common.closeNavigation')}
-        className={`${closeButtonPosition} text-gray-400 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0055FF] rounded`}
+        className={`${closeButtonPosition} text-blue-200 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white rounded`}
       >
         <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
@@ -246,19 +246,19 @@ export const Sidebar = ({ isOpen, onClose }: SidebarProps) => {
       </button>
 
       {/* Header */}
-      <div className="flex flex-col items-center py-5 px-4 border-b border-gray-800 bg-[#15171a]">
+      <div className="flex flex-col items-center py-5 px-4 border-b border-blue/20 bg-navy">
         {/* Logo */}
         <img
-          src="/assets/brand-helix-core.png"
+          src="/assets/logo.png"
           alt={t('app.name')}
-          className="h-12 w-auto object-contain animate-reactor mb-2"
+          className="h-12 w-auto object-contain mb-2"
         />
         {/* Name */}
         <span className="font-['Inter'] font-bold text-lg tracking-tight text-white leading-tight">
           {t('app.name')}
         </span>
         {/* Version */}
-        <span className="mt-1 px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-[#0055FF]/20 text-[#3B82F6] border border-[#0055FF]/30 uppercase tracking-wide">
+        <span className="mt-1 px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-white/10 text-blue-100 border border-white/20 uppercase tracking-wide">
           v{import.meta.env.VITE_APP_VERSION}
         </span>
       </div>
@@ -280,10 +280,10 @@ export const Sidebar = ({ isOpen, onClose }: SidebarProps) => {
       </nav>
 
       {/* Language Switch */}
-      <div className="px-4 py-2 border-t border-gray-800">
+      <div className="px-4 py-2 border-t border-blue/20">
         <button
           onClick={handleLanguageSwitch}
-          className="w-full flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium text-gray-400 hover:text-white hover:bg-gray-800 rounded transition-colors"
+          className="w-full flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium text-blue-200 hover:text-white hover:bg-blue rounded transition-colors"
           title={t('settings.language')}
         >
           <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -294,20 +294,20 @@ export const Sidebar = ({ isOpen, onClose }: SidebarProps) => {
       </div>
 
       {/* User Footer */}
-      <div className="border-t border-gray-800 p-4 bg-[#15171a]">
+      <div className="border-t border-blue/20 p-4 bg-navy">
         <div className="flex items-center">
           <div className="flex-shrink-0">
-            <div className="h-8 w-8 rounded bg-gray-700 flex items-center justify-center text-white font-bold text-xs">
+            <div className="h-8 w-8 rounded bg-blue flex items-center justify-center text-white font-bold text-xs">
               {getUserInitials()}
             </div>
           </div>
           <div className={userInfoMargin}>
             <p className="text-sm font-medium text-white">{user?.username || 'User'}</p>
-            <p className="text-xs text-gray-500">{getRoleDisplay()}</p>
+            <p className="text-xs text-blue-200">{getRoleDisplay()}</p>
           </div>
           <button
             onClick={handleLogout}
-            className={`${logoutButtonMargin} text-gray-500 hover:text-white transition-colors`}
+            className={`${logoutButtonMargin} text-blue-200 hover:text-white transition-colors`}
             title={t('auth.logout')}
           >
             <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">

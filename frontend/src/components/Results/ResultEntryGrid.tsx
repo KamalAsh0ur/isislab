@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import type { TestResult } from '../../types/result';
 import { StatusBadge } from '../common/StatusBadge';
 import { RESULT_FLAGS } from '../../utils/constants';
+import { DynamicResultInput } from './DynamicResultInput';
 
 interface ResultEntryGridProps {
   results: TestResult[];
@@ -90,17 +91,13 @@ export const ResultEntryGrid: React.FC<ResultEntryGridProps> = ({ results, onSav
                   {result.test_definition_id}
                 </td>
                 <td className="whitespace-nowrap px-4 py-2 text-sm text-gray-500">
-                  <input
-                    ref={el => { if (el) inputRefs.current[`${idx}-value`] = el; }}
-                    type="text"
-                    className={`block w-24 rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ${
-                      isSaving ? 'ring-blue-300 bg-blue-50' : 'ring-gray-300 focus:ring-2 focus:ring-inset focus:ring-blue-600'
-                    } sm:text-sm sm:leading-6 text-right px-2 font-mono`}
+                  <DynamicResultInput
                     value={local.value}
-                    onChange={(e) => handleChange(result.result_id, 'value', e.target.value)}
+                    onChange={(val) => handleChange(result.result_id, 'value', val)}
                     onBlur={() => handleBlur(result.result_id)}
-                    onKeyDown={(e) => handleKeyDown(e, idx, 'value')}
+                    onKeyDown={(e) => handleKeyDown(e as any, idx, 'value')}
                     disabled={isSaving || result.status === 'VALIDATED'}
+                    isSaving={isSaving}
                   />
                 </td>
                 <td className="whitespace-nowrap px-4 py-2 text-sm text-gray-500 font-mono">

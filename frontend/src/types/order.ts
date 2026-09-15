@@ -1,9 +1,14 @@
+export interface OrderItem {
+  id?: number;
+  order_id?: number;
+  test_profile_id?: number;
+  test_definition_id?: number;
+  status: OrderStatus;
+}
+
 export interface Order {
   id: number;
   order_id: string;
-  sample_id: string;
-  test_type: string; // deprecated, use test_definition_id
-  test_definition_id: number;
   visit_id: number;
   patient_id: number;
   price: number;
@@ -13,6 +18,7 @@ export interface Order {
   completed_date: string;
   requested_by: string;
   notes: string;
+  items?: OrderItem[];
 }
 
 export type OrderStatus =

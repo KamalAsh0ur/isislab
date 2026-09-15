@@ -49,6 +49,10 @@ public:
   std::time_t getRegistrationDate() const { return registrationDate_; }
   std::time_t getUpdatedAt() const { return updatedAt_; }
 
+  int getOrderId() const { return orderId_; }
+  const std::string &getSpecimenType() const { return specimenType_; }
+  const std::string &getContainer() const { return container_; }
+
   // Setter
   void setId(int id) { id_ = id; }
   void setSampleId(const std::string &sampleId) { sampleId_ = sampleId; }
@@ -58,6 +62,10 @@ public:
   void setStatus(Status status) { status_ = status; }
   void setRegistrationDate(std::time_t date) { registrationDate_ = date; }
   void setUpdatedAt(std::time_t t) { updatedAt_ = t; }
+
+  void setOrderId(int id) { orderId_ = id; }
+  void setSpecimenType(const std::string &t) { specimenType_ = t; }
+  void setContainer(const std::string &c) { container_ = c; }
 
   // Hilfsfunktionen
   std::string getStatusString() const;
@@ -74,6 +82,10 @@ private:
   Status status_;                // Aktueller Status
   std::time_t registrationDate_; // Registrierungsdatum
   std::time_t updatedAt_ = 0;    // Zuletzt geändert
+
+  int orderId_ = 0;
+  std::string specimenType_;
+  std::string container_;
 };
 
 } // namespace core

@@ -11,18 +11,11 @@ export default {
         'mono': ['JetBrains Mono', 'Roboto Mono', 'Courier New', 'monospace'],
       },
       colors: {
-        'clinical': {
-          bg: '#F4F5F7',
-          surface: '#FFFFFF',
-          text: '#1A1C20',
-          secondary: '#5E6C84',
-          border: '#E2E8F0',
-          hover: '#FAFBFC',
-          blue: '#0055FF',
-          green: '#10B981',
-          biohazard: '#CCFF00',
-          critical: '#FF3B30',
-        },
+        'navy': '#083D91',
+        'blue': '#2E86F7',
+        'teal': '#00C2A8',
+        'light-bg': '#E8F4FF',
+        'dark-text': '#1F2937',
         'dark': {
           bg: '#0D0E12',
           surface: '#16181D',

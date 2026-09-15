@@ -19,12 +19,14 @@ ReferenceRange::Sex ReferenceRange::stringToSex(const std::string &s) {
 }
 
 TestDefinition::TestDefinition()
-    : id_(0), turnaroundTimeMins_(0), isActive_(true) {}
+    : id_(0), turnaroundTimeMins_(0), isActive_(true), resultType_("NUMERIC"),
+      decimalPrecision_(2) {}
 
 TestDefinition::TestDefinition(const std::string &code, const std::string &nameAr,
                                const std::string &nameEn)
     : id_(0), testCode_(code), nameAr_(nameAr), nameEn_(nameEn),
-      turnaroundTimeMins_(0), isActive_(true) {}
+      turnaroundTimeMins_(0), isActive_(true), resultType_("NUMERIC"),
+      decimalPrecision_(2) {}
 
 } // namespace core
 } // namespace opensylab

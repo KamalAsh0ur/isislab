@@ -45,6 +45,14 @@ public:
   int getTurnaroundTimeMins() const { return turnaroundTimeMins_; }
   bool isActive() const { return isActive_; }
 
+  const std::string &getResultType() const { return resultType_; }
+  const std::string &getSpecimenType() const { return specimenType_; }
+  const std::string &getContainer() const { return container_; }
+  const std::string &getMethod() const { return method_; }
+  int getDecimalPrecision() const { return decimalPrecision_; }
+  const std::string &getFormula() const { return formula_; }
+  const std::string &getReportTemplate() const { return reportTemplate_; }
+
   const std::vector<ReferenceRange> &getReferenceRanges() const { return referenceRanges_; }
   void addReferenceRange(const ReferenceRange &r) { referenceRanges_.push_back(r); }
   void clearReferenceRanges() { referenceRanges_.clear(); }
@@ -58,6 +66,14 @@ public:
   void setTurnaroundTimeMins(int mins) { turnaroundTimeMins_ = mins; }
   void setActive(bool active) { isActive_ = active; }
 
+  void setResultType(const std::string &type) { resultType_ = type; }
+  void setSpecimenType(const std::string &type) { specimenType_ = type; }
+  void setContainer(const std::string &container) { container_ = container; }
+  void setMethod(const std::string &method) { method_ = method; }
+  void setDecimalPrecision(int precision) { decimalPrecision_ = precision; }
+  void setFormula(const std::string &formula) { formula_ = formula; }
+  void setReportTemplate(const std::string &tmpl) { reportTemplate_ = tmpl; }
+
 private:
   int id_;
   std::string testCode_;
@@ -67,6 +83,14 @@ private:
   std::string department_;
   int turnaroundTimeMins_;
   bool isActive_;
+
+  std::string resultType_;
+  std::string specimenType_;
+  std::string container_;
+  std::string method_;
+  int decimalPrecision_;
+  std::string formula_;
+  std::string reportTemplate_;
 
   std::vector<ReferenceRange> referenceRanges_;
 };

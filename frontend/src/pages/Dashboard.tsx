@@ -151,7 +151,7 @@ export const Dashboard = () => {
       <Layout>
         <div className="flex items-center justify-center h-64">
           <div className="text-center">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
+            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-navy mx-auto"></div>
             <p className="mt-4 text-gray-600">Loading dashboard...</p>
           </div>
         </div>
@@ -172,70 +172,70 @@ export const Dashboard = () => {
       <div className="space-y-4">
         {warning && <ErrorBanner message={warning} />}
         {/* Header */}
-        <div className="border-b border-[#E2E8F0] pb-4">
-          <h1 className="text-2xl font-bold text-[#1A1C20] tracking-tight uppercase">System Overview</h1>
-          <p className="text-[#5E6C84] text-sm mt-1 font-mono">Real-time laboratory operations monitoring</p>
+        <div className="border-b border-blue/20 pb-4">
+          <h1 className="text-2xl font-bold text-dark-text tracking-tight uppercase">System Overview</h1>
+          <p className="text-blue text-sm mt-1 font-mono">Real-time laboratory operations monitoring</p>
         </div>
 
         {/* Primary Metrics */}
         <div className="grid grid-cols-5 gap-4">
-          <div className="bg-white border border-[#E2E8F0] p-6 hover:border-[#0055FF] transition-colors duration-150">
+          <div className="bg-light-bg border border-blue/20 p-6 hover:border-blue transition-colors duration-150">
             <div className="flex items-baseline justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-[#5E6C84]">Samples</span>
-              <span className="text-4xl font-mono font-bold text-[#1A1C20] tabular-nums">
+              <span className="text-xs font-bold uppercase tracking-wider text-blue">Samples</span>
+              <span className="text-4xl font-mono font-bold text-dark-text tabular-nums">
                 {String(stats?.samples.total || 0).padStart(3, '0')}
               </span>
             </div>
             {stats && stats.samples.by_status.length > 0 && (
-              <div className="mt-4 space-y-2 pt-4 border-t border-[#E2E8F0]">
+              <div className="mt-4 space-y-2 pt-4 border-t border-blue/20">
                 {stats.samples.by_status.slice(0, 3).map(s => (
                   <div key={s.status} className="flex justify-between items-center">
                     <span className={`px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider border ${getStatusColor(s.status)}`}>
                       {s.status.replace('_', ' ')}
                     </span>
-                    <span className="font-mono text-sm font-bold tabular-nums text-[#1A1C20]">{s.count}</span>
+                    <span className="font-mono text-sm font-bold tabular-nums text-dark-text">{s.count}</span>
                   </div>
                 ))}
               </div>
             )}
           </div>
 
-          <div className="bg-white border border-[#E2E8F0] p-6 hover:border-[#0055FF] transition-colors duration-150">
+          <div className="bg-white border border-blue/20 p-6 hover:border-blue transition-colors duration-150">
             <div className="flex items-baseline justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-[#5E6C84]">Orders</span>
-              <span className="text-4xl font-mono font-bold text-[#1A1C20] tabular-nums">
+              <span className="text-xs font-bold uppercase tracking-wider text-blue">Orders</span>
+              <span className="text-4xl font-mono font-bold text-dark-text tabular-nums">
                 {String(stats?.orders.total || 0).padStart(3, '0')}
               </span>
             </div>
             {stats && stats.orders.by_status.length > 0 && (
-              <div className="mt-4 space-y-2 pt-4 border-t border-[#E2E8F0]">
+              <div className="mt-4 space-y-2 pt-4 border-t border-blue/20">
                 {stats.orders.by_status.slice(0, 3).map(s => (
                   <div key={s.status} className="flex justify-between items-center">
                     <span className={`px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider border ${getStatusColor(s.status)}`}>
                       {s.status.replace('_', ' ')}
                     </span>
-                    <span className="font-mono text-sm font-bold tabular-nums text-[#1A1C20]">{s.count}</span>
+                    <span className="font-mono text-sm font-bold tabular-nums text-dark-text">{s.count}</span>
                   </div>
                 ))}
               </div>
             )}
           </div>
 
-          <div className="bg-white border border-[#E2E8F0] p-6 hover:border-[#0055FF] transition-colors duration-150">
+          <div className="bg-light-bg border border-blue/20 p-6 hover:border-blue transition-colors duration-150">
             <div className="flex items-baseline justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-[#5E6C84]">Results</span>
-              <span className="text-4xl font-mono font-bold text-[#1A1C20] tabular-nums">
+              <span className="text-xs font-bold uppercase tracking-wider text-blue">Results</span>
+              <span className="text-4xl font-mono font-bold text-dark-text tabular-nums">
                 {String(stats?.results.total || 0).padStart(3, '0')}
               </span>
             </div>
             {stats && stats.results.by_status.length > 0 && (
-              <div className="mt-4 space-y-2 pt-4 border-t border-[#E2E8F0]">
+              <div className="mt-4 space-y-2 pt-4 border-t border-blue/20">
                 {stats.results.by_status.slice(0, 3).map(s => (
                   <div key={s.status} className="flex justify-between items-center">
                     <span className={`px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider border ${getStatusColor(s.status)}`}>
                       {s.status.replace('_', ' ')}
                     </span>
-                    <span className="font-mono text-sm font-bold tabular-nums text-[#1A1C20]">{s.count}</span>
+                    <span className="font-mono text-sm font-bold tabular-nums text-dark-text">{s.count}</span>
                   </div>
                 ))}
               </div>
@@ -246,21 +246,21 @@ export const Dashboard = () => {
           <Link
             to="/results?flag=CRITICAL"
             title="View critical results"
-            className={`block p-6 border transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0055FF] ${
+            className={`block p-6 border transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue ${
             criticalCount > 0
               ? 'bg-red-50 border-red-300 hover:border-red-500'
-              : 'bg-white border-[#E2E8F0] hover:border-[#0055FF]'
+              : 'bg-white border-blue/20 hover:border-blue'
           }`}>
             <div className="flex items-baseline justify-between">
-              <span className={`text-xs font-bold uppercase tracking-wider ${criticalCount > 0 ? 'text-red-700' : 'text-[#5E6C84]'}`}>
+              <span className={`text-xs font-bold uppercase tracking-wider ${criticalCount > 0 ? 'text-red-700' : 'text-blue'}`}>
                 Critical
               </span>
-              <span className={`text-4xl font-mono font-bold tabular-nums ${criticalCount > 0 ? 'text-red-700' : 'text-[#1A1C20]'}`}>
+              <span className={`text-4xl font-mono font-bold tabular-nums ${criticalCount > 0 ? 'text-red-700' : 'text-dark-text'}`}>
                 {String(criticalCount).padStart(3, '0')}
               </span>
             </div>
             <div className="mt-4 pt-4 border-t border-opacity-30 border-current">
-              <p className={`text-xs font-mono ${criticalCount > 0 ? 'text-red-600' : 'text-[#5E6C84]'}`}>
+              <p className={`text-xs font-mono ${criticalCount > 0 ? 'text-red-600' : 'text-blue'}`}>
                 {criticalCount > 0 ? '⚠ CRITICAL results require immediate review' : 'No critical results'}
               </p>
             </div>
@@ -270,21 +270,21 @@ export const Dashboard = () => {
           <Link
             to="/inventory"
             title="View inventory"
-            className={`block p-6 border transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0055FF] ${
+            className={`block p-6 border transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue ${
             (stats?.low_stock_count ?? 0) > 0
               ? 'bg-orange-50 border-orange-300 hover:border-orange-500'
-              : 'bg-white border-[#E2E8F0] hover:border-[#0055FF]'
+              : 'bg-white border-blue/20 hover:border-blue'
           }`}>
             <div className="flex items-baseline justify-between">
-              <span className={`text-xs font-bold uppercase tracking-wider ${(stats?.low_stock_count ?? 0) > 0 ? 'text-orange-700' : 'text-[#5E6C84]'}`}>
+              <span className={`text-xs font-bold uppercase tracking-wider ${(stats?.low_stock_count ?? 0) > 0 ? 'text-orange-700' : 'text-blue'}`}>
                 Low Stock
               </span>
-              <span className={`text-4xl font-mono font-bold tabular-nums ${(stats?.low_stock_count ?? 0) > 0 ? 'text-orange-700' : 'text-[#1A1C20]'}`}>
+              <span className={`text-4xl font-mono font-bold tabular-nums ${(stats?.low_stock_count ?? 0) > 0 ? 'text-orange-700' : 'text-dark-text'}`}>
                 {String(stats?.low_stock_count ?? 0).padStart(3, '0')}
               </span>
             </div>
             <div className="mt-4 pt-4 border-t border-opacity-30 border-current">
-              <p className={`text-xs font-mono ${(stats?.low_stock_count ?? 0) > 0 ? 'text-orange-600' : 'text-[#5E6C84]'}`}>
+              <p className={`text-xs font-mono ${(stats?.low_stock_count ?? 0) > 0 ? 'text-orange-600' : 'text-blue'}`}>
                 {(stats?.low_stock_count ?? 0) > 0 ? '⚠ Items at or below reorder level' : 'Inventory healthy'}
               </p>
             </div>
@@ -294,8 +294,8 @@ export const Dashboard = () => {
         {/* Charts Section */}
         <div className="grid grid-cols-3 gap-4">
           {/* Sample Status Distribution */}
-          <div className="bg-white border border-[#E2E8F0] p-6">
-            <h2 className="text-xs font-bold uppercase tracking-wider text-[#5E6C84] mb-4">Sample Status</h2>
+          <div className="bg-white border border-blue/20 p-6">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-blue mb-4">Sample Status</h2>
             {sampleStatusChart.length > 0 ? (
               <ResponsiveContainer width="100%" height={160}>
                 <BarChart data={sampleStatusChart} margin={{ top: 0, right: 0, left: -20, bottom: 0 }}>
@@ -312,13 +312,13 @@ export const Dashboard = () => {
                 </BarChart>
               </ResponsiveContainer>
             ) : (
-              <p className="text-center text-[#5E6C84] font-mono text-xs py-8">NO DATA</p>
+              <p className="text-center text-blue font-mono text-xs py-8">NO DATA</p>
             )}
           </div>
 
           {/* Order Status Distribution */}
-          <div className="bg-white border border-[#E2E8F0] p-6">
-            <h2 className="text-xs font-bold uppercase tracking-wider text-[#5E6C84] mb-4">Order Status</h2>
+          <div className="bg-white border border-blue/20 p-6">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-blue mb-4">Order Status</h2>
             {orderStatusChart.length > 0 ? (
               <ResponsiveContainer width="100%" height={160}>
                 <BarChart data={orderStatusChart} margin={{ top: 0, right: 0, left: -20, bottom: 0 }}>
@@ -335,13 +335,13 @@ export const Dashboard = () => {
                 </BarChart>
               </ResponsiveContainer>
             ) : (
-              <p className="text-center text-[#5E6C84] font-mono text-xs py-8">NO DATA</p>
+              <p className="text-center text-blue font-mono text-xs py-8">NO DATA</p>
             )}
           </div>
 
           {/* Order Priority Distribution */}
-          <div className="bg-white border border-[#E2E8F0] p-6">
-            <h2 className="text-xs font-bold uppercase tracking-wider text-[#5E6C84] mb-4">Order Priority</h2>
+          <div className="bg-white border border-blue/20 p-6">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-blue mb-4">Order Priority</h2>
             {orderPriorityChart.length > 0 ? (
               <ResponsiveContainer width="100%" height={160}>
                 <BarChart data={orderPriorityChart} margin={{ top: 0, right: 0, left: -20, bottom: 0 }}>
@@ -358,45 +358,45 @@ export const Dashboard = () => {
                 </BarChart>
               </ResponsiveContainer>
             ) : (
-              <p className="text-center text-[#5E6C84] font-mono text-xs py-8">NO DATA</p>
+              <p className="text-center text-blue font-mono text-xs py-8">NO DATA</p>
             )}
           </div>
         </div>
 
         {/* Recent Activity Table */}
-        <div className="bg-white border border-[#E2E8F0]">
-          <div className="px-6 py-4 border-b border-[#E2E8F0]">
-            <h2 className="text-xs font-bold uppercase tracking-wider text-[#5E6C84]">Recent Samples</h2>
+        <div className="bg-white border border-blue/20">
+          <div className="px-6 py-4 border-b border-blue/20">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-blue">Recent Samples</h2>
           </div>
           {recentSamples.length === 0 ? (
             <div className="px-6 py-12 text-center">
-              <p className="text-[#5E6C84] font-mono text-sm">NO DATA AVAILABLE</p>
+              <p className="text-blue font-mono text-sm">NO DATA AVAILABLE</p>
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="min-w-full">
-                <thead className="bg-[#F4F5F7]">
+                <thead className="bg-light-bg">
                   <tr>
-                    <th className="px-6 py-3 text-left text-[10px] font-bold text-[#5E6C84] uppercase tracking-wider border-b border-[#E2E8F0]">Sample ID</th>
-                    <th className="px-6 py-3 text-left text-[10px] font-bold text-[#5E6C84] uppercase tracking-wider border-b border-[#E2E8F0]">Patient</th>
-                    <th className="px-6 py-3 text-left text-[10px] font-bold text-[#5E6C84] uppercase tracking-wider border-b border-[#E2E8F0]">Status</th>
-                    <th className="px-6 py-3 text-left text-[10px] font-bold text-[#5E6C84] uppercase tracking-wider border-b border-[#E2E8F0]">Created</th>
+                    <th className="px-6 py-3 text-left text-[10px] font-bold text-blue uppercase tracking-wider border-b border-blue/20">Sample ID</th>
+                    <th className="px-6 py-3 text-left text-[10px] font-bold text-blue uppercase tracking-wider border-b border-blue/20">Patient</th>
+                    <th className="px-6 py-3 text-left text-[10px] font-bold text-blue uppercase tracking-wider border-b border-blue/20">Status</th>
+                    <th className="px-6 py-3 text-left text-[10px] font-bold text-blue uppercase tracking-wider border-b border-blue/20">Created</th>
                   </tr>
                 </thead>
                 <tbody className="bg-white">
                   {recentSamples.map((sample, idx) => (
-                    <tr key={sample.id} className={`hover:bg-[#F4F5F7] transition-colors duration-100 ${idx % 2 === 1 ? 'bg-[#FAFBFC]' : ''}`}>
-                      <td className="px-6 py-2.5 whitespace-nowrap text-sm font-mono font-bold text-[#1A1C20] border-b border-[#E2E8F0]">{sample.sample_id}</td>
-                      <td className="px-6 py-2.5 whitespace-nowrap text-sm border-b border-[#E2E8F0]">
-                        <div className="font-medium text-[#1A1C20]">{sample.patient_name}</div>
-                        <div className="font-mono text-xs text-[#5E6C84]">{sample.patient_id}</div>
+                    <tr key={sample.id} className={`hover:bg-light-bg/50 transition-colors duration-100 ${idx % 2 === 1 ? 'bg-light-bg/20' : ''}`}>
+                      <td className="px-6 py-2.5 whitespace-nowrap text-sm font-mono font-bold text-dark-text border-b border-blue/20">{sample.sample_id}</td>
+                      <td className="px-6 py-2.5 whitespace-nowrap text-sm border-b border-blue/20">
+                        <div className="font-medium text-dark-text">{sample.patient_name}</div>
+                        <div className="font-mono text-xs text-blue">{sample.patient_id}</div>
                       </td>
-                      <td className="px-6 py-2.5 whitespace-nowrap border-b border-[#E2E8F0]">
+                      <td className="px-6 py-2.5 whitespace-nowrap border-b border-blue/20">
                         <span className={`px-2 py-1 text-[10px] font-bold uppercase tracking-wider border inline-block ${getStatusColor(sample.status)}`}>
                           {sample.status.replace('_', ' ')}
                         </span>
                       </td>
-                      <td className="px-6 py-2.5 whitespace-nowrap text-sm font-mono text-[#5E6C84] border-b border-[#E2E8F0]">
+                      <td className="px-6 py-2.5 whitespace-nowrap text-sm font-mono text-blue border-b border-blue/20">
                         {new Date(sample.created_at).toLocaleDateString('de-DE')}
                       </td>
                     </tr>

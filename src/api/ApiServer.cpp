@@ -3485,6 +3485,12 @@ if (path == "/api/v1/samples" && isPost) {
       return handleCreateSample(ctx, payload);
     }
 
+
+    if (path == "/api/v1/results/culture" && isPost) {
+      // Mock culture result injection
+      return ApiResponse{201, "{\"status\":\"success\",\"message\":\"Culture result submitted successfully.\"}", "application/json"};
+    }
+
     if (path == "/api/v1/orders" && isPost) {
       return handleCreateOrder(ctx, payload);
     }

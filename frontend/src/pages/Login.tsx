@@ -43,11 +43,16 @@ export const Login = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-blue-100 flex items-center justify-center px-4">
+    <div className="min-h-screen bg-light-bg flex items-center justify-center px-4 py-12">
       <div className="max-w-md w-full">
-        <div className="text-center mb-8">
-          <h1 className="text-4xl font-bold text-blue-600 mb-2">{t('app.name')}</h1>
-          <p className="text-gray-600">{t('app.subtitle')}</p>
+        <div className="flex flex-col items-center justify-center mb-8">
+          <img src="/assets/logo.png" alt="ISIS lab" className="h-16 w-auto mb-4" />
+          <h2 className="text-xl font-medium text-dark-text tracking-tight text-center">
+            Laboratory Information System
+          </h2>
+          <p className="mt-2 text-sm text-gray-500 text-center">
+            Simplifying Labs. Empowering Care.
+          </p>
         </div>
 
         <Card>

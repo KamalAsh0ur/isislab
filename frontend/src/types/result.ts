@@ -9,6 +9,7 @@ export interface TestResult {
   reference_range: string;
   reference_low: number;
   reference_high: number;
+  result_version?: number;
   flag: ResultFlag;
   status: ResultStatus;
   measured_date: number;
@@ -52,4 +53,29 @@ export interface ResultListResponse {
   total: number;
   limit: number;
   offset: number;
+}
+
+export interface Antibiogram {
+  id?: number;
+  organism_id?: number;
+  antibiotic_name: string;
+  mic: string;
+  susceptibility: 'S' | 'I' | 'R';
+}
+
+export interface Organism {
+  id?: number;
+  culture_id?: number;
+  organism_name: string;
+  colony_count: string;
+  antibiograms: Antibiogram[];
+}
+
+export interface CultureResult {
+  id?: number;
+  order_item_id: number;
+  specimen_id: number;
+  status: string;
+  comment: string;
+  organisms: Organism[];
 }

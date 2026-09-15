@@ -64,13 +64,13 @@ export const Header = ({ onMenuClick }: HeaderProps) => {
           type="button"
           onClick={onMenuClick}
           aria-label={t('common.openNavigation')}
-          className={`md:hidden ${isRTL ? 'ml-3' : 'mr-3'} text-gray-500 hover:text-[#0055FF] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0055FF] rounded`}
+          className={`md:hidden ${isRTL ? 'ml-3' : 'mr-3'} text-gray-500 hover:text-blue focus:outline-none focus-visible:ring-2 focus-visible:ring-blue rounded`}
         >
           <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6h16M4 12h16M4 18h16" />
           </svg>
         </button>
-        <Link to="/" aria-label={t('common.home')} className="hover:text-[#0055FF] transition-colors">
+        <Link to="/" aria-label={t('common.home')} className="hover:text-blue transition-colors">
           <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
           </svg>
@@ -83,7 +83,7 @@ export const Header = ({ onMenuClick }: HeaderProps) => {
       {/* Right Side: Search + Logout */}
       <div className={`flex items-center ${isRTL ? 'space-x-reverse space-x-4' : 'space-x-4'}`}>
         {/* Search Bar */}
-        <div className={`flex items-center border border-gray-300 rounded-sm px-3 py-1.5 w-64 gap-2 focus-within:border-[#0055FF] focus-within:ring-1 focus-within:ring-[#0055FF] bg-white`}>
+        <div className={`flex items-center border border-gray-300 rounded-sm px-3 py-1.5 w-64 gap-2 focus-within:border-blue focus-within:ring-1 focus-within:ring-blue bg-white`}>
           <svg className="h-4 w-4 text-gray-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
           </svg>

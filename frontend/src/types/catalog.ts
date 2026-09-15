@@ -19,6 +19,13 @@ export interface TestDefinition {
   department: string;
   turnaround_time_mins: number;
   is_active: boolean;
+  result_type?: 'NUMERIC' | 'TEXT' | 'QUALITATIVE' | 'CULTURE' | 'CALCULATED';
+  specimen_type?: string;
+  container?: string;
+  method?: string;
+  decimal_precision?: number;
+  formula?: string;
+  report_template?: string;
   reference_ranges?: ReferenceRange[];
 }
 
