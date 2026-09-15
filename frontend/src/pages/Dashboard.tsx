@@ -178,7 +178,7 @@ export const Dashboard = () => {
         </div>
 
         {/* Primary Metrics */}
-        <div className="grid grid-cols-4 gap-4">
+        <div className="grid grid-cols-5 gap-4">
           <div className="bg-white border border-[#E2E8F0] p-6 hover:border-[#0055FF] transition-colors duration-150">
             <div className="flex items-baseline justify-between">
               <span className="text-xs font-bold uppercase tracking-wider text-[#5E6C84]">Samples</span>
@@ -262,6 +262,30 @@ export const Dashboard = () => {
             <div className="mt-4 pt-4 border-t border-opacity-30 border-current">
               <p className={`text-xs font-mono ${criticalCount > 0 ? 'text-red-600' : 'text-[#5E6C84]'}`}>
                 {criticalCount > 0 ? '⚠ CRITICAL results require immediate review' : 'No critical results'}
+              </p>
+            </div>
+          </Link>
+
+          {/* Low Stock Alert Kachel */}
+          <Link
+            to="/inventory"
+            title="View inventory"
+            className={`block p-6 border transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0055FF] ${
+            (stats?.low_stock_count ?? 0) > 0
+              ? 'bg-orange-50 border-orange-300 hover:border-orange-500'
+              : 'bg-white border-[#E2E8F0] hover:border-[#0055FF]'
+          }`}>
+            <div className="flex items-baseline justify-between">
+              <span className={`text-xs font-bold uppercase tracking-wider ${(stats?.low_stock_count ?? 0) > 0 ? 'text-orange-700' : 'text-[#5E6C84]'}`}>
+                Low Stock
+              </span>
+              <span className={`text-4xl font-mono font-bold tabular-nums ${(stats?.low_stock_count ?? 0) > 0 ? 'text-orange-700' : 'text-[#1A1C20]'}`}>
+                {String(stats?.low_stock_count ?? 0).padStart(3, '0')}
+              </span>
+            </div>
+            <div className="mt-4 pt-4 border-t border-opacity-30 border-current">
+              <p className={`text-xs font-mono ${(stats?.low_stock_count ?? 0) > 0 ? 'text-orange-600' : 'text-[#5E6C84]'}`}>
+                {(stats?.low_stock_count ?? 0) > 0 ? '⚠ Items at or below reorder level' : 'Inventory healthy'}
               </p>
             </div>
           </Link>

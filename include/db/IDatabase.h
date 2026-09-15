@@ -2,9 +2,17 @@
 
 #include "core/AuditEntry.h"
 #include "core/Order.h"
+#include "core/Patient.h"
 #include "core/Sample.h"
+#include "core/TestDefinition.h"
+#include "core/TestProfile.h"
 #include "core/TestResult.h"
 #include "core/User.h"
+#include "core/Visit.h"
+#include "core/Report.h"
+#include "core/Invoice.h"
+#include "core/Payment.h"
+#include "core/InventoryItem.h"
 #include <ctime>
 #include <memory>
 #include <optional>
@@ -141,6 +149,81 @@ public:
   [[nodiscard]] virtual HealthStatus getHealthStatus() = 0;
 
   // -----------------------------------------------------------------------
+  // Patients
+  // -----------------------------------------------------------------------
+
+  [[nodiscard]] virtual bool createPatient(const core::Patient &patient,
+                                           const std::string &actor = "") = 0;
+  [[nodiscard]] virtual std::unique_ptr<core::Patient> getPatient(int id) = 0;
+  [[nodiscard]] virtual std::vector<std::unique_ptr<core::Patient>>
+  searchPatients(const std::string &query) = 0;
+  [[nodiscard]] virtual bool updatePatient(const core::Patient &patient,
+                                           const std::string &actor = "") = 0;
+
+  // -----------------------------------------------------------------------
+  // Visits
+  // -----------------------------------------------------------------------
+
+  [[nodiscard]] virtual bool createVisit(const core::Visit &visit,
+                                         const std::string &actor = "") = 0;
+  [[nodiscard]] virtual std::unique_ptr<core::Visit> getVisit(int id) = 0;
+  [[nodiscard]] virtual std::vector<std::unique_ptr<core::Visit>>
+  getVisitsByPatient(int patientId) = 0;
+  [[nodiscard]] virtual std::vector<std::unique_ptr<core::Visit>>
+  getVisitsByDateRange(std::time_t fromDate, std::time_t toDate) = 0;
+
+  // -----------------------------------------------------------------------
+  // Test Catalog
+  // -----------------------------------------------------------------------
+
+  [[nodiscard]] virtual bool createTestDefinition(const core::TestDefinition &testDef,
+                                                  const std::string &actor = "") = 0;
+  [[nodiscard]] virtual std::unique_ptr<core::TestDefinition> getTestDefinition(int id) = 0;
+  [[nodiscard]] virtual std::vector<std::unique_ptr<core::TestDefinition>>
+  getAllTestDefinitions() = 0;
+  [[nodiscard]] virtual bool updateTestDefinition(const core::TestDefinition &testDef,
+                                                  const std::string &actor = "") = 0;
+
+  [[nodiscard]] virtual bool createTestProfile(const core::TestProfile &profile,
+                                               const std::string &actor = "") = 0;
+  [[nodiscard]] virtual std::unique_ptr<core::TestProfile> getTestProfile(int id) = 0;
+  [[nodiscard]] virtual std::vector<std::unique_ptr<core::TestProfile>>
+  getAllTestProfiles() = 0;
+  [[nodiscard]] virtual bool updateTestProfile(const core::TestProfile &profile,
+                                               const std::string &actor = "") = 0;
+
+  // -----------------------------------------------------------------------
+  // Billing
+  // -----------------------------------------------------------------------
+
+  [[nodiscard]] virtual bool createInvoice(const core::Invoice &invoice,
+                                           const std::string &actor = "") = 0;
+  [[nodiscard]] virtual std::unique_ptr<core::Invoice> getInvoice(int id) = 0;
+  [[nodiscard]] virtual std::vector<std::unique_ptr<core::Invoice>>
+  getInvoicesByVisit(int visitId) = 0;
+  [[nodiscard]] virtual bool updateInvoice(const core::Invoice &invoice,
+                                           const std::string &actor = "") = 0;
+  [[nodiscard]] virtual bool createPayment(const core::Payment &payment,
+                                           const std::string &actor = "") = 0;
+  [[nodiscard]] virtual std::vector<std::unique_ptr<core::Payment>>
+  getPaymentsByInvoice(int invoiceId) = 0;
+
+  // -----------------------------------------------------------------------
+  // Inventory
+  // -----------------------------------------------------------------------
+
+  [[nodiscard]] virtual bool createInventoryItem(const core::InventoryItem &item,
+                                                 const std::string &actor = "") = 0;
+  [[nodiscard]] virtual std::unique_ptr<core::InventoryItem> getInventoryItem(int id) = 0;
+  [[nodiscard]] virtual std::vector<std::unique_ptr<core::InventoryItem>>
+  listInventoryItems() = 0;
+  [[nodiscard]] virtual bool updateInventoryItem(const core::InventoryItem &item,
+                                                 const std::string &actor = "") = 0;
+  [[nodiscard]] virtual bool deleteInventoryItem(int id,
+                                                 const std::string &actor = "") = 0;
+  [[nodiscard]] virtual int getLowStockCount() = 0;
+
+  // -----------------------------------------------------------------------
   // Samples
   // -----------------------------------------------------------------------
 
@@ -224,6 +307,23 @@ public:
                                                 const std::string &user) = 0;
   [[nodiscard]] virtual bool deleteTestResult(int id,
                                               const std::string &actor = "") = 0;
+
+  // -----------------------------------------------------------------------
+  // Reports
+  // -----------------------------------------------------------------------
+
+  [[nodiscard]] virtual bool
+  createReport(const core::Report &report,
+               const std::string &actor = "") = 0;
+  [[nodiscard]] virtual std::unique_ptr<core::Report>
+  getReport(int id) = 0;
+  [[nodiscard]] virtual std::vector<std::unique_ptr<core::Report>>
+  getReportsByEntity(core::Report::ReportType type, const std::string &entityId) = 0;
+  [[nodiscard]] virtual std::vector<std::unique_ptr<core::Report>>
+  listReports(std::optional<int> limit = std::nullopt,
+              std::optional<int> offset = std::nullopt) = 0;
+  [[nodiscard]] virtual int
+  getReportsCount() = 0;
 
   // -----------------------------------------------------------------------
   // Statistics
@@ -451,6 +551,13 @@ public:
   [[nodiscard]] virtual std::string getLastError() const = 0;
   [[nodiscard]] virtual bool hasError() const = 0;
   virtual void clearError() = 0;
+
+  // -----------------------------------------------------------------------
+  // Backup & Restore
+  // -----------------------------------------------------------------------
+
+  [[nodiscard]] virtual bool createBackup(const std::string &destPath) = 0;
+  [[nodiscard]] virtual bool restoreBackup(const std::string &srcPath) = 0;
 };
 
 } // namespace db

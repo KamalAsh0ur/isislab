@@ -2,16 +2,25 @@ export interface TestResult {
   id: number;
   result_id: string;
   order_id: string;
-  parameter: string;
+  test_definition_id: number;
+  test_parameter?: string;
   value: string;
   unit: string;
-  reference_min: string;
-  reference_max: string;
+  reference_range: string;
+  reference_low: number;
+  reference_high: number;
   flag: ResultFlag;
   status: ResultStatus;
+  measured_date: number;
+  measured_by: string;
+  comment: string;
+  // Review/Validation/Release tracking (ISO 15189)
+  reviewed_date: number;
   reviewed_by: string;
-  reviewed_date: string;
-  notes: string;
+  validated_date: number;
+  validated_by: string;
+  released_date: number;
+  released_by: string;
 }
 
 export type ResultFlag =
@@ -24,7 +33,9 @@ export type ResultFlag =
 export type ResultStatus =
   | 'PENDING'
   | 'ENTERED'
+  | 'REVIEWED'
   | 'VALIDATED'
+  | 'RELEASED'
   | 'REJECTED'
   | 'REPEATED';
 

@@ -33,11 +33,15 @@ target_link_libraries(opensylab_tests PRIVATE SQLite::SQLite3 OpenSSL::SSL OpenS
 
 # Quellcode-Dateien die getestet werden sollen
 target_sources(opensylab_tests PRIVATE
-    ${PROJECT_SOURCE_DIR}/src/core/Sample.cpp
-    ${PROJECT_SOURCE_DIR}/src/core/Order.cpp
-    ${PROJECT_SOURCE_DIR}/src/core/TestResult.cpp
     ${PROJECT_SOURCE_DIR}/src/core/AuditEntry.cpp
+    ${PROJECT_SOURCE_DIR}/src/core/Order.cpp
+    ${PROJECT_SOURCE_DIR}/src/core/Sample.cpp
+    ${PROJECT_SOURCE_DIR}/src/core/TestResult.cpp
     ${PROJECT_SOURCE_DIR}/src/core/User.cpp
+    ${PROJECT_SOURCE_DIR}/src/core/Patient.cpp
+    ${PROJECT_SOURCE_DIR}/src/core/Visit.cpp
+    ${PROJECT_SOURCE_DIR}/src/core/TestDefinition.cpp
+    ${PROJECT_SOURCE_DIR}/src/core/TestProfile.cpp
     ${PROJECT_SOURCE_DIR}/src/db/Database.cpp
     ${PROJECT_SOURCE_DIR}/src/api/ApiServer.cpp
     ${PROJECT_SOURCE_DIR}/src/api/TlsContext.cpp

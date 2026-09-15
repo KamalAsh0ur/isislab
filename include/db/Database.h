@@ -51,6 +51,70 @@ public:
   // Systemstatus
   [[nodiscard]] HealthStatus getHealthStatus() override;
 
+  // Patient-Operationen (CRUD)
+  [[nodiscard]] bool createPatient(const core::Patient &patient,
+                                   const std::string &actor = "") override;
+  [[nodiscard]] std::unique_ptr<core::Patient> getPatient(int id) override;
+  [[nodiscard]] std::vector<std::unique_ptr<core::Patient>>
+  searchPatients(const std::string &query) override;
+  [[nodiscard]] bool updatePatient(const core::Patient &patient,
+                                   const std::string &actor = "") override;
+
+  // Visit-Operationen (CRUD)
+  [[nodiscard]] bool createVisit(const core::Visit &visit,
+                                 const std::string &actor = "") override;
+  [[nodiscard]] std::unique_ptr<core::Visit> getVisit(int id) override;
+  [[nodiscard]] std::vector<std::unique_ptr<core::Visit>>
+  getVisitsByPatient(int patientId) override;
+  [[nodiscard]] std::vector<std::unique_ptr<core::Visit>>
+  getVisitsByDateRange(std::time_t fromDate, std::time_t toDate) override;
+
+  // TestCatalog-Operationen (CRUD)
+  [[nodiscard]] bool createTestDefinition(const core::TestDefinition &testDef,
+                                          const std::string &actor = "") override;
+  [[nodiscard]] std::unique_ptr<core::TestDefinition> getTestDefinition(int id) override;
+  [[nodiscard]] std::vector<std::unique_ptr<core::TestDefinition>>
+  getAllTestDefinitions() override;
+  [[nodiscard]] bool updateTestDefinition(const core::TestDefinition &testDef,
+                                          const std::string &actor = "") override;
+
+  [[nodiscard]] bool createTestProfile(const core::TestProfile &profile,
+                                       const std::string &actor = "") override;
+  [[nodiscard]] std::unique_ptr<core::TestProfile> getTestProfile(int id) override;
+  [[nodiscard]] std::vector<std::unique_ptr<core::TestProfile>>
+  getAllTestProfiles() override;
+  [[nodiscard]] bool updateTestProfile(const core::TestProfile &profile,
+                                       const std::string &actor = "") override;
+
+  // Billing Operations (CRUD)
+  [[nodiscard]] bool createInvoice(const core::Invoice &invoice,
+                                   const std::string &actor = "") override;
+  [[nodiscard]] std::unique_ptr<core::Invoice> getInvoice(int id) override;
+  [[nodiscard]] std::vector<std::unique_ptr<core::Invoice>>
+  getInvoicesByVisit(int visitId) override;
+  [[nodiscard]] bool updateInvoice(const core::Invoice &invoice,
+                                   const std::string &actor = "") override;
+
+  [[nodiscard]] bool createPayment(const core::Payment &payment,
+                                   const std::string &actor = "") override;
+  [[nodiscard]] std::vector<std::unique_ptr<core::Payment>>
+  getPaymentsByInvoice(int invoiceId) override;
+
+  // -----------------------------------------------------------------------
+  // Inventory
+  // -----------------------------------------------------------------------
+
+  [[nodiscard]] bool createInventoryItem(const core::InventoryItem &item,
+                                         const std::string &actor = "") override;
+  [[nodiscard]] std::unique_ptr<core::InventoryItem> getInventoryItem(int id) override;
+  [[nodiscard]] std::vector<std::unique_ptr<core::InventoryItem>>
+  listInventoryItems() override;
+  [[nodiscard]] bool updateInventoryItem(const core::InventoryItem &item,
+                                         const std::string &actor = "") override;
+  [[nodiscard]] bool deleteInventoryItem(int id,
+                                         const std::string &actor = "") override;
+  [[nodiscard]] int getLowStockCount() override;
+
   // Sample-Operationen (CRUD)
   [[nodiscard]] bool createSample(const core::Sample &sample,
                                   const std::string &actor = "") override;
@@ -121,6 +185,17 @@ public:
                                         const std::string &user) override;
   [[nodiscard]] bool deleteTestResult(int id,
                                       const std::string &actor = "") override;
+
+  // Report-Operationen
+  [[nodiscard]] bool createReport(const core::Report &report,
+                                  const std::string &actor = "") override;
+  [[nodiscard]] std::unique_ptr<core::Report> getReport(int id) override;
+  [[nodiscard]] std::vector<std::unique_ptr<core::Report>>
+  getReportsByEntity(core::Report::ReportType type, const std::string &entityId) override;
+  [[nodiscard]] std::vector<std::unique_ptr<core::Report>>
+  listReports(std::optional<int> limit = std::nullopt,
+              std::optional<int> offset = std::nullopt) override;
+  [[nodiscard]] int getReportsCount() override;
 
   // Statistik-Operationen
   [[nodiscard]] EntityStats
@@ -287,6 +362,13 @@ public:
                    const std::optional<std::string> &mfaCode = std::nullopt) override;
 
   [[nodiscard]] std::time_t getPasswordChangedAt(int userId) override;
+
+  // -----------------------------------------------------------------------
+  // Backup & Restore
+  // -----------------------------------------------------------------------
+
+  [[nodiscard]] bool createBackup(const std::string &destPath) override;
+  [[nodiscard]] bool restoreBackup(const std::string &srcPath) override;
 
   // Fehlerbehandlung
   std::string getLastError() const override {

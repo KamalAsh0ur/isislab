@@ -1,43 +1,31 @@
-# OpenSylab Frontend Dockerfile
-# Multi-stage build for optimized production image
+# Stage 1: Build the React application
+FROM node:18-alpine AS builder
 
-# Stage 1: Build stage
-FROM node:20-alpine AS builder
-
-# Set working directory
 WORKDIR /app
 
-# Copy package files
-COPY package.json package-lock.json ./
+# Copy package.json and package-lock.json
+COPY package*.json ./
 
 # Install dependencies
-RUN npm ci --only=production=false
+RUN npm ci
 
-# Copy source code
+# Copy the rest of the application code
 COPY . .
 
-# API URL (default: use nginx proxy)
-ARG VITE_API_URL=/api/v1
-ENV VITE_API_URL=${VITE_API_URL}
-
-# Build the application
+# Build for production
 RUN npm run build
 
-# Stage 2: Production stage with nginx
-FROM nginx:1.25-alpine
+# Stage 2: Serve with Nginx
+FROM nginx:alpine
 
-# Copy custom nginx configuration
-COPY nginx.conf /etc/nginx/conf.d/default.conf
-
-# Copy built files from builder stage
+# Copy built assets from builder
 COPY --from=builder /app/dist /usr/share/nginx/html
 
-# Expose port 80
+# Overwrite default nginx config to handle React router and proxy
+COPY nginx.conf /etc/nginx/conf.d/default.conf
+
+# Expose HTTP port
 EXPOSE 80
 
-# Health check
-HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
-    CMD wget --no-verbose --tries=1 --spider http://localhost/ || exit 1
-
-# Run nginx
+# Start Nginx
 CMD ["nginx", "-g", "daemon off;"]

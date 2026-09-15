@@ -1,7 +1,7 @@
 /* --- OPENSYLAB SYSTEM CORE v0.6 --- */
 /* Theme: Neo-Clinical Industrial     */
 
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+Arabic:wght@400;500;600;700&display=swap');
 
 @import "tailwindcss";
 
@@ -26,8 +26,9 @@
   --color-dark-surface: #16181D;
   --color-dark-text: #E0E0E0;
 
-  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+  --font-sans: "Inter", "Noto Sans Arabic", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", "Roboto Mono", ui-monospace, monospace;
+  --font-arabic: "Noto Sans Arabic", "Tajawal", "Inter", system-ui, sans-serif;
 }
 
 /* Data font aligns digits in columns (DESIGN.md §3 "Data is King"). */
@@ -61,7 +62,7 @@
 body {
     background-color: var(--bg-body);
     color: var(--text-primary);
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; /* KILL SERIFS */
+    font-family: 'Inter', 'Noto Sans Arabic', -apple-system, BlinkMacSystemFont, sans-serif; /* KILL SERIFS */
     margin: 0;
     padding: 0;
     -webkit-font-smoothing: antialiased;
@@ -690,4 +691,79 @@ button.primary:hover {
 .page-transition {
     /* Leicht verzögert, damit der Header zuerst da ist */
     animation: data-reveal 0.25s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+
+/* ============================================================================
+   RTL (Arabic) SUPPORT — SRS §5
+   Applied when <html dir="rtl"> is set by LocaleContext.
+   Uses CSS logical properties where possible.
+   ============================================================================ */
+
+/* --- RTL: Arabic font takes priority --- */
+[dir="rtl"] body {
+    font-family: 'Noto Sans Arabic', 'Tajawal', 'Inter', system-ui, sans-serif;
+    letter-spacing: 0; /* Arabic doesn't use tight tracking */
+}
+
+[dir="rtl"] h1, [dir="rtl"] h2, [dir="rtl"] h3, [dir="rtl"] h4, [dir="rtl"] h5 {
+    letter-spacing: 0;
+}
+
+/* --- RTL: Tables --- */
+[dir="rtl"] th {
+    text-align: right;
+}
+
+[dir="rtl"] td {
+    text-align: right;
+}
+
+[dir="rtl"] th:last-child,
+[dir="rtl"] td:last-child {
+    text-align: left; /* Actions column stays LTR-aligned in RTL */
+}
+
+/* --- RTL: Form inputs --- */
+[dir="rtl"] input[type="text"],
+[dir="rtl"] input[type="email"],
+[dir="rtl"] input[type="password"],
+[dir="rtl"] input[type="number"],
+[dir="rtl"] input[type="tel"],
+[dir="rtl"] textarea,
+[dir="rtl"] select {
+    text-align: right;
+}
+
+/* Numeric result values should always be LTR for readability */
+[dir="rtl"] input[type="number"],
+[dir="rtl"] .result-value,
+[dir="rtl"] .font-mono {
+    direction: ltr;
+    text-align: left;
+}
+
+/* --- RTL: Status badges mirror padding --- */
+[dir="rtl"] .status-badge {
+    direction: rtl;
+}
+
+/* --- RTL: Modal / dialog positioning --- */
+[dir="rtl"] .modal-actions {
+    flex-direction: row-reverse;
+}
+
+/* --- RTL: Pagination controls --- */
+[dir="rtl"] .pagination {
+    direction: rtl;
+}
+
+/* --- RTL: Toast notifications --- */
+[dir="rtl"] .toast-container {
+    left: 1rem;
+    right: auto;
+}
+
+[dir="ltr"] .toast-container {
+    right: 1rem;
+    left: auto;
 }

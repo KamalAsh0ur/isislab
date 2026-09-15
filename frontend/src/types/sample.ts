@@ -1,10 +1,23 @@
+export type SampleStatus = 
+  | 'ORDERED'
+  | 'COLLECTED'
+  | 'IN_TRANSIT'
+  | 'RECEIVED'
+  | 'REGISTERED'
+  | 'PROCESSING'
+  | 'IN_ANALYSIS'
+  | 'ANALYZED'
+  | 'VALIDATED'
+  | 'RELEASED'
+  | 'ARCHIVED';
+
 export interface Sample {
   id: number;
   sample_id: string;
   patient_id: string;
   patient_name: string;
   description: string;
-  status: 'REGISTERED' | 'IN_ANALYSIS' | 'ANALYZED' | 'VALIDATED' | 'ARCHIVED';
+  status: SampleStatus;
   created_at: string;
   updated_at: string;
 }

@@ -2,7 +2,8 @@ import { useState, useCallback, useEffect } from 'react';
 import type { FormEvent } from 'react';
 import { Input } from '../common/Input';
 import { Button } from '../common/Button';
-import { createSample } from '../../services/samples';
+import { createSample, generateBarcode } from '../../services/samples';
+import { BarcodePrinter } from './BarcodePrinter';
 import type { Sample } from '../../types/sample';
 import { SAMPLE_STATUSES } from '../../utils/constants';
 import { useBarcode } from '../../hooks/useBarcode';
@@ -25,9 +26,20 @@ export const SampleCreateModal = ({ isOpen, onClose, onSuccess }: SampleCreateMo
   const [error, setError] = useState('');
 
   const [showBarcodeScanner, setShowBarcodeScanner] = useState(false);
+  const [createdSampleId, setCreatedSampleId] = useState<string | null>(null);
+
   const handleChange = useCallback((field: keyof typeof formData, value: string) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
   }, []);
+
+  const handleGenerateBarcode = async () => {
+    try {
+      const code = await generateBarcode();
+      handleChange('sample_id', code);
+    } catch (err) {
+      console.error('Failed to generate barcode', err);
+    }
+  };
   const handleBarcodeDetected = useCallback((code: string) => {
     handleChange('sample_id', code);
     setShowBarcodeScanner(false);
@@ -41,6 +53,7 @@ export const SampleCreateModal = ({ isOpen, onClose, onSuccess }: SampleCreateMo
       setFormData({ sample_id: '', patient_id: '', patient_name: '', description: '', status: 'REGISTERED' });
       setError('');
       setShowBarcodeScanner(false);
+      setCreatedSampleId(null);
       stopScan();
     }
   }, [isOpen, stopScan]);
@@ -53,22 +66,14 @@ export const SampleCreateModal = ({ isOpen, onClose, onSuccess }: SampleCreateMo
     try {
       const newSample = await createSample(formData);
 
-      // Reset form
-      setFormData({
-        sample_id: '',
-        patient_id: '',
-        patient_name: '',
-        description: '',
-        status: 'REGISTERED',
-      });
+      // Store created ID to show printer
+      setCreatedSampleId(newSample.sample_id);
 
       // Call success callback
       if (onSuccess) {
         onSuccess(newSample);
       }
-
-      // Close modal
-      onClose();
+      // Note: Modal stays open to show barcode printer
     } catch (err: unknown) {
       console.error('[SampleCreate] Error creating sample:', err);
       let errorMessage = 'Failed to create sample. Please try again.';
@@ -113,6 +118,23 @@ export const SampleCreateModal = ({ isOpen, onClose, onSuccess }: SampleCreateMo
             </button>
           </div>
 
+          {createdSampleId ? (
+            <BarcodePrinter 
+              sampleId={createdSampleId} 
+              patientName={formData.patient_name} 
+              onClose={() => {
+                setCreatedSampleId(null);
+                setFormData({
+                  sample_id: '',
+                  patient_id: '',
+                  patient_name: '',
+                  description: '',
+                  status: 'REGISTERED',
+                });
+                onClose();
+              }} 
+            />
+          ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
             {error && (
               <div className="bg-red-50 border border-red-200 rounded p-4">
@@ -145,6 +167,14 @@ export const SampleCreateModal = ({ isOpen, onClose, onSuccess }: SampleCreateMo
                       </svg>
                     </button>
                   )}
+                  <button
+                    type="button"
+                    title="Generate Barcode"
+                    onClick={handleGenerateBarcode}
+                    className="px-3 py-2 border border-gray-300 rounded hover:bg-gray-50 transition-colors text-gray-600 font-mono text-sm"
+                  >
+                    Gen
+                  </button>
                 </div>
                 {!barcodeSupported && (
                   <p className="mt-1 text-xs text-gray-400">Barcode-Scanner nicht verfügbar — bitte manuell eingeben</p>
@@ -221,23 +251,15 @@ export const SampleCreateModal = ({ isOpen, onClose, onSuccess }: SampleCreateMo
             )}
 
             <div className="flex justify-end gap-3 pt-4 border-t border-gray-200">
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={onClose}
-                disabled={loading}
-              >
+              <Button type="button" variant="secondary" onClick={onClose} disabled={loading}>
                 Cancel
               </Button>
-              <Button
-                type="submit"
-                variant="primary"
-                disabled={loading || !formData.sample_id || !formData.patient_id || !formData.patient_name}
-              >
+              <Button type="submit" variant="primary" disabled={!formData.sample_id || !formData.patient_id || !formData.patient_name || loading}>
                 {loading ? 'Creating...' : 'Create Sample'}
               </Button>
             </div>
           </form>
+          )}
         </div>
       </div>
     </div>

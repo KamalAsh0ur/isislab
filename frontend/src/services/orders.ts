@@ -43,6 +43,10 @@ interface BackendOrder {
   completed_date?: number;
   requested_by?: string;
   notes?: string;
+  test_definition_id?: number;
+  visit_id?: number;
+  patient_id?: string;
+  price?: number;
 }
 
 const transformOrder = (backendOrder: BackendOrder): Order => {
@@ -59,6 +63,10 @@ const transformOrder = (backendOrder: BackendOrder): Order => {
       : '',
     requested_by: backendOrder.requested_by || '',
     notes: backendOrder.notes || '',
+    test_definition_id: backendOrder.test_definition_id || 0,
+    visit_id: backendOrder.visit_id,
+    patient_id: backendOrder.patient_id || '',
+    price: backendOrder.price || 0,
   };
 };
 

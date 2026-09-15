@@ -20,28 +20,34 @@ std::string Sample::getStatusString() const { return statusToString(status_); }
 
 std::string Sample::statusToString(Status status) {
   switch (status) {
-  case Status::REGISTERED:
-    return "REGISTERED";
-  case Status::IN_ANALYSIS:
-    return "IN_ANALYSIS";
-  case Status::ANALYZED:
-    return "ANALYZED";
-  case Status::VALIDATED:
-    return "VALIDATED";
-  case Status::ARCHIVED:
-    return "ARCHIVED";
-  default:
-    return "UNKNOWN";
+  case Status::ORDERED:     return "ORDERED";
+  case Status::COLLECTED:   return "COLLECTED";
+  case Status::IN_TRANSIT:  return "IN_TRANSIT";
+  case Status::RECEIVED:    return "RECEIVED";
+  case Status::REGISTERED:  return "REGISTERED";
+  case Status::PROCESSING:  return "PROCESSING";
+  case Status::IN_ANALYSIS: return "IN_ANALYSIS";
+  case Status::ANALYZED:    return "ANALYZED";
+  case Status::VALIDATED:   return "VALIDATED";
+  case Status::RELEASED:    return "RELEASED";
+  case Status::ARCHIVED:    return "ARCHIVED";
+  default:                  return "UNKNOWN";
   }
 }
 
 Sample::Status Sample::stringToStatus(const std::string &statusStr) {
   static const std::unordered_map<std::string, Status> statusMap = {
-      {"Erfasst", Status::REGISTERED},     {"REGISTERED", Status::REGISTERED},
+      {"ORDERED", Status::ORDERED},
+      {"COLLECTED", Status::COLLECTED},
+      {"IN_TRANSIT", Status::IN_TRANSIT},
+      {"RECEIVED", Status::RECEIVED},
+      {"Erfasst", Status::REGISTERED}, {"REGISTERED", Status::REGISTERED},
+      {"PROCESSING", Status::PROCESSING},
       {"In Analyse", Status::IN_ANALYSIS}, {"IN_ANALYSIS", Status::IN_ANALYSIS},
-      {"Analysiert", Status::ANALYZED},    {"ANALYZED", Status::ANALYZED},
-      {"Validiert", Status::VALIDATED},    {"VALIDATED", Status::VALIDATED},
-      {"Archiviert", Status::ARCHIVED},    {"ARCHIVED", Status::ARCHIVED},
+      {"Analysiert", Status::ANALYZED}, {"ANALYZED", Status::ANALYZED},
+      {"Validiert", Status::VALIDATED}, {"VALIDATED", Status::VALIDATED},
+      {"RELEASED", Status::RELEASED},
+      {"Archiviert", Status::ARCHIVED}, {"ARCHIVED", Status::ARCHIVED},
   };
 
   auto it = statusMap.find(statusStr);
@@ -54,10 +60,16 @@ Sample::Status Sample::stringToStatus(const std::string &statusStr) {
 
 bool Sample::isValidStatusString(const std::string &statusStr) {
   static const std::unordered_map<std::string, Status> m = {
+      {"ORDERED", Status::ORDERED},
+      {"COLLECTED", Status::COLLECTED},
+      {"IN_TRANSIT", Status::IN_TRANSIT},
+      {"RECEIVED", Status::RECEIVED},
       {"Erfasst", Status::REGISTERED}, {"REGISTERED", Status::REGISTERED},
+      {"PROCESSING", Status::PROCESSING},
       {"In Analyse", Status::IN_ANALYSIS}, {"IN_ANALYSIS", Status::IN_ANALYSIS},
       {"Analysiert", Status::ANALYZED}, {"ANALYZED", Status::ANALYZED},
       {"Validiert", Status::VALIDATED}, {"VALIDATED", Status::VALIDATED},
+      {"RELEASED", Status::RELEASED},
       {"Archiviert", Status::ARCHIVED}, {"ARCHIVED", Status::ARCHIVED},
   };
   return m.count(statusStr) > 0;

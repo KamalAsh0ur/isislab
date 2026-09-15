@@ -7,6 +7,7 @@ import { getSamples } from '../../services/samples';
 import type { Order } from '../../types/order';
 import type { Sample } from '../../types/sample';
 import { ORDER_PRIORITIES } from '../../utils/constants';
+import { TestPicker } from '../Catalog/TestPicker';
 
 interface OrderCreateModalProps {
   isOpen: boolean;
@@ -15,12 +16,16 @@ interface OrderCreateModalProps {
 }
 
 export const OrderCreateModal = ({ isOpen, onClose, onSuccess }: OrderCreateModalProps) => {
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState<Partial<Order>>({
     order_id: '',
     sample_id: '',
-    test_type: '',
-    status: 'REQUESTED' as Order['status'],
-    priority: 'NORMAL' as Order['priority'],
+    test_type: 'DEPRECATED',
+    test_definition_id: 0,
+    visit_id: 0,
+    patient_id: 0,
+    price: 0,
+    status: 'REQUESTED',
+    priority: 'NORMAL',
     requested_by: '',
     notes: '',
   });
@@ -33,7 +38,7 @@ export const OrderCreateModal = ({ isOpen, onClose, onSuccess }: OrderCreateModa
 
   useEffect(() => {
     if (!isOpen) {
-      setFormData({ order_id: '', sample_id: '', test_type: '', status: 'REQUESTED', priority: 'NORMAL', requested_by: '', notes: '' });
+      setFormData({ order_id: '', sample_id: '', test_type: 'DEPRECATED', test_definition_id: 0, visit_id: 0, patient_id: 0, price: 0, status: 'REQUESTED', priority: 'NORMAL', requested_by: '', notes: '' });
       setSampleSearch('');
       setError('');
       return;
@@ -61,7 +66,11 @@ export const OrderCreateModal = ({ isOpen, onClose, onSuccess }: OrderCreateModa
       setFormData({
         order_id: '',
         sample_id: '',
-        test_type: '',
+        test_type: 'DEPRECATED',
+        test_definition_id: 0,
+        visit_id: 0,
+        patient_id: 0,
+        price: 0,
         status: 'REQUESTED',
         priority: 'NORMAL',
         requested_by: '',
@@ -90,7 +99,7 @@ export const OrderCreateModal = ({ isOpen, onClose, onSuccess }: OrderCreateModa
 
   if (!isOpen) return null;
 
-  const canSubmit = !loading && formData.order_id && formData.sample_id && formData.test_type && formData.requested_by;
+  const canSubmit = !loading && formData.order_id && formData.sample_id && formData.test_definition_id && formData.requested_by;
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50 animate-backdrop">
@@ -172,14 +181,40 @@ export const OrderCreateModal = ({ isOpen, onClose, onSuccess }: OrderCreateModa
               </div>
             </div>
 
-            <Input
-              type="text"
-              label="Test Type *"
-              placeholder="e.g., Complete Blood Count"
-              value={formData.test_type}
-              onChange={(e) => handleChange('test_type', e.target.value)}
-              required
-            />
+            <div className="grid grid-cols-1 gap-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Test *
+                </label>
+                <TestPicker 
+                  selectedTestIds={formData.test_definition_id ? [formData.test_definition_id] : []}
+                  onSelectionChange={(ids) => handleChange('test_definition_id', ids.length ? ids[0] : 0)}
+                  singleSelect={true}
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <Input
+                type="number"
+                label="Visit ID"
+                value={formData.visit_id || ''}
+                onChange={(e) => handleChange('visit_id', parseInt(e.target.value) || 0)}
+              />
+              <Input
+                type="number"
+                label="Patient ID"
+                value={formData.patient_id || ''}
+                onChange={(e) => handleChange('patient_id', parseInt(e.target.value) || 0)}
+              />
+              <Input
+                type="number"
+                label="Price"
+                value={formData.price || ''}
+                onChange={(e) => handleChange('price', parseFloat(e.target.value) || 0)}
+                step="0.01"
+              />
+            </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>

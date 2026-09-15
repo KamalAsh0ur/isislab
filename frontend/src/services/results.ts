@@ -6,21 +6,23 @@ interface BackendResult {
   id: number;
   result_id: string;
   order_id: number;
+  test_definition_id?: number;
   test_parameter?: string;
-  parameter?: string;
   value: string;
   unit?: string;
   reference_range?: string;
   reference_low?: number;
   reference_high?: number;
-  min_value?: string;
-  max_value?: string;
   flag: string;
   status: string;
   measured_by?: string;
   measured_date?: number;
   reviewed_by?: string;
   reviewed_date?: number;
+  validated_by?: string;
+  validated_date?: number;
+  released_by?: string;
+  released_date?: number;
   comment?: string;
   notes?: string;
 }
@@ -29,12 +31,16 @@ const mapStatus = (backendStatus: string): TestResult['status'] => {
   const statusMap: Record<string, TestResult['status']> = {
     'Ausstehend': 'PENDING',
     'Eingegeben': 'ENTERED',
+    'Überprüft': 'REVIEWED',
     'Validiert': 'VALIDATED',
+    'Freigegeben': 'RELEASED',
     'Abgelehnt': 'REJECTED',
     'Wiederholung': 'REPEATED',
     'PENDING': 'PENDING',
     'ENTERED': 'ENTERED',
+    'REVIEWED': 'REVIEWED',
     'VALIDATED': 'VALIDATED',
+    'RELEASED': 'RELEASED',
     'REJECTED': 'REJECTED',
     'REPEATED': 'REPEATED',
   };
@@ -66,20 +72,24 @@ const transformResult = (backendResult: BackendResult): TestResult => {
     id: backendResult.id,
     result_id: backendResult.result_id,
     order_id: String(backendResult.order_id),
-    parameter: backendResult.test_parameter || backendResult.parameter || '',  // Backend uses "test_parameter"
+    test_definition_id: backendResult.test_definition_id || 0,
+    test_parameter: backendResult.test_parameter || '',
     value: backendResult.value || '',
     unit: backendResult.unit || '',
-    reference_min: backendResult.reference_low?.toString() || backendResult.min_value?.toString() || '',  // Backend uses "reference_low"
-    reference_max: backendResult.reference_high?.toString() || backendResult.max_value?.toString() || '',  // Backend uses "reference_high"
+    reference_range: backendResult.reference_range || '',
+    reference_low: backendResult.reference_low || 0,
+    reference_high: backendResult.reference_high || 0,
     flag: mapFlag(backendResult.flag),
     status: mapStatus(backendResult.status),
-    reviewed_by: backendResult.measured_by || backendResult.reviewed_by || '',  // Backend uses "measured_by"
-    reviewed_date: backendResult.measured_date
-      ? new Date(backendResult.measured_date * 1000).toISOString()
-      : backendResult.reviewed_date
-      ? new Date(backendResult.reviewed_date * 1000).toISOString()
-      : '',
-    notes: backendResult.comment || backendResult.notes || '',  // Backend uses "comment"
+    measured_by: backendResult.measured_by || '',
+    measured_date: backendResult.measured_date || 0,
+    comment: backendResult.comment || backendResult.notes || '',
+    reviewed_by: backendResult.reviewed_by || '',
+    reviewed_date: backendResult.reviewed_date || 0,
+    validated_by: backendResult.validated_by || '',
+    validated_date: backendResult.validated_date || 0,
+    released_by: backendResult.released_by || '',
+    released_date: backendResult.released_date || 0,
   };
 };
 
@@ -112,19 +122,20 @@ export const getResultById = async (id: string): Promise<TestResult> => {
   return transformResult(response.data.data);
 };
 
-export const createResult = async (result: Omit<TestResult, 'id' | 'reviewed_date'>): Promise<TestResult> => {
+export const createResult = async (result: Omit<TestResult, 'id' | 'measured_date' | 'reviewed_date' | 'reviewed_by' | 'validated_date' | 'validated_by' | 'released_date' | 'released_by'>): Promise<TestResult> => {
   const response = await api.post<{ data: BackendResult }>('/results', {
     result_id: result.result_id,
     order_id: (() => { const n = parseInt(result.order_id ?? '', 10); if (isNaN(n)) throw new Error('Invalid order_id'); return n; })(),
-    test_parameter: result.parameter,
+    test_definition_id: result.test_definition_id,
     value: result.value,
     unit: result.unit,
-    reference_low: result.reference_min,
-    reference_high: result.reference_max,
+    reference_low: result.reference_low,
+    reference_high: result.reference_high,
+    reference_range: result.reference_range,
     flag: result.flag,
     status: mapStatusToBackend(result.status || 'PENDING'),
-    measured_by: result.reviewed_by,
-    comment: result.notes,
+    measured_by: result.measured_by,
+    comment: result.comment,
   });
   return transformResult(response.data.data);
 };
@@ -136,18 +147,18 @@ export const updateResult = async (id: string, result: Partial<TestResult>): Pro
   if (result.order_id !== undefined) {
     const n = parseInt(result.order_id, 10);
     // Only send order_id if it is a numeric string (DB foreign key)
-    // Human-readable strings like "ORD-2024-001" are omitted — backend keeps existing value
     if (!isNaN(n)) updateData.order_id = n;
   }
-  if (result.parameter !== undefined) updateData.test_parameter = result.parameter;
+  if (result.test_definition_id !== undefined) updateData.test_definition_id = result.test_definition_id;
   if (result.value !== undefined) updateData.value = result.value;
   if (result.unit !== undefined) updateData.unit = result.unit;
-  if (result.reference_min !== undefined) updateData.reference_low = result.reference_min;
-  if (result.reference_max !== undefined) updateData.reference_high = result.reference_max;
+  if (result.reference_low !== undefined) updateData.reference_low = result.reference_low;
+  if (result.reference_high !== undefined) updateData.reference_high = result.reference_high;
+  if (result.reference_range !== undefined) updateData.reference_range = result.reference_range;
   if (result.flag !== undefined) updateData.flag = result.flag;
   if (result.status !== undefined) updateData.status = mapStatusToBackend(result.status);
-  if (result.reviewed_by !== undefined) updateData.measured_by = result.reviewed_by;
-  if (result.notes !== undefined) updateData.comment = result.notes;
+  if (result.measured_by !== undefined) updateData.measured_by = result.measured_by;
+  if (result.comment !== undefined) updateData.comment = result.comment;
 
   const response = await api.put<{ data: BackendResult }>(`/results/${id}`, updateData);
   return transformResult(response.data.data);
@@ -155,4 +166,33 @@ export const updateResult = async (id: string, result: Partial<TestResult>): Pro
 
 export const deleteResult = async (id: string): Promise<void> => {
   await api.delete(`/results/${id}`);
+};
+
+// ---------------------------------------------------------------------------
+// Result Lifecycle Transitions (ISO 15189)
+// ---------------------------------------------------------------------------
+
+export const reviewResult = async (resultId: string): Promise<TestResult> => {
+  const response = await api.post<{ data: BackendResult }>(`/results/${resultId}/review`);
+  return transformResult(response.data.data);
+};
+
+export const validateResult = async (resultId: string): Promise<TestResult> => {
+  const response = await api.post<{ data: BackendResult }>(`/results/${resultId}/validate`);
+  return transformResult(response.data.data);
+};
+
+export const releaseResult = async (resultId: string): Promise<TestResult> => {
+  const response = await api.post<{ data: BackendResult }>(`/results/${resultId}/release`);
+  return transformResult(response.data.data);
+};
+
+export const correctResult = async (resultId: string, correction: {
+  value?: string;
+  unit?: string;
+  comment?: string;
+  reason: string;
+}): Promise<TestResult> => {
+  const response = await api.post<{ data: BackendResult }>(`/results/${resultId}/correct`, correction);
+  return transformResult(response.data.data);
 };

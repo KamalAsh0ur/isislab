@@ -128,6 +128,89 @@ private:
   ApiResponse handleDeleteSample(const RouteContext &ctx) const;
   ApiResponse handleDeleteOrder(const RouteContext &ctx) const;
   ApiResponse handleDeleteResult(const RouteContext &ctx) const;
+  // Patients
+  ApiResponse handleListPatients(const RouteContext &ctx) const;
+  ApiResponse handleGetPatient(const RouteContext &ctx) const;
+  ApiResponse handleCreatePatient(
+      const RouteContext &ctx,
+      std::unordered_map<std::string, std::string> &payload) const;
+  ApiResponse handleUpdatePatient(
+      const RouteContext &ctx,
+      const std::unordered_map<std::string, std::string> &payload) const;
+
+  // Visits
+  ApiResponse handleListVisits(const RouteContext &ctx) const;
+  ApiResponse handleGetVisit(const RouteContext &ctx) const;
+  ApiResponse handleCreateVisit(
+      const RouteContext &ctx,
+      std::unordered_map<std::string, std::string> &payload) const;
+  ApiResponse handleUpdateVisit(
+      const RouteContext &ctx,
+      const std::unordered_map<std::string, std::string> &payload) const;
+
+  // Test Catalog
+  ApiResponse handleListTestDefinitions(const RouteContext &ctx) const;
+  ApiResponse handleGetTestDefinition(const RouteContext &ctx) const;
+  ApiResponse handleCreateTestDefinition(
+      const RouteContext &ctx,
+      std::unordered_map<std::string, std::string> &payload) const;
+  ApiResponse handleUpdateTestDefinition(
+      const RouteContext &ctx,
+      const std::unordered_map<std::string, std::string> &payload) const;
+
+  ApiResponse handleListTestProfiles(const RouteContext &ctx) const;
+  ApiResponse handleGetTestProfile(const RouteContext &ctx) const;
+  ApiResponse handleCreateTestProfile(
+      const RouteContext &ctx,
+      std::unordered_map<std::string, std::string> &payload) const;
+  ApiResponse handleUpdateTestProfile(
+      const RouteContext &ctx,
+      const std::unordered_map<std::string, std::string> &payload) const;
+
+  // Billing
+  ApiResponse handleCreateInvoice(
+      const RouteContext &ctx,
+      std::unordered_map<std::string, std::string> &payload) const;
+  ApiResponse handleGetInvoice(const RouteContext &ctx) const;
+  ApiResponse handleListInvoicesByVisit(const RouteContext &ctx) const;
+  ApiResponse handleListPaymentsByInvoice(const RouteContext &ctx) const;
+
+  // Reports
+  ApiResponse handleListReports(const RouteContext &ctx) const;
+  ApiResponse handleGetReport(const RouteContext &ctx) const;
+  ApiResponse handleCreateReport(
+      const RouteContext &ctx,
+      std::unordered_map<std::string, std::string> &payload) const;
+  ApiResponse handleListReportsByEntity(const RouteContext &ctx) const;
+
+  ApiResponse handleUpdateInvoice(
+      const RouteContext &ctx,
+      const std::unordered_map<std::string, std::string> &payload) const;
+  ApiResponse handleCreatePayment(
+      const RouteContext &ctx,
+      std::unordered_map<std::string, std::string> &payload) const;
+
+  // Result lifecycle transitions (ISO 15189)
+  ApiResponse handleReviewResult(const RouteContext &ctx) const;
+  ApiResponse handleValidateResult(const RouteContext &ctx) const;
+  ApiResponse handleReleaseResult(const RouteContext &ctx) const;
+  ApiResponse handleCorrectResult(
+      const RouteContext &ctx,
+      const std::unordered_map<std::string, std::string> &payload) const;
+
+  // System (Backup & Restore)
+  ApiResponse handleSystemBackup(const RouteContext &ctx) const;
+  ApiResponse handleSystemRestore(const RouteContext &ctx) const;
+
+  // Inventory
+  ApiResponse handleListInventory(const RouteContext &ctx) const;
+  ApiResponse handleCreateInventory(
+      const RouteContext &ctx,
+      std::unordered_map<std::string, std::string> &payload) const;
+  ApiResponse handleUpdateInventory(
+      const RouteContext &ctx,
+      std::unordered_map<std::string, std::string> &payload) const;
+  ApiResponse handleDeleteInventory(const RouteContext &ctx) const;
 
   // JWT validation helper
   std::optional<auth::JwtAuth::TokenPayload>

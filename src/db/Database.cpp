@@ -42,7 +42,7 @@ std::string maskPathForAudit(const std::string &path) {
   }
 }
 
-// RFC 4648 Base32 decode — standard authenticator apps encode TOTP secrets in Base32
+// RFC 4648 Base32 decode â€” standard authenticator apps encode TOTP secrets in Base32
 static std::string base32Decode(const std::string& input) {
   static const std::string kAlphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
   std::string output;
@@ -63,7 +63,7 @@ static std::string base32Decode(const std::string& input) {
   return output;
 }
 
-// RFC 4648 Base32 encode — used to generate otpauth:// enrollment URIs
+// RFC 4648 Base32 encode â€” used to generate otpauth:// enrollment URIs
 static std::string base32Encode(const std::vector<uint8_t>& data) {
   static const char* kAlphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
   std::string result;
@@ -158,7 +158,7 @@ int computeMfaCode(const std::string &secret, std::time_t now) {
   return code;
 }
 
-// RFC 6238 TOTP verification with ±1 time window tolerance (90 seconds total)
+// RFC 6238 TOTP verification with Â±1 time window tolerance (90 seconds total)
 // This accounts for clock drift and network latency
 
 std::string escapeCsvField(const std::string &value) {
@@ -330,6 +330,10 @@ std::unique_ptr<opensylab::core::Order> orderFromRow(sqlite3_stmt *stmt) {
       static_cast<std::time_t>(sqlite3_column_int64(stmt, 7)));
   order->setRequestedBy(columnText(stmt, 8));
   order->setNotes(columnText(stmt, 9));
+  order->setTestDefinitionId(sqlite3_column_int(stmt, 10));
+  order->setVisitId(sqlite3_column_int(stmt, 11));
+  order->setPatientId(sqlite3_column_int(stmt, 12));
+  order->setPrice(sqlite3_column_double(stmt, 13));
   return order;
 }
 
@@ -339,7 +343,7 @@ testResultFromRow(sqlite3_stmt *stmt) {
   result->setId(sqlite3_column_int(stmt, 0));
   result->setResultId(columnText(stmt, 1));
   result->setOrderId(sqlite3_column_int(stmt, 2));
-  result->setTestParameter(columnText(stmt, 3));
+  result->setTestDefinitionId(sqlite3_column_int(stmt, 3));
   result->setValue(columnText(stmt, 4));
   result->setUnit(columnText(stmt, 5));
   result->setReferenceRange(columnText(stmt, 6));
@@ -353,6 +357,12 @@ testResultFromRow(sqlite3_stmt *stmt) {
       static_cast<std::time_t>(sqlite3_column_int64(stmt, 11)));
   result->setMeasuredBy(columnText(stmt, 12));
   result->setComment(columnText(stmt, 13));
+  result->setReviewedDate(static_cast<std::time_t>(sqlite3_column_int64(stmt, 14)));
+  result->setReviewedBy(columnText(stmt, 15));
+  result->setValidatedDate(static_cast<std::time_t>(sqlite3_column_int64(stmt, 16)));
+  result->setValidatedBy(columnText(stmt, 17));
+  result->setReleasedDate(static_cast<std::time_t>(sqlite3_column_int64(stmt, 18)));
+  result->setReleasedBy(columnText(stmt, 19));
   return result;
 }
 
@@ -492,7 +502,7 @@ bool Database::open() {
 
   int rc = sqlite3_open(dbPath_.c_str(), &db_);
   if (rc != SQLITE_OK) {
-    setError("Kann Datenbank nicht öffnen: " +
+    setError("Kann Datenbank nicht Ã¶ffnen: " +
              std::string(sqlite3_errmsg(db_)));
     sqlite3_close(db_);
     db_ = nullptr;
@@ -504,7 +514,7 @@ bool Database::open() {
   // busy_timeout covers other processes / WAL checkpoints).
   sqlite3_busy_timeout(db_, 5000);
 
-  // WAL-Modus aktivieren für bessere Concurrency
+  // WAL-Modus aktivieren fÃ¼r bessere Concurrency
   char *walErrMsg = nullptr;
   rc = sqlite3_exec(db_, "PRAGMA journal_mode=WAL;", nullptr, nullptr,
                     &walErrMsg);
@@ -517,7 +527,7 @@ bool Database::open() {
     }
   }
 
-  // Foreign Key Constraints aktivieren (SQLite hat sie standardmäßig aus)
+  // Foreign Key Constraints aktivieren (SQLite hat sie standardmÃ¤ÃŸig aus)
   char *fkErrMsg = nullptr;
   rc = sqlite3_exec(db_, "PRAGMA foreign_keys = ON;", nullptr, nullptr,
                     &fkErrMsg);
@@ -532,7 +542,7 @@ bool Database::open() {
 
   isOpen_ = true;
 
-  LOG_INFO("Datenbank erfolgreich geöffnet: {}", dbPath_);
+  LOG_INFO("Datenbank erfolgreich geÃ¶ffnet: {}", dbPath_);
   return true;
 }
 
@@ -542,14 +552,15 @@ bool Database::open() {
 // ---------------------------------------------------------------------------
 
 // Returns true if `column` exists in `table` (uses PRAGMA table_info).
-// `table` must be a known internal table name — validated against a whitelist
+// `table` must be a known internal table name â€” validated against a whitelist
 // to prevent injection via future user-supplied migration SQL.
 static bool columnExists(sqlite3 *db, const std::string &table,
                           const std::string &column) {
   static constexpr const char* kAllowedTables[] = {
       "samples", "orders", "test_results", "audit_log", "users", "user_mfa",
       "roles", "role_permissions", "user_roles", "auth_config", "api_keys",
-      "user_sessions", "schema_migrations",
+      "user_sessions", "schema_migrations", "patients", "visits",
+      "test_definitions", "reference_ranges", "test_profiles", "profile_tests",
   };
   bool allowed = false;
   for (const char* t : kAllowedTables) {
@@ -635,7 +646,166 @@ const std::vector<Database::Migration> &Database::getMigrations() {
       {9, "Add blacklisted_tokens table for durable JWT revocation",
        "CREATE TABLE IF NOT EXISTS blacklisted_tokens "
        "(token TEXT NOT NULL PRIMARY KEY, expires_at INTEGER NOT NULL);"},
+      {10, "Add patients and visits tables, and visit_id to samples",
+       "CREATE TABLE IF NOT EXISTS patients ("
+       "    id INTEGER PRIMARY KEY AUTOINCREMENT,"
+       "    patient_id TEXT NOT NULL UNIQUE,"
+       "    name_ar TEXT,"
+       "    name_en TEXT,"
+       "    sex TEXT NOT NULL,"
+       "    date_of_birth TEXT,"
+       "    phone TEXT,"
+       "    address TEXT,"
+       "    referring_physician TEXT,"
+       "    notes TEXT,"
+       "    created_at INTEGER NOT NULL,"
+       "    updated_at INTEGER NOT NULL DEFAULT 0"
+       ");"
+       "CREATE INDEX IF NOT EXISTS idx_patient_id ON patients(patient_id);"
+       "CREATE INDEX IF NOT EXISTS idx_patient_name_ar ON patients(name_ar);"
+       "CREATE INDEX IF NOT EXISTS idx_patient_name_en ON patients(name_en);"
+       "CREATE INDEX IF NOT EXISTS idx_patient_phone ON patients(phone);"
+       "CREATE TABLE IF NOT EXISTS visits ("
+       "    id INTEGER PRIMARY KEY AUTOINCREMENT,"
+       "    visit_id TEXT NOT NULL UNIQUE,"
+       "    patient_id INTEGER NOT NULL,"
+       "    visit_date INTEGER NOT NULL,"
+       "    physician TEXT,"
+       "    notes TEXT,"
+       "    created_at INTEGER NOT NULL,"
+       "    updated_at INTEGER NOT NULL DEFAULT 0,"
+       "    FOREIGN KEY(patient_id) REFERENCES patients(id)"
+       ");"
+       "CREATE INDEX IF NOT EXISTS idx_visit_id ON visits(visit_id);"
+       "CREATE INDEX IF NOT EXISTS idx_visit_patient_id ON visits(patient_id);"
+       "CREATE INDEX IF NOT EXISTS idx_visit_date ON visits(visit_date);"
+       "ALTER TABLE samples ADD COLUMN visit_id INTEGER REFERENCES visits(id);"},
+      {11, "Add Test Catalog (Test Definitions, Profiles, Reference Ranges)",
+       "CREATE TABLE IF NOT EXISTS test_definitions ("
+       "    id INTEGER PRIMARY KEY AUTOINCREMENT,"
+       "    test_code TEXT NOT NULL UNIQUE,"
+       "    name_ar TEXT,"
+       "    name_en TEXT,"
+       "    unit TEXT,"
+       "    department TEXT,"
+       "    turnaround_time_mins INTEGER DEFAULT 0,"
+       "    is_active INTEGER NOT NULL DEFAULT 1"
+       ");"
+       "CREATE TABLE IF NOT EXISTS reference_ranges ("
+       "    id INTEGER PRIMARY KEY AUTOINCREMENT,"
+       "    test_id INTEGER NOT NULL,"
+       "    sex TEXT NOT NULL,"
+       "    min_age_days INTEGER NOT NULL DEFAULT 0,"
+       "    max_age_days INTEGER NOT NULL DEFAULT 36500,"
+       "    low_normal REAL DEFAULT 0,"
+       "    high_normal REAL DEFAULT 0,"
+       "    low_critical REAL DEFAULT 0,"
+       "    high_critical REAL DEFAULT 0,"
+       "    FOREIGN KEY(test_id) REFERENCES test_definitions(id)"
+       ");"
+       "CREATE INDEX IF NOT EXISTS idx_refrange_testid ON reference_ranges(test_id);"
+       "CREATE TABLE IF NOT EXISTS test_profiles ("
+       "    id INTEGER PRIMARY KEY AUTOINCREMENT,"
+       "    profile_code TEXT NOT NULL UNIQUE,"
+       "    name_ar TEXT,"
+       "    name_en TEXT,"
+       "    is_active INTEGER NOT NULL DEFAULT 1"
+       ");"
+       "CREATE TABLE IF NOT EXISTS profile_tests ("
+       "    profile_id INTEGER NOT NULL,"
+       "    test_id INTEGER NOT NULL,"
+       "    PRIMARY KEY(profile_id, test_id),"
+       "    FOREIGN KEY(profile_id) REFERENCES test_profiles(id),"
+       "    FOREIGN KEY(test_id) REFERENCES test_definitions(id)"
+       ");"},
+      {12, "Add Billing (invoices, payments, order pricing)",
+       "CREATE TABLE IF NOT EXISTS invoices ("
+       "    id INTEGER PRIMARY KEY AUTOINCREMENT,"
+       "    invoice_number TEXT NOT NULL UNIQUE,"
+       "    visit_id INTEGER NOT NULL,"
+       "    subtotal REAL NOT NULL DEFAULT 0.0,"
+       "    discount_type TEXT NOT NULL DEFAULT 'NONE',"
+       "    discount_value REAL NOT NULL DEFAULT 0.0,"
+       "    net_total REAL NOT NULL DEFAULT 0.0,"
+       "    paid REAL NOT NULL DEFAULT 0.0,"
+       "    balance REAL NOT NULL DEFAULT 0.0,"
+       "    status TEXT NOT NULL DEFAULT 'DRAFT',"
+       "    created_at INTEGER NOT NULL,"
+       "    FOREIGN KEY(visit_id) REFERENCES visits(id)"
+       ");"
+       "CREATE INDEX IF NOT EXISTS idx_invoice_visit ON invoices(visit_id);"
+       "CREATE TABLE IF NOT EXISTS payments ("
+       "    id INTEGER PRIMARY KEY AUTOINCREMENT,"
+       "    invoice_id INTEGER NOT NULL,"
+       "    amount REAL NOT NULL,"
+       "    method TEXT NOT NULL,"
+       "    reference TEXT,"
+       "    created_by TEXT,"
+       "    created_at INTEGER NOT NULL,"
+       "    FOREIGN KEY(invoice_id) REFERENCES invoices(id)"
+       ");"
+       "CREATE INDEX IF NOT EXISTS idx_payment_invoice ON payments(invoice_id);"
+       "ALTER TABLE orders ADD COLUMN test_definition_id INTEGER DEFAULT 0;"
+       "ALTER TABLE orders ADD COLUMN visit_id INTEGER DEFAULT 0;"
+       "ALTER TABLE orders ADD COLUMN patient_id INTEGER DEFAULT 0;"
+       "ALTER TABLE orders ADD COLUMN price REAL DEFAULT 0.0;"
+       },
+      {13, "Add Test Results table",
+       "CREATE TABLE IF NOT EXISTS test_results ("
+       "    id INTEGER PRIMARY KEY AUTOINCREMENT,"
+       "    result_id TEXT NOT NULL UNIQUE,"
+       "    order_id INTEGER NOT NULL,"
+       "    test_definition_id INTEGER NOT NULL,"
+       "    value TEXT,"
+       "    unit TEXT,"
+       "    reference_range TEXT,"
+       "    reference_low REAL DEFAULT 0.0,"
+       "    reference_high REAL DEFAULT 0.0,"
+       "    status TEXT NOT NULL DEFAULT 'PENDING',"
+       "    flag TEXT NOT NULL DEFAULT 'UNDEFINED',"
+       "    measured_date INTEGER NOT NULL DEFAULT 0,"
+       "    measured_by TEXT,"
+       "    comment TEXT,"
+       "    FOREIGN KEY(order_id) REFERENCES orders(id),"
+       "    FOREIGN KEY(test_definition_id) REFERENCES test_definitions(id)"
+       ");"
+       "CREATE INDEX IF NOT EXISTS idx_testresult_order ON test_results(order_id);"
+       },
+      {14, "Add review, validation and release tracking to test_results",
+       "ALTER TABLE test_results ADD COLUMN reviewed_by TEXT;"
+       "ALTER TABLE test_results ADD COLUMN reviewed_date INTEGER DEFAULT 0;"
+       "ALTER TABLE test_results ADD COLUMN validated_by TEXT;"
+       "ALTER TABLE test_results ADD COLUMN validated_date INTEGER DEFAULT 0;"
+       "ALTER TABLE test_results ADD COLUMN released_by TEXT;"
+       "ALTER TABLE test_results ADD COLUMN released_date INTEGER DEFAULT 0;"
+       },
+      {15, "Add reports table for report metadata",
+       "CREATE TABLE IF NOT EXISTS reports ("
+       "    id INTEGER PRIMARY KEY AUTOINCREMENT,"
+       "    type TEXT NOT NULL,"
+       "    entity_id TEXT NOT NULL,"
+       "    template_id TEXT NOT NULL,"
+       "    status TEXT NOT NULL DEFAULT 'FINAL',"
+       "    generated_by TEXT,"
+       "    generated_date INTEGER NOT NULL,"
+       "    file_url TEXT"
+       ");"
+       "CREATE INDEX IF NOT EXISTS idx_reports_entity ON reports(entity_id);"
+       },
   };
+    migrations.push_back({16, R"(
+    CREATE TABLE IF NOT EXISTS inventory_items (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      batch_number TEXT NOT NULL,
+      quantity INTEGER NOT NULL DEFAULT 0,
+      reorder_level INTEGER NOT NULL DEFAULT 0,
+      unit TEXT NOT NULL,
+      expiration_date INTEGER,
+      location TEXT,
+      status TEXT NOT NULL DEFAULT 'ACTIVE'
+    );
+  )"});
   return migrations;
 }
 
@@ -675,7 +845,7 @@ bool Database::applyMigration(const Migration &migration) {
     while (std::getline(ss, line)) {
       // Trim leading whitespace
       const auto first = line.find_first_not_of(" \t\r\n");
-      if (first == std::string::npos) continue;  // blank line — skip
+      if (first == std::string::npos) continue;  // blank line â€” skip
       if (line.compare(first, 2, "--") != 0) return false;  // real SQL found
     }
     return true;
@@ -692,7 +862,7 @@ bool Database::applyMigration(const Migration &migration) {
         isAddColumn && columnExists(db_, tblName, colName);
 
     if (skipSql) {
-      LOG_INFO("[Migration] Column {}.{} already exists — skipping ALTER TABLE",
+      LOG_INFO("[Migration] Column {}.{} already exists â€” skipping ALTER TABLE",
                tblName, colName);
     } else {
       if (sqlite3_exec(db_, migration.sql.c_str(), nullptr, nullptr, &errMsg) !=
@@ -810,7 +980,7 @@ bool Database::close() {
 
   int rc = sqlite3_close(db_);
   if (rc != SQLITE_OK) {
-    setError("Fehler beim Schließen der Datenbank: " +
+    setError("Fehler beim SchlieÃŸen der Datenbank: " +
              std::string(sqlite3_errmsg(db_)));
     return false;
   }
@@ -825,7 +995,7 @@ bool Database::initializeSchema() {
   clearError();
 
   if (!isOpen_) {
-    setError("Datenbank ist nicht geöffnet");
+    setError("Datenbank ist nicht geÃ¶ffnet");
     return false;
   }
 
@@ -836,15 +1006,53 @@ bool Database::initializeSchema() {
             applied_at  TEXT    NOT NULL DEFAULT (datetime('now'))
         );
 
+        CREATE TABLE IF NOT EXISTS patients (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            patient_id TEXT NOT NULL UNIQUE,
+            name_ar TEXT,
+            name_en TEXT,
+            sex TEXT NOT NULL,
+            date_of_birth TEXT,
+            phone TEXT,
+            address TEXT,
+            referring_physician TEXT,
+            notes TEXT,
+            created_at INTEGER NOT NULL,
+            updated_at INTEGER NOT NULL DEFAULT 0
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_patient_id ON patients(patient_id);
+        CREATE INDEX IF NOT EXISTS idx_patient_name_ar ON patients(name_ar);
+        CREATE INDEX IF NOT EXISTS idx_patient_name_en ON patients(name_en);
+        CREATE INDEX IF NOT EXISTS idx_patient_phone ON patients(phone);
+
+        CREATE TABLE IF NOT EXISTS visits (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            visit_id TEXT NOT NULL UNIQUE,
+            patient_id INTEGER NOT NULL,
+            visit_date INTEGER NOT NULL,
+            physician TEXT,
+            notes TEXT,
+            created_at INTEGER NOT NULL,
+            updated_at INTEGER NOT NULL DEFAULT 0,
+            FOREIGN KEY(patient_id) REFERENCES patients(id)
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_visit_id ON visits(visit_id);
+        CREATE INDEX IF NOT EXISTS idx_visit_patient_id ON visits(patient_id);
+        CREATE INDEX IF NOT EXISTS idx_visit_date ON visits(visit_date);
+
         CREATE TABLE IF NOT EXISTS samples (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             sample_id TEXT NOT NULL UNIQUE,
             patient_id TEXT NOT NULL,
+            visit_id INTEGER,
             patient_name TEXT,
             description TEXT,
             status TEXT NOT NULL,
             registration_date INTEGER NOT NULL,
-            updated_at INTEGER NOT NULL DEFAULT 0
+            updated_at INTEGER NOT NULL DEFAULT 0,
+            FOREIGN KEY(visit_id) REFERENCES visits(id)
         );
 
         CREATE INDEX IF NOT EXISTS idx_sample_id ON samples(sample_id);
@@ -1084,12 +1292,12 @@ bool Database::initializeSchema() {
     return false;
   }
 
-  // Seed default admin on fresh DB — wrapped in try/catch for RNG failures.
+  // Seed default admin on fresh DB â€” wrapped in try/catch for RNG failures.
   try {
     const char *countSQL = "SELECT COUNT(*) FROM users;";
     sqlite3_stmt *cRaw = nullptr;
     if (sqlite3_prepare_v2(db_, countSQL, -1, &cRaw, nullptr) != SQLITE_OK) {
-      LOG_WARN("[WARNING] Default admin check failed: {} — run create_admin tool manually.", sqlite3_errmsg(db_));
+      LOG_WARN("[WARNING] Default admin check failed: {} â€” run create_admin tool manually.", sqlite3_errmsg(db_));
     } else {
       auto cStmt = makeStatement(cRaw);
       if (sqlite3_step(cStmt.get()) == SQLITE_ROW &&
@@ -1104,7 +1312,7 @@ bool Database::initializeSchema() {
         )";
         sqlite3_stmt *iRaw = nullptr;
         if (sqlite3_prepare_v2(db_, insertSQL, -1, &iRaw, nullptr) != SQLITE_OK) {
-          LOG_WARN("[WARNING] Default admin INSERT failed: {} — run create_admin tool manually.", sqlite3_errmsg(db_));
+          LOG_WARN("[WARNING] Default admin INSERT failed: {} â€” run create_admin tool manually.", sqlite3_errmsg(db_));
         } else {
           auto iStmt = makeStatement(iRaw);
           sqlite3_bind_text(iStmt.get(), 1, "admin", -1, SQLITE_TRANSIENT);
@@ -1114,13 +1322,13 @@ bool Database::initializeSchema() {
           if (sqlite3_step(iStmt.get()) == SQLITE_DONE) {
             LOG_WARN("[WARNING] Default admin created (admin/admin). Change password immediately!");
           } else {
-            LOG_WARN("[WARNING] Default admin INSERT step failed — run create_admin tool manually.");
+            LOG_WARN("[WARNING] Default admin INSERT step failed â€” run create_admin tool manually.");
           }
         }
       }
     }
   } catch (const std::exception &e) {
-    LOG_WARN("[WARNING] Default admin seeding failed: {} — run create_admin tool manually.", e.what());
+    LOG_WARN("[WARNING] Default admin seeding failed: {} â€” run create_admin tool manually.", e.what());
   }
 
   LOG_INFO("Datenbankschema erfolgreich initialisiert");
@@ -1133,7 +1341,7 @@ Database::HealthStatus Database::getHealthStatus() {
   HealthStatus status;
 
   if (!isOpen_ || db_ == nullptr) {
-    setError("Datenbank ist nicht geöffnet");
+    setError("Datenbank ist nicht geÃ¶ffnet");
     status.dbOpen = false;
     status.schemaOk = false;
     return status;
@@ -1159,7 +1367,7 @@ Database::HealthStatus Database::getHealthStatus() {
 
   const std::vector<std::string> requiredTables = {
       "samples", "orders", "test_results", "audit_log", "users",
-      "retention_settings"};
+      "retention_settings", "patients", "visits"};
 
   for (const auto &table : requiredTables) {
     if (!tableExists(table)) {
@@ -1171,13 +1379,532 @@ Database::HealthStatus Database::getHealthStatus() {
   return status;
 }
 
+// -----------------------------------------------------------------------
+// Patients
+// -----------------------------------------------------------------------
+
+bool Database::createPatient(const core::Patient &patient,
+                             const std::string &actor) {
+  std::lock_guard<std::recursive_mutex> _dbLock(dbMutex_);
+  clearError();
+
+  if (!isOpen_) {
+    setError("Datenbank ist nicht geÃ¶ffnet");
+    return false;
+  }
+
+  char *errMsg = nullptr;
+  int rc = sqlite3_exec(db_, "BEGIN IMMEDIATE TRANSACTION;", nullptr, nullptr,
+                        &errMsg);
+  if (rc != SQLITE_OK) {
+    setError("Fehler beim Starten der Transaktion: " +
+             std::string(errMsg ? errMsg : sqlite3_errmsg(db_)));
+    sqlite3_free(errMsg);
+    return false;
+  }
+
+  const char *insertSQL = R"(
+        INSERT INTO patients (patient_id, name_ar, name_en, sex, date_of_birth, phone, address, referring_physician, notes, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+    )";
+
+  sqlite3_stmt *rawStmt = nullptr;
+  rc = sqlite3_prepare_v2(db_, insertSQL, -1, &rawStmt, nullptr);
+  if (rc != SQLITE_OK) {
+    const std::string _rbErr = sqlite3_errmsg(db_);
+    sqlite3_exec(db_, "ROLLBACK;", nullptr, nullptr, nullptr);
+    setError("Fehler beim Vorbereiten des INSERT (Patient): " +
+             std::string(_rbErr));
+    return false;
+  }
+  auto stmt = makeStatement(rawStmt);
+
+  sqlite3_bind_text(stmt.get(), 1, patient.getPatientId().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt.get(), 2, patient.getNameAr().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt.get(), 3, patient.getNameEn().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt.get(), 4, core::Patient::sexToString(patient.getSex()).c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt.get(), 5, patient.getDateOfBirth().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt.get(), 6, patient.getPhone().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt.get(), 7, patient.getAddress().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt.get(), 8, patient.getReferringPhysician().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt.get(), 9, patient.getNotes().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_int64(stmt.get(), 10, patient.getCreatedAt());
+  sqlite3_bind_int64(stmt.get(), 11, patient.getUpdatedAt());
+
+  rc = sqlite3_step(stmt.get());
+  if (rc != SQLITE_DONE) {
+    const std::string _rbErr = sqlite3_errmsg(db_);
+    sqlite3_exec(db_, "ROLLBACK;", nullptr, nullptr, nullptr);
+    setError("Fehler beim AusfÃ¼hren des INSERT (Patient): " +
+             std::string(_rbErr));
+    return false;
+  }
+
+  rc = sqlite3_exec(db_, "COMMIT;", nullptr, nullptr, &errMsg);
+  if (rc != SQLITE_OK) {
+    setError("Fehler beim Commit der Transaktion (Patient): " +
+             std::string(errMsg ? errMsg : sqlite3_errmsg(db_)));
+    sqlite3_free(errMsg);
+    return false;
+  }
+
+  if (!actor.empty()) {
+    logAudit(core::AuditEntry{core::AuditEntry::ActionType::CREATE,
+                              core::AuditEntry::EntityType::PATIENT,
+                              patient.getPatientId(), actor, "Patient created"});
+  }
+
+  return true;
+}
+
+std::unique_ptr<core::Patient> Database::getPatient(int id) {
+  std::lock_guard<std::recursive_mutex> _dbLock(dbMutex_);
+  clearError();
+
+  if (!isOpen_) {
+    setError("Datenbank ist nicht geÃ¶ffnet");
+    return nullptr;
+  }
+
+  const char *sql = R"(
+        SELECT id, patient_id, name_ar, name_en, sex, date_of_birth, phone, address, referring_physician, notes, created_at, updated_at
+        FROM patients
+        WHERE id = ?;
+    )";
+
+  sqlite3_stmt *rawStmt = nullptr;
+  int rc = sqlite3_prepare_v2(db_, sql, -1, &rawStmt, nullptr);
+  if (rc != SQLITE_OK) {
+    setError("SQL Fehler: " + std::string(sqlite3_errmsg(db_)));
+    return nullptr;
+  }
+  auto stmt = makeStatement(rawStmt);
+
+  sqlite3_bind_int(stmt.get(), 1, id);
+
+  rc = sqlite3_step(stmt.get());
+  if (rc == SQLITE_ROW) {
+    auto patient = std::make_unique<core::Patient>();
+    patient->setId(sqlite3_column_int(stmt.get(), 0));
+    patient->setPatientId(
+        reinterpret_cast<const char *>(sqlite3_column_text(stmt.get(), 1)));
+    if (sqlite3_column_text(stmt.get(), 2))
+      patient->setNameAr(
+          reinterpret_cast<const char *>(sqlite3_column_text(stmt.get(), 2)));
+    if (sqlite3_column_text(stmt.get(), 3))
+      patient->setNameEn(
+          reinterpret_cast<const char *>(sqlite3_column_text(stmt.get(), 3)));
+    
+    std::string sexStr;
+    if (sqlite3_column_text(stmt.get(), 4))
+        sexStr = reinterpret_cast<const char *>(sqlite3_column_text(stmt.get(), 4));
+    patient->setSex(core::Patient::stringToSex(sexStr));
+    
+    if (sqlite3_column_text(stmt.get(), 5))
+      patient->setDateOfBirth(
+          reinterpret_cast<const char *>(sqlite3_column_text(stmt.get(), 5)));
+    if (sqlite3_column_text(stmt.get(), 6))
+      patient->setPhone(
+          reinterpret_cast<const char *>(sqlite3_column_text(stmt.get(), 6)));
+    if (sqlite3_column_text(stmt.get(), 7))
+      patient->setAddress(
+          reinterpret_cast<const char *>(sqlite3_column_text(stmt.get(), 7)));
+    if (sqlite3_column_text(stmt.get(), 8))
+      patient->setReferringPhysician(
+          reinterpret_cast<const char *>(sqlite3_column_text(stmt.get(), 8)));
+    if (sqlite3_column_text(stmt.get(), 9))
+      patient->setNotes(
+          reinterpret_cast<const char *>(sqlite3_column_text(stmt.get(), 9)));
+    
+    patient->setCreatedAt(sqlite3_column_int64(stmt.get(), 10));
+    patient->setUpdatedAt(sqlite3_column_int64(stmt.get(), 11));
+
+    return patient;
+  }
+
+  return nullptr;
+}
+
+std::vector<std::unique_ptr<core::Patient>> Database::searchPatients(const std::string &query) {
+  std::lock_guard<std::recursive_mutex> _dbLock(dbMutex_);
+  clearError();
+  std::vector<std::unique_ptr<core::Patient>> results;
+
+  if (!isOpen_) {
+    setError("Datenbank ist nicht geÃ¶ffnet");
+    return results;
+  }
+
+  const char *sql = R"(
+        SELECT id, patient_id, name_ar, name_en, sex, date_of_birth, phone, address, referring_physician, notes, created_at, updated_at
+        FROM patients
+        WHERE patient_id LIKE ? OR name_ar LIKE ? OR name_en LIKE ? OR phone LIKE ?
+        ORDER BY created_at DESC
+        LIMIT 100;
+    )";
+
+  sqlite3_stmt *rawStmt = nullptr;
+  int rc = sqlite3_prepare_v2(db_, sql, -1, &rawStmt, nullptr);
+  if (rc != SQLITE_OK) {
+    setError("SQL Fehler: " + std::string(sqlite3_errmsg(db_)));
+    return results;
+  }
+  auto stmt = makeStatement(rawStmt);
+
+  std::string wildQuery = "%" + query + "%";
+  sqlite3_bind_text(stmt.get(), 1, wildQuery.c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt.get(), 2, wildQuery.c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt.get(), 3, wildQuery.c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt.get(), 4, wildQuery.c_str(), -1, SQLITE_TRANSIENT);
+
+  while ((rc = sqlite3_step(stmt.get())) == SQLITE_ROW) {
+    auto patient = std::make_unique<core::Patient>();
+    patient->setId(sqlite3_column_int(stmt.get(), 0));
+    patient->setPatientId(
+        reinterpret_cast<const char *>(sqlite3_column_text(stmt.get(), 1)));
+    if (sqlite3_column_text(stmt.get(), 2))
+      patient->setNameAr(
+          reinterpret_cast<const char *>(sqlite3_column_text(stmt.get(), 2)));
+    if (sqlite3_column_text(stmt.get(), 3))
+      patient->setNameEn(
+          reinterpret_cast<const char *>(sqlite3_column_text(stmt.get(), 3)));
+    
+    std::string sexStr;
+    if (sqlite3_column_text(stmt.get(), 4))
+        sexStr = reinterpret_cast<const char *>(sqlite3_column_text(stmt.get(), 4));
+    patient->setSex(core::Patient::stringToSex(sexStr));
+    
+    if (sqlite3_column_text(stmt.get(), 5))
+      patient->setDateOfBirth(
+          reinterpret_cast<const char *>(sqlite3_column_text(stmt.get(), 5)));
+    if (sqlite3_column_text(stmt.get(), 6))
+      patient->setPhone(
+          reinterpret_cast<const char *>(sqlite3_column_text(stmt.get(), 6)));
+    if (sqlite3_column_text(stmt.get(), 7))
+      patient->setAddress(
+          reinterpret_cast<const char *>(sqlite3_column_text(stmt.get(), 7)));
+    if (sqlite3_column_text(stmt.get(), 8))
+      patient->setReferringPhysician(
+          reinterpret_cast<const char *>(sqlite3_column_text(stmt.get(), 8)));
+    if (sqlite3_column_text(stmt.get(), 9))
+      patient->setNotes(
+          reinterpret_cast<const char *>(sqlite3_column_text(stmt.get(), 9)));
+    
+    patient->setCreatedAt(sqlite3_column_int64(stmt.get(), 10));
+    patient->setUpdatedAt(sqlite3_column_int64(stmt.get(), 11));
+    results.push_back(std::move(patient));
+  }
+
+  return results;
+}
+
+bool Database::updatePatient(const core::Patient &patient,
+                             const std::string &actor) {
+  std::lock_guard<std::recursive_mutex> _dbLock(dbMutex_);
+  clearError();
+
+  if (!isOpen_) {
+    setError("Datenbank ist nicht geÃ¶ffnet");
+    return false;
+  }
+
+  char *errMsg = nullptr;
+  int rc = sqlite3_exec(db_, "BEGIN IMMEDIATE TRANSACTION;", nullptr, nullptr,
+                        &errMsg);
+  if (rc != SQLITE_OK) {
+    setError("Fehler beim Starten der Transaktion: " +
+             std::string(errMsg ? errMsg : sqlite3_errmsg(db_)));
+    sqlite3_free(errMsg);
+    return false;
+  }
+
+  const char *updateSQL = R"(
+        UPDATE patients
+        SET name_ar = ?, name_en = ?, sex = ?, date_of_birth = ?, phone = ?, address = ?, referring_physician = ?, notes = ?, updated_at = ?
+        WHERE id = ?;
+    )";
+
+  sqlite3_stmt *rawStmt = nullptr;
+  rc = sqlite3_prepare_v2(db_, updateSQL, -1, &rawStmt, nullptr);
+  if (rc != SQLITE_OK) {
+    const std::string _rbErr = sqlite3_errmsg(db_);
+    sqlite3_exec(db_, "ROLLBACK;", nullptr, nullptr, nullptr);
+    setError("Fehler beim Vorbereiten des UPDATE (Patient): " +
+             std::string(_rbErr));
+    return false;
+  }
+  auto stmt = makeStatement(rawStmt);
+
+  sqlite3_bind_text(stmt.get(), 1, patient.getNameAr().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt.get(), 2, patient.getNameEn().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt.get(), 3, core::Patient::sexToString(patient.getSex()).c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt.get(), 4, patient.getDateOfBirth().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt.get(), 5, patient.getPhone().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt.get(), 6, patient.getAddress().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt.get(), 7, patient.getReferringPhysician().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt.get(), 8, patient.getNotes().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_int64(stmt.get(), 9, std::time(nullptr));
+  sqlite3_bind_int(stmt.get(), 10, patient.getId());
+
+  rc = sqlite3_step(stmt.get());
+  if (rc != SQLITE_DONE) {
+    const std::string _rbErr = sqlite3_errmsg(db_);
+    sqlite3_exec(db_, "ROLLBACK;", nullptr, nullptr, nullptr);
+    setError("Fehler beim AusfÃ¼hren des UPDATE (Patient): " +
+             std::string(_rbErr));
+    return false;
+  }
+
+  rc = sqlite3_exec(db_, "COMMIT;", nullptr, nullptr, &errMsg);
+  if (rc != SQLITE_OK) {
+    setError("Fehler beim Commit der Transaktion (Patient): " +
+             std::string(errMsg ? errMsg : sqlite3_errmsg(db_)));
+    sqlite3_free(errMsg);
+    return false;
+  }
+
+  if (!actor.empty()) {
+    logAudit(core::AuditEntry{core::AuditEntry::ActionType::UPDATE,
+                              core::AuditEntry::EntityType::PATIENT,
+                              patient.getPatientId(), actor, "Patient updated"});
+  }
+
+  return true;
+}
+
+// -----------------------------------------------------------------------
+// Visits
+// -----------------------------------------------------------------------
+
+bool Database::createVisit(const core::Visit &visit, const std::string &actor) {
+  std::lock_guard<std::recursive_mutex> _dbLock(dbMutex_);
+  clearError();
+
+  if (!isOpen_) {
+    setError("Datenbank ist nicht geÃ¶ffnet");
+    return false;
+  }
+
+  char *errMsg = nullptr;
+  int rc = sqlite3_exec(db_, "BEGIN IMMEDIATE TRANSACTION;", nullptr, nullptr,
+                        &errMsg);
+  if (rc != SQLITE_OK) {
+    setError("Fehler beim Starten der Transaktion: " +
+             std::string(errMsg ? errMsg : sqlite3_errmsg(db_)));
+    sqlite3_free(errMsg);
+    return false;
+  }
+
+  const char *insertSQL = R"(
+        INSERT INTO visits (visit_id, patient_id, visit_date, physician, notes, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?);
+    )";
+
+  sqlite3_stmt *rawStmt = nullptr;
+  rc = sqlite3_prepare_v2(db_, insertSQL, -1, &rawStmt, nullptr);
+  if (rc != SQLITE_OK) {
+    const std::string _rbErr = sqlite3_errmsg(db_);
+    sqlite3_exec(db_, "ROLLBACK;", nullptr, nullptr, nullptr);
+    setError("Fehler beim Vorbereiten des INSERT (Visit): " +
+             std::string(_rbErr));
+    return false;
+  }
+  auto stmt = makeStatement(rawStmt);
+
+  sqlite3_bind_text(stmt.get(), 1, visit.getVisitId().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_int(stmt.get(), 2, visit.getPatientId());
+  sqlite3_bind_int64(stmt.get(), 3, visit.getVisitDate());
+  sqlite3_bind_text(stmt.get(), 4, visit.getPhysician().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt.get(), 5, visit.getNotes().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_int64(stmt.get(), 6, visit.getCreatedAt());
+  sqlite3_bind_int64(stmt.get(), 7, visit.getUpdatedAt());
+
+  rc = sqlite3_step(stmt.get());
+  if (rc != SQLITE_DONE) {
+    const std::string _rbErr = sqlite3_errmsg(db_);
+    sqlite3_exec(db_, "ROLLBACK;", nullptr, nullptr, nullptr);
+    setError("Fehler beim AusfÃ¼hren des INSERT (Visit): " +
+             std::string(_rbErr));
+    return false;
+  }
+
+  rc = sqlite3_exec(db_, "COMMIT;", nullptr, nullptr, &errMsg);
+  if (rc != SQLITE_OK) {
+    setError("Fehler beim Commit der Transaktion (Visit): " +
+             std::string(errMsg ? errMsg : sqlite3_errmsg(db_)));
+    sqlite3_free(errMsg);
+    return false;
+  }
+
+  if (!actor.empty()) {
+    logAudit(core::AuditEntry{core::AuditEntry::ActionType::CREATE,
+                              core::AuditEntry::EntityType::SYSTEM,
+                              visit.getVisitId(), actor, "Visit created"});
+  }
+
+  return true;
+}
+
+std::unique_ptr<core::Visit> Database::getVisit(int id) {
+  std::lock_guard<std::recursive_mutex> _dbLock(dbMutex_);
+  clearError();
+
+  if (!isOpen_) {
+    setError("Datenbank ist nicht geÃ¶ffnet");
+    return nullptr;
+  }
+
+  const char *sql = R"(
+        SELECT id, visit_id, patient_id, visit_date, physician, notes, created_at, updated_at
+        FROM visits
+        WHERE id = ?;
+    )";
+
+  sqlite3_stmt *rawStmt = nullptr;
+  int rc = sqlite3_prepare_v2(db_, sql, -1, &rawStmt, nullptr);
+  if (rc != SQLITE_OK) {
+    setError("SQL Fehler: " + std::string(sqlite3_errmsg(db_)));
+    return nullptr;
+  }
+  auto stmt = makeStatement(rawStmt);
+
+  sqlite3_bind_int(stmt.get(), 1, id);
+
+  rc = sqlite3_step(stmt.get());
+  if (rc == SQLITE_ROW) {
+    auto visit = std::make_unique<core::Visit>();
+    visit->setId(sqlite3_column_int(stmt.get(), 0));
+    visit->setVisitId(
+        reinterpret_cast<const char *>(sqlite3_column_text(stmt.get(), 1)));
+    visit->setPatientId(sqlite3_column_int(stmt.get(), 2));
+    visit->setVisitDate(sqlite3_column_int64(stmt.get(), 3));
+    
+    if (sqlite3_column_text(stmt.get(), 4))
+      visit->setPhysician(
+          reinterpret_cast<const char *>(sqlite3_column_text(stmt.get(), 4)));
+    if (sqlite3_column_text(stmt.get(), 5))
+      visit->setNotes(
+          reinterpret_cast<const char *>(sqlite3_column_text(stmt.get(), 5)));
+    
+    visit->setCreatedAt(sqlite3_column_int64(stmt.get(), 6));
+    visit->setUpdatedAt(sqlite3_column_int64(stmt.get(), 7));
+
+    return visit;
+  }
+
+  return nullptr;
+}
+
+std::vector<std::unique_ptr<core::Visit>> Database::getVisitsByPatient(int patientId) {
+  std::lock_guard<std::recursive_mutex> _dbLock(dbMutex_);
+  clearError();
+  std::vector<std::unique_ptr<core::Visit>> results;
+
+  if (!isOpen_) {
+    setError("Datenbank ist nicht geÃ¶ffnet");
+    return results;
+  }
+
+  const char *sql = R"(
+        SELECT id, visit_id, patient_id, visit_date, physician, notes, created_at, updated_at
+        FROM visits
+        WHERE patient_id = ?
+        ORDER BY visit_date DESC;
+    )";
+
+  sqlite3_stmt *rawStmt = nullptr;
+  int rc = sqlite3_prepare_v2(db_, sql, -1, &rawStmt, nullptr);
+  if (rc != SQLITE_OK) {
+    setError("SQL Fehler: " + std::string(sqlite3_errmsg(db_)));
+    return results;
+  }
+  auto stmt = makeStatement(rawStmt);
+
+  sqlite3_bind_int(stmt.get(), 1, patientId);
+
+  while ((rc = sqlite3_step(stmt.get())) == SQLITE_ROW) {
+    auto visit = std::make_unique<core::Visit>();
+    visit->setId(sqlite3_column_int(stmt.get(), 0));
+    visit->setVisitId(
+        reinterpret_cast<const char *>(sqlite3_column_text(stmt.get(), 1)));
+    visit->setPatientId(sqlite3_column_int(stmt.get(), 2));
+    visit->setVisitDate(sqlite3_column_int64(stmt.get(), 3));
+    
+    if (sqlite3_column_text(stmt.get(), 4))
+      visit->setPhysician(
+          reinterpret_cast<const char *>(sqlite3_column_text(stmt.get(), 4)));
+    if (sqlite3_column_text(stmt.get(), 5))
+      visit->setNotes(
+          reinterpret_cast<const char *>(sqlite3_column_text(stmt.get(), 5)));
+    
+    visit->setCreatedAt(sqlite3_column_int64(stmt.get(), 6));
+    visit->setUpdatedAt(sqlite3_column_int64(stmt.get(), 7));
+    
+    results.push_back(std::move(visit));
+  }
+
+  return results;
+}
+
+std::vector<std::unique_ptr<core::Visit>> Database::getVisitsByDateRange(std::time_t fromDate, std::time_t toDate) {
+  std::lock_guard<std::recursive_mutex> _dbLock(dbMutex_);
+  clearError();
+  std::vector<std::unique_ptr<core::Visit>> results;
+
+  if (!isOpen_) {
+    setError("Datenbank ist nicht geÃ¶ffnet");
+    return results;
+  }
+
+  const char *sql = R"(
+        SELECT id, visit_id, patient_id, visit_date, physician, notes, created_at, updated_at
+        FROM visits
+        WHERE visit_date >= ? AND visit_date <= ?
+        ORDER BY visit_date DESC;
+    )";
+
+  sqlite3_stmt *rawStmt = nullptr;
+  int rc = sqlite3_prepare_v2(db_, sql, -1, &rawStmt, nullptr);
+  if (rc != SQLITE_OK) {
+    setError("SQL Fehler: " + std::string(sqlite3_errmsg(db_)));
+    return results;
+  }
+  auto stmt = makeStatement(rawStmt);
+
+  sqlite3_bind_int64(stmt.get(), 1, fromDate);
+  sqlite3_bind_int64(stmt.get(), 2, toDate);
+
+  while ((rc = sqlite3_step(stmt.get())) == SQLITE_ROW) {
+    auto visit = std::make_unique<core::Visit>();
+    visit->setId(sqlite3_column_int(stmt.get(), 0));
+    visit->setVisitId(
+        reinterpret_cast<const char *>(sqlite3_column_text(stmt.get(), 1)));
+    visit->setPatientId(sqlite3_column_int(stmt.get(), 2));
+    visit->setVisitDate(sqlite3_column_int64(stmt.get(), 3));
+    
+    if (sqlite3_column_text(stmt.get(), 4))
+      visit->setPhysician(
+          reinterpret_cast<const char *>(sqlite3_column_text(stmt.get(), 4)));
+    if (sqlite3_column_text(stmt.get(), 5))
+      visit->setNotes(
+          reinterpret_cast<const char *>(sqlite3_column_text(stmt.get(), 5)));
+    
+    visit->setCreatedAt(sqlite3_column_int64(stmt.get(), 6));
+    visit->setUpdatedAt(sqlite3_column_int64(stmt.get(), 7));
+    
+    results.push_back(std::move(visit));
+  }
+
+  return results;
+}
+
 bool Database::createSample(const core::Sample &sample,
                             const std::string &actor) {
   std::lock_guard<std::recursive_mutex> _dbLock(dbMutex_);
   clearError();
 
   if (!isOpen_) {
-    setError("Datenbank ist nicht geöffnet");
+    setError("Datenbank ist nicht geÃ¶ffnet");
     return false;
   }
 
@@ -1227,7 +1954,7 @@ bool Database::createSample(const core::Sample &sample,
   if (rc != SQLITE_DONE) {
     {const std::string _rbErr = sqlite3_errmsg(db_);
     sqlite3_exec(db_, "ROLLBACK;", nullptr, nullptr, nullptr);
-        setError("Fehler beim Einfügen der Probe: " +
+        setError("Fehler beim EinfÃ¼gen der Probe: " +
              std::string(_rbErr));}
     return false;
   }
@@ -1268,7 +1995,7 @@ Database::createSamplesBatch(const std::vector<core::Sample> &samples,
   clearError();
 
   if (!isOpen_) {
-    setError("Datenbank ist nicht geöffnet");
+    setError("Datenbank ist nicht geÃ¶ffnet");
     return result;
   }
   if (samples.empty()) {
@@ -1335,7 +2062,7 @@ Database::createSamplesBatch(const std::vector<core::Sample> &samples,
     }
 
     if (sqlite3_changes(db_) == 0) {
-      // Duplicate barcode — skip, but persist a CREATE audit entry so the
+      // Duplicate barcode â€” skip, but persist a CREATE audit entry so the
       // rejected attempt is traceable (ISO 15189 requirement).
       BatchInsertError dup;
       dup.index = i;
@@ -1413,7 +2140,7 @@ std::unique_ptr<core::Sample> Database::getSample(int id) {
   if (sqlite3_get_autocommit(db_)) { clearError(); }
 
   if (!isOpen_) {
-    setError("Datenbank ist nicht geöffnet");
+    setError("Datenbank ist nicht geÃ¶ffnet");
     return nullptr;
   }
 
@@ -1441,7 +2168,7 @@ std::unique_ptr<core::Sample> Database::getSample(int id) {
     setError("Probe mit ID " + std::to_string(id) + " nicht gefunden");
     return nullptr;
   } else if (rc != SQLITE_ROW) {
-    // Tatsächlicher SQL-Fehler
+    // TatsÃ¤chlicher SQL-Fehler
     setError("SQL-Fehler beim Abrufen der Probe: " +
              std::string(sqlite3_errmsg(db_)));
     return nullptr;
@@ -1461,7 +2188,7 @@ Database::getSampleByBarcode(const std::string &barcode) {
   clearError();
 
   if (!isOpen_) {
-    setError("Datenbank ist nicht geöffnet");
+    setError("Datenbank ist nicht geÃ¶ffnet");
     return nullptr;
   }
 
@@ -1489,7 +2216,7 @@ Database::getSampleByBarcode(const std::string &barcode) {
     setError("Probe mit Barcode '" + barcode + "' nicht gefunden");
     return nullptr;
   } else if (rc != SQLITE_ROW) {
-    // Tatsächlicher SQL-Fehler
+    // TatsÃ¤chlicher SQL-Fehler
     setError("SQL-Fehler beim Abrufen der Probe: " +
              std::string(sqlite3_errmsg(db_)));
     return nullptr;
@@ -1510,7 +2237,7 @@ std::vector<std::unique_ptr<core::Sample>> Database::getAllSamples() {
   clearError();
 
   if (!isOpen_) {
-    setError("Datenbank ist nicht geöffnet");
+    setError("Datenbank ist nicht geÃ¶ffnet");
     return samples;
   }
 
@@ -1539,7 +2266,7 @@ std::vector<std::unique_ptr<core::Sample>> Database::getAllSamples() {
     }
   }
 
-  // Prüfen ob Fehler beim Iterieren aufgetreten ist
+  // PrÃ¼fen ob Fehler beim Iterieren aufgetreten ist
   if (rc != SQLITE_DONE) {
     setError("Fehler beim Abrufen der Proben: " +
              std::string(sqlite3_errmsg(db_)));
@@ -1557,7 +2284,7 @@ Database::getSamplesByFilter(const SampleFilter &filter) {
   clearError();
 
   if (!isOpen_) {
-    setError("Datenbank ist nicht geöffnet");
+    setError("Datenbank ist nicht geÃ¶ffnet");
     return samples;
   }
 
@@ -1683,7 +2410,7 @@ int Database::getSamplesCount(const SampleFilter &filter) {
   clearError();
 
   if (!isOpen_) {
-    setError("Datenbank ist nicht geöffnet");
+    setError("Datenbank ist nicht geÃ¶ffnet");
     return -1;
   }
 
@@ -1773,7 +2500,7 @@ int Database::getSamplesCount(const SampleFilter &filter) {
   rc = sqlite3_step(stmt.get());
 
   if (rc != SQLITE_ROW) {
-    setError("Fehler beim Zählen der Proben: " +
+    setError("Fehler beim ZÃ¤hlen der Proben: " +
              std::string(sqlite3_errmsg(db_)));
     return -1;
   }
@@ -1788,7 +2515,7 @@ bool Database::updateSample(const core::Sample &sample,
   clearError();
 
   if (!isOpen_) {
-    setError("Datenbank ist nicht geöffnet");
+    setError("Datenbank ist nicht geÃ¶ffnet");
     return false;
   }
 
@@ -1882,7 +2609,7 @@ bool Database::updateSample(const core::Sample &sample,
                     std::to_string(sample.getRegistrationDate()));
 
   const std::string detailText =
-      hasChanges ? details.str() : "Keine Änderungen";
+      hasChanges ? details.str() : "Keine Ã„nderungen";
   core::AuditEntry entry(core::AuditEntry::ActionType::UPDATE,
                          core::AuditEntry::EntityType::SAMPLE,
                          sample.getSampleId(), normalizeActor(actor),
@@ -1909,7 +2636,7 @@ bool Database::deleteSample(int id, const std::string &actor) {
   clearError();
 
   if (!isOpen_) {
-    setError("Datenbank ist nicht geöffnet");
+    setError("Datenbank ist nicht geÃ¶ffnet");
     return false;
   }
 
@@ -1924,14 +2651,14 @@ bool Database::deleteSample(int id, const std::string &actor) {
   }
 
   // Read inside transaction so the order-existence check and the archive
-  // UPDATE are atomic — prevents a concurrent createOrder from slipping in.
+  // UPDATE are atomic â€” prevents a concurrent createOrder from slipping in.
   auto existing = getSample(id);
   if (!existing) {
     sqlite3_exec(db_, "ROLLBACK;", nullptr, nullptr, nullptr);
     return false;
   }
 
-  // Check for active orders before archiving — prevents orphaned orders
+  // Check for active orders before archiving â€” prevents orphaned orders
   {
     auto orders = getOrdersBySampleId(existing->getSampleId());
     for (const auto &ord : orders) {
@@ -1968,12 +2695,12 @@ bool Database::deleteSample(int id, const std::string &actor) {
   if (rc != SQLITE_DONE) {
     {const std::string _rbErr = sqlite3_errmsg(db_);
     sqlite3_exec(db_, "ROLLBACK;", nullptr, nullptr, nullptr);
-        setError("Fehler beim Löschen der Probe: " +
+        setError("Fehler beim LÃ¶schen der Probe: " +
              std::string(_rbErr));}
     return false;
   }
 
-  // Prüfen ob tatsächlich eine Zeile gelöscht wurde
+  // PrÃ¼fen ob tatsÃ¤chlich eine Zeile gelÃ¶scht wurde
   int changes = sqlite3_changes(db_);
   if (changes == 0) {
     sqlite3_exec(db_, "ROLLBACK;", nullptr, nullptr, nullptr);
@@ -2011,7 +2738,7 @@ bool Database::exportSamplesToCsv(const std::string &filePath) {
   clearError();
 
   if (!isOpen_) {
-    setError("Datenbank ist nicht geöffnet");
+    setError("Datenbank ist nicht geÃ¶ffnet");
     return false;
   }
 
@@ -2083,7 +2810,7 @@ bool Database::createOrder(const core::Order &order, const std::string &actor) {
   clearError();
 
   if (!isOpen_) {
-    setError("Datenbank ist nicht geöffnet");
+    setError("Datenbank ist nicht geÃ¶ffnet");
     return false;
   }
 
@@ -2095,8 +2822,8 @@ bool Database::createOrder(const core::Order &order, const std::string &actor) {
     setError("Proben-ID darf nicht leer sein");
     return false;
   }
-  if (order.getTestType().empty()) {
-    setError("Testtyp darf nicht leer sein");
+  if (order.getTestDefinitionId() == 0 && order.getTestType().empty()) {
+    setError("Testtyp oder Test-ID darf nicht leer sein");
     return false;
   }
 
@@ -2110,14 +2837,14 @@ bool Database::createOrder(const core::Order &order, const std::string &actor) {
     return false;
   }
 
-  // Explicit FK check — guards against PRAGMA foreign_keys being off.
+  // Explicit FK check â€” guards against PRAGMA foreign_keys being off.
   const char *checkSQL = "SELECT COUNT(*) FROM samples WHERE sample_id = ? LIMIT 1;";
   sqlite3_stmt *rawCheck = nullptr;
   rc = sqlite3_prepare_v2(db_, checkSQL, -1, &rawCheck, nullptr);
   if (rc != SQLITE_OK) {
     const std::string rbErr = sqlite3_errmsg(db_);
     sqlite3_exec(db_, "ROLLBACK;", nullptr, nullptr, nullptr);
-    setError("Fehler beim Prüfen der Proben-ID: " + rbErr);
+    setError("Fehler beim PrÃ¼fen der Proben-ID: " + rbErr);
     return false;
   }
   auto checkStmt = makeStatement(rawCheck);
@@ -2133,8 +2860,9 @@ bool Database::createOrder(const core::Order &order, const std::string &actor) {
 
   const char *insertSQL = R"(
         INSERT INTO orders (order_id, sample_id, test_type, status, priority,
-                           requested_date, completed_date, requested_by, notes)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
+                           requested_date, completed_date, requested_by, notes,
+                           test_definition_id, visit_id, patient_id, price)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
     )";
 
   sqlite3_stmt *rawStmt = nullptr;
@@ -2148,31 +2876,26 @@ bool Database::createOrder(const core::Order &order, const std::string &actor) {
   }
   auto stmt = makeStatement(rawStmt);
 
-  sqlite3_bind_text(stmt.get(), 1, order.getOrderId().c_str(), -1,
-                    SQLITE_TRANSIENT);
-  sqlite3_bind_text(stmt.get(), 2, order.getSampleId().c_str(), -1,
-                    SQLITE_TRANSIENT);
-  sqlite3_bind_text(stmt.get(), 3, order.getTestType().c_str(), -1,
-                    SQLITE_TRANSIENT);
-  sqlite3_bind_text(stmt.get(), 4, order.getStatusString().c_str(), -1,
-                    SQLITE_TRANSIENT);
-  sqlite3_bind_text(stmt.get(), 5, order.getPriorityString().c_str(), -1,
-                    SQLITE_TRANSIENT);
-  sqlite3_bind_int64(stmt.get(), 6,
-                     static_cast<sqlite3_int64>(order.getRequestedDate()));
-  sqlite3_bind_int64(stmt.get(), 7,
-                     static_cast<sqlite3_int64>(order.getCompletedDate()));
-  sqlite3_bind_text(stmt.get(), 8, order.getRequestedBy().c_str(), -1,
-                    SQLITE_TRANSIENT);
-  sqlite3_bind_text(stmt.get(), 9, order.getNotes().c_str(), -1,
-                    SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt.get(), 1, order.getOrderId().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt.get(), 2, order.getSampleId().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt.get(), 3, order.getTestType().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt.get(), 4, order.getStatusString().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt.get(), 5, order.getPriorityString().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_int64(stmt.get(), 6, static_cast<sqlite3_int64>(order.getRequestedDate()));
+  sqlite3_bind_int64(stmt.get(), 7, static_cast<sqlite3_int64>(order.getCompletedDate()));
+  sqlite3_bind_text(stmt.get(), 8, order.getRequestedBy().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt.get(), 9, order.getNotes().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_int(stmt.get(), 10, order.getTestDefinitionId());
+  sqlite3_bind_int(stmt.get(), 11, order.getVisitId());
+  sqlite3_bind_int(stmt.get(), 12, order.getPatientId());
+  sqlite3_bind_double(stmt.get(), 13, order.getPrice());
 
   rc = sqlite3_step(stmt.get());
 
   if (rc != SQLITE_DONE) {
     {const std::string _rbErr = sqlite3_errmsg(db_);
     sqlite3_exec(db_, "ROLLBACK;", nullptr, nullptr, nullptr);
-        setError("Fehler beim Einfügen des Auftrags: " +
+        setError("Fehler beim EinfÃ¼gen des Auftrags: " +
              std::string(_rbErr));}
     return false;
   }
@@ -2181,7 +2904,7 @@ bool Database::createOrder(const core::Order &order, const std::string &actor) {
   details << "Proben-ID: " << order.getSampleId()
           << "; Testtyp: " << order.getTestType()
           << "; Status: " << order.getStatusString()
-          << "; Priorität: " << order.getPriorityString();
+          << "; PrioritÃ¤t: " << order.getPriorityString();
   core::AuditEntry entry(core::AuditEntry::ActionType::CREATE,
                          core::AuditEntry::EntityType::ORDER,
                          order.getOrderId(), normalizeActor(actor),
@@ -2208,13 +2931,14 @@ std::unique_ptr<core::Order> Database::getOrder(int id) {
   if (sqlite3_get_autocommit(db_)) { clearError(); }
 
   if (!isOpen_) {
-    setError("Datenbank ist nicht geöffnet");
+    setError("Datenbank ist nicht geÃ¶ffnet");
     return nullptr;
   }
 
   const char *selectSQL = R"(
         SELECT id, order_id, sample_id, test_type, status, priority,
-               requested_date, completed_date, requested_by, notes
+               requested_date, completed_date, requested_by, notes,
+               test_definition_id, visit_id, patient_id, price
         FROM orders WHERE id = ?;
     )";
 
@@ -2255,13 +2979,14 @@ Database::getOrderByOrderId(const std::string &orderId) {
   clearError();
 
   if (!isOpen_) {
-    setError("Datenbank ist nicht geöffnet");
+    setError("Datenbank ist nicht geÃ¶ffnet");
     return nullptr;
   }
 
   const char *selectSQL = R"(
         SELECT id, order_id, sample_id, test_type, status, priority,
-               requested_date, completed_date, requested_by, notes
+               requested_date, completed_date, requested_by, notes,
+               test_definition_id, visit_id, patient_id, price
         FROM orders WHERE order_id = ?;
     )";
 
@@ -2304,13 +3029,14 @@ Database::getOrdersBySampleId(const std::string &sampleId) {
   if (sqlite3_get_autocommit(db_)) { clearError(); }
 
   if (!isOpen_) {
-    setError("Datenbank ist nicht geöffnet");
+    setError("Datenbank ist nicht geÃ¶ffnet");
     return orders;
   }
 
   const char *selectSQL = R"(
         SELECT id, order_id, sample_id, test_type, status, priority,
-               requested_date, completed_date, requested_by, notes
+               requested_date, completed_date, requested_by, notes,
+               test_definition_id, visit_id, patient_id, price
         FROM orders WHERE sample_id = ? ORDER BY requested_date DESC;
     )";
 
@@ -2338,7 +3064,7 @@ Database::getOrdersBySampleId(const std::string &sampleId) {
   }
 
   if (rc != SQLITE_DONE) {
-    setError("Fehler beim Abrufen der Aufträge: " +
+    setError("Fehler beim Abrufen der AuftrÃ¤ge: " +
              std::string(sqlite3_errmsg(db_)));
   }
 
@@ -2352,13 +3078,14 @@ std::vector<std::unique_ptr<core::Order>> Database::getAllOrders() {
   clearError();
 
   if (!isOpen_) {
-    setError("Datenbank ist nicht geöffnet");
+    setError("Datenbank ist nicht geÃ¶ffnet");
     return orders;
   }
 
   const char *selectSQL = R"(
         SELECT id, order_id, sample_id, test_type, status, priority,
-               requested_date, completed_date, requested_by, notes
+               requested_date, completed_date, requested_by, notes,
+               test_definition_id, visit_id, patient_id, price
         FROM orders ORDER BY requested_date DESC;
     )";
 
@@ -2384,7 +3111,7 @@ std::vector<std::unique_ptr<core::Order>> Database::getAllOrders() {
   }
 
   if (rc != SQLITE_DONE) {
-    setError("Fehler beim Abrufen der Aufträge: " +
+    setError("Fehler beim Abrufen der AuftrÃ¤ge: " +
              std::string(sqlite3_errmsg(db_)));
   }
 
@@ -2399,14 +3126,15 @@ Database::getOrdersByFilter(const OrderFilter &filter) {
   std::vector<std::unique_ptr<core::Order>> orders;
 
   if (!isOpen_) {
-    setError("Datenbank ist nicht geöffnet");
+    setError("Datenbank ist nicht geÃ¶ffnet");
     return orders;
   }
 
   std::ostringstream query;
   query << R"(
         SELECT id, order_id, sample_id, test_type, status, priority,
-               requested_date, completed_date, requested_by, notes
+               requested_date, completed_date, requested_by, notes,
+               test_definition_id, visit_id, patient_id, price
         FROM orders
         WHERE 1=1
     )";
@@ -2464,14 +3192,14 @@ Database::getOrdersByFilter(const OrderFilter &filter) {
     try {
       orders.push_back(orderFromRow(stmt.get()));
     } catch (const std::exception &e) {
-      setError("Fehler beim Verarbeiten der Aufträge: " +
+      setError("Fehler beim Verarbeiten der AuftrÃ¤ge: " +
                std::string(e.what()));
       return {};
     }
   }
 
   if (rc != SQLITE_DONE) {
-    setError("SQL-Fehler beim Abrufen der Aufträge: " +
+    setError("SQL-Fehler beim Abrufen der AuftrÃ¤ge: " +
              std::string(sqlite3_errmsg(db_)));
     return {};
   }
@@ -2483,7 +3211,7 @@ int Database::getOrdersCount(const OrderFilter &filter) {
   std::lock_guard<std::recursive_mutex> _dbLock(dbMutex_);
   clearError();
   if (!isOpen_) {
-    setError("Datenbank ist nicht geöffnet");
+    setError("Datenbank ist nicht geÃ¶ffnet");
     return -1;
   }
 
@@ -2523,7 +3251,7 @@ bool Database::updateOrder(const core::Order &order, const std::string &actor) {
   clearError();
 
   if (!isOpen_) {
-    setError("Datenbank ist nicht geöffnet");
+    setError("Datenbank ist nicht geÃ¶ffnet");
     return false;
   }
 
@@ -2555,7 +3283,11 @@ bool Database::updateOrder(const core::Order &order, const std::string &actor) {
             requested_date = ?,
             completed_date = ?,
             requested_by = ?,
-            notes = ?
+            notes = ?,
+            test_definition_id = ?,
+            visit_id = ?,
+            patient_id = ?,
+            price = ?
         WHERE id = ?;
     )";
 
@@ -2572,25 +3304,20 @@ bool Database::updateOrder(const core::Order &order, const std::string &actor) {
 
   auto stmt = makeStatement(rawStmt);
 
-  sqlite3_bind_text(stmt.get(), 1, order.getOrderId().c_str(), -1,
-                    SQLITE_TRANSIENT);
-  sqlite3_bind_text(stmt.get(), 2, order.getSampleId().c_str(), -1,
-                    SQLITE_TRANSIENT);
-  sqlite3_bind_text(stmt.get(), 3, order.getTestType().c_str(), -1,
-                    SQLITE_TRANSIENT);
-  sqlite3_bind_text(stmt.get(), 4, order.getStatusString().c_str(), -1,
-                    SQLITE_TRANSIENT);
-  sqlite3_bind_text(stmt.get(), 5, order.getPriorityString().c_str(), -1,
-                    SQLITE_TRANSIENT);
-  sqlite3_bind_int64(stmt.get(), 6,
-                     static_cast<sqlite3_int64>(order.getRequestedDate()));
-  sqlite3_bind_int64(stmt.get(), 7,
-                     static_cast<sqlite3_int64>(order.getCompletedDate()));
-  sqlite3_bind_text(stmt.get(), 8, order.getRequestedBy().c_str(), -1,
-                    SQLITE_TRANSIENT);
-  sqlite3_bind_text(stmt.get(), 9, order.getNotes().c_str(), -1,
-                    SQLITE_TRANSIENT);
-  sqlite3_bind_int(stmt.get(), 10, order.getId());
+  sqlite3_bind_text(stmt.get(), 1, order.getOrderId().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt.get(), 2, order.getSampleId().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt.get(), 3, order.getTestType().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt.get(), 4, order.getStatusString().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt.get(), 5, order.getPriorityString().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_int64(stmt.get(), 6, static_cast<sqlite3_int64>(order.getRequestedDate()));
+  sqlite3_bind_int64(stmt.get(), 7, static_cast<sqlite3_int64>(order.getCompletedDate()));
+  sqlite3_bind_text(stmt.get(), 8, order.getRequestedBy().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt.get(), 9, order.getNotes().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_int(stmt.get(), 10, order.getTestDefinitionId());
+  sqlite3_bind_int(stmt.get(), 11, order.getVisitId());
+  sqlite3_bind_int(stmt.get(), 12, order.getPatientId());
+  sqlite3_bind_double(stmt.get(), 13, order.getPrice());
+  sqlite3_bind_int(stmt.get(), 14, order.getId());
 
   rc = sqlite3_step(stmt.get());
 
@@ -2612,7 +3339,7 @@ bool Database::updateOrder(const core::Order &order, const std::string &actor) {
                     existing->getTestType(), order.getTestType());
   appendAuditChange(details, hasChanges, "Status",
                     existing->getStatusString(), order.getStatusString());
-  appendAuditChange(details, hasChanges, "Priorität",
+  appendAuditChange(details, hasChanges, "PrioritÃ¤t",
                     existing->getPriorityString(), order.getPriorityString());
   appendAuditChange(details, hasChanges, "Angefragt",
                     std::to_string(existing->getRequestedDate()),
@@ -2626,7 +3353,7 @@ bool Database::updateOrder(const core::Order &order, const std::string &actor) {
                     existing->getNotes(), order.getNotes());
 
   const std::string detailText =
-      hasChanges ? details.str() : "Keine Änderungen";
+      hasChanges ? details.str() : "Keine Ã„nderungen";
   core::AuditEntry entry(core::AuditEntry::ActionType::UPDATE,
                          core::AuditEntry::EntityType::ORDER,
                          order.getOrderId(), normalizeActor(actor),
@@ -2653,7 +3380,7 @@ bool Database::deleteOrder(int id, const std::string &actor) {
   clearError();
 
   if (!isOpen_) {
-    setError("Datenbank ist nicht geöffnet");
+    setError("Datenbank ist nicht geÃ¶ffnet");
     return false;
   }
 
@@ -2668,7 +3395,7 @@ bool Database::deleteOrder(int id, const std::string &actor) {
   }
 
   // Read inside transaction so the results-check and the cancellation UPDATE
-  // are atomic — prevents concurrent createTestResult from slipping between.
+  // are atomic â€” prevents concurrent createTestResult from slipping between.
   auto existing = getOrder(id);
   if (!existing) {
     sqlite3_exec(db_, "ROLLBACK;", nullptr, nullptr, nullptr);
@@ -2684,7 +3411,7 @@ bool Database::deleteOrder(int id, const std::string &actor) {
     sqlite3_stmt *rawCheck = nullptr;
     if (sqlite3_prepare_v2(db_, checkSQL, -1, &rawCheck, nullptr) != SQLITE_OK) {
       sqlite3_exec(db_, "ROLLBACK;", nullptr, nullptr, nullptr);
-      setError("Fehler beim Prüfen aktiver Ergebnisse");
+      setError("Fehler beim PrÃ¼fen aktiver Ergebnisse");
       return false;
     }
     auto checkStmt = makeStatement(rawCheck);
@@ -2719,7 +3446,7 @@ bool Database::deleteOrder(int id, const std::string &actor) {
   if (rc != SQLITE_DONE) {
     {const std::string _rbErr = sqlite3_errmsg(db_);
     sqlite3_exec(db_, "ROLLBACK;", nullptr, nullptr, nullptr);
-        setError("Fehler beim Löschen des Auftrags: " +
+        setError("Fehler beim LÃ¶schen des Auftrags: " +
              std::string(_rbErr));}
     return false;
   }
@@ -2766,7 +3493,7 @@ bool Database::createTestResult(const core::TestResult &result,
   clearError();
 
   if (!isOpen_) {
-    setError("Datenbank ist nicht geöffnet");
+    setError("Datenbank ist nicht geÃ¶ffnet");
     return false;
   }
 
@@ -2775,11 +3502,11 @@ bool Database::createTestResult(const core::TestResult &result,
     return false;
   }
   if (result.getOrderId() <= 0) {
-    setError("Auftrags-ID ist ungültig");
+    setError("Auftrags-ID ist ungÃ¼ltig");
     return false;
   }
-  if (result.getTestParameter().empty()) {
-    setError("Testparameter darf nicht leer sein");
+  if (result.getTestDefinitionId() <= 0) {
+    setError("Test-Definition-ID darf nicht leer sein");
     return false;
   }
   if (result.getValue().empty()) {
@@ -2805,7 +3532,7 @@ bool Database::createTestResult(const core::TestResult &result,
   }
 
   // Read order inside transaction to avoid TOCTOU race with concurrent
-  // deleteOrder — ensures the referenced order still exists at insert time.
+  // deleteOrder â€” ensures the referenced order still exists at insert time.
   auto order = getOrder(result.getOrderId());
   if (!order) {
     sqlite3_exec(db_, "ROLLBACK;", nullptr, nullptr, nullptr);
@@ -2813,10 +3540,12 @@ bool Database::createTestResult(const core::TestResult &result,
   }
 
   const char *insertSQL = R"(
-        INSERT INTO test_results (result_id, order_id, test_parameter, value, unit,
+        INSERT INTO test_results (result_id, order_id, test_definition_id, value, unit,
                                   reference_range, reference_low, reference_high,
-                                  status, flag, measured_date, measured_by, comment)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+                                  status, flag, measured_date, measured_by, comment, reviewed_date, reviewed_by, validated_date, validated_by, released_date, released_by,
+                                  reviewed_date, reviewed_by, validated_date, validated_by,
+                                  released_date, released_by)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
     )";
 
   sqlite3_stmt *rawStmt = nullptr;
@@ -2833,8 +3562,7 @@ bool Database::createTestResult(const core::TestResult &result,
   sqlite3_bind_text(stmt.get(), 1, result.getResultId().c_str(), -1,
                     SQLITE_TRANSIENT);
   sqlite3_bind_int(stmt.get(), 2, result.getOrderId());
-  sqlite3_bind_text(stmt.get(), 3, result.getTestParameter().c_str(), -1,
-                    SQLITE_TRANSIENT);
+  sqlite3_bind_int(stmt.get(), 3, result.getTestDefinitionId());
   sqlite3_bind_text(stmt.get(), 4, result.getValue().c_str(), -1,
                     SQLITE_TRANSIENT);
   sqlite3_bind_text(stmt.get(), 5, result.getUnit().c_str(), -1,
@@ -2853,13 +3581,22 @@ bool Database::createTestResult(const core::TestResult &result,
                     SQLITE_TRANSIENT);
   sqlite3_bind_text(stmt.get(), 13, result.getComment().c_str(), -1,
                     SQLITE_TRANSIENT);
+  sqlite3_bind_int64(stmt.get(), 14, result.getReviewedDate());
+  sqlite3_bind_text(stmt.get(), 15, result.getReviewedBy().c_str(), -1,
+                    SQLITE_TRANSIENT);
+  sqlite3_bind_int64(stmt.get(), 16, result.getValidatedDate());
+  sqlite3_bind_text(stmt.get(), 17, result.getValidatedBy().c_str(), -1,
+                    SQLITE_TRANSIENT);
+  sqlite3_bind_int64(stmt.get(), 18, result.getReleasedDate());
+  sqlite3_bind_text(stmt.get(), 19, result.getReleasedBy().c_str(), -1,
+                    SQLITE_TRANSIENT);
 
   rc = sqlite3_step(stmt.get());
 
   if (rc != SQLITE_DONE) {
     {const std::string _rbErr = sqlite3_errmsg(db_);
     sqlite3_exec(db_, "ROLLBACK;", nullptr, nullptr, nullptr);
-        setError("Fehler beim Einfügen des Ergebnisses: " +
+        setError("Fehler beim EinfÃ¼gen des Ergebnisses: " +
              std::string(_rbErr));}
     return false;
   }
@@ -2903,7 +3640,7 @@ Database::createTestResultsBatch(const std::vector<core::TestResult> &results,
   clearError();
 
   if (!isOpen_) {
-    setError("Datenbank ist nicht geöffnet");
+    setError("Datenbank ist nicht geÃ¶ffnet");
     return result;
   }
   if (results.empty()) {
@@ -2923,7 +3660,7 @@ Database::createTestResultsBatch(const std::vector<core::TestResult> &results,
   const char *insertSQL = R"(
         INSERT INTO test_results (result_id, order_id, test_parameter, value, unit,
                                   reference_range, reference_low, reference_high,
-                                  status, flag, measured_date, measured_by, comment)
+                                  status, flag, measured_date, measured_by, comment, reviewed_date, reviewed_by, validated_date, validated_by, released_date, released_by)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
     )";
 
@@ -2958,7 +3695,7 @@ Database::createTestResultsBatch(const std::vector<core::TestResult> &results,
       return rollbackAndReturn("Ergebnis-ID darf nicht leer sein");
     }
     if (item.getOrderId() <= 0) {
-      return rollbackAndReturn("Auftrags-ID ist ungültig");
+      return rollbackAndReturn("Auftrags-ID ist ungÃ¼ltig");
     }
     if (item.getTestParameter().empty()) {
       return rollbackAndReturn("Testparameter darf nicht leer sein");
@@ -2977,7 +3714,7 @@ Database::createTestResultsBatch(const std::vector<core::TestResult> &results,
     if (order->getStatus() == core::Order::Status::CANCELLED) {
       return rollbackAndReturn("Order " +
                                std::to_string(item.getOrderId()) +
-                               " is cancelled — results cannot be added");
+                               " is cancelled â€” results cannot be added");
     }
 
     const std::string computedFlag =
@@ -3058,14 +3795,14 @@ std::unique_ptr<core::TestResult> Database::getTestResult(int id) {
   if (sqlite3_get_autocommit(db_)) { clearError(); }
 
   if (!isOpen_) {
-    setError("Datenbank ist nicht geöffnet");
+    setError("Datenbank ist nicht geÃ¶ffnet");
     return nullptr;
   }
 
   const char *selectSQL = R"(
-        SELECT id, result_id, order_id, test_parameter, value, unit,
+        SELECT id, result_id, order_id, test_definition_id, value, unit,
                reference_range, reference_low, reference_high,
-               status, flag, measured_date, measured_by, comment
+               status, flag, measured_date, measured_by, comment, reviewed_date, reviewed_by, validated_date, validated_by, released_date, released_by
         FROM test_results WHERE id = ?;
     )";
 
@@ -3107,14 +3844,14 @@ Database::getTestResultByResultId(const std::string &resultId) {
   clearError();
 
   if (!isOpen_) {
-    setError("Datenbank ist nicht geöffnet");
+    setError("Datenbank ist nicht geÃ¶ffnet");
     return nullptr;
   }
 
   const char *selectSQL = R"(
-        SELECT id, result_id, order_id, test_parameter, value, unit,
+        SELECT id, result_id, order_id, test_definition_id, value, unit,
                reference_range, reference_low, reference_high,
-               status, flag, measured_date, measured_by, comment
+               status, flag, measured_date, measured_by, comment, reviewed_date, reviewed_by, validated_date, validated_by, released_date, released_by
         FROM test_results WHERE result_id = ?;
     )";
 
@@ -3159,14 +3896,14 @@ Database::getTestResultsByOrderId(int orderId, std::optional<int> limit,
   if (sqlite3_get_autocommit(db_)) { clearError(); }
 
   if (!isOpen_) {
-    setError("Datenbank ist nicht geöffnet");
+    setError("Datenbank ist nicht geÃ¶ffnet");
     return results;
   }
 
   std::ostringstream sql;
-  sql << "SELECT id, result_id, order_id, test_parameter, value, unit, "
+  sql << "SELECT id, result_id, order_id, test_definition_id, value, unit, "
          "reference_range, reference_low, reference_high, "
-         "status, flag, measured_date, measured_by, comment "
+         "status, flag, measured_date, measured_by, comment, reviewed_date, reviewed_by, validated_date, validated_by, released_date, released_by "
          "FROM test_results WHERE order_id = ? ORDER BY id";
 
   int limitValue = -1;
@@ -3220,7 +3957,7 @@ int Database::getTestResultsCount(std::optional<int> orderIdFilter) {
   std::lock_guard<std::recursive_mutex> _dbLock(dbMutex_);
   clearError();
   if (!isOpen_) {
-    setError("Datenbank ist nicht geöffnet");
+    setError("Datenbank ist nicht geÃ¶ffnet");
     return -1;
   }
 
@@ -3259,14 +3996,14 @@ Database::getAllTestResults(std::optional<int> limit,
   clearError();
 
   if (!isOpen_) {
-    setError("Datenbank ist nicht geöffnet");
+    setError("Datenbank ist nicht geÃ¶ffnet");
     return results;
   }
 
   std::ostringstream sql;
-  sql << "SELECT id, result_id, order_id, test_parameter, value, unit, "
+  sql << "SELECT id, result_id, order_id, test_definition_id, value, unit, "
          "reference_range, reference_low, reference_high, "
-         "status, flag, measured_date, measured_by, comment "
+         "status, flag, measured_date, measured_by, comment, reviewed_date, reviewed_by, validated_date, validated_by, released_date, released_by "
          "FROM test_results ORDER BY id DESC";
 
   int limitValue = -1;
@@ -3320,7 +4057,7 @@ bool Database::updateTestResult(const core::TestResult &result,
   clearError();
 
   if (!isOpen_) {
-    setError("Datenbank ist nicht geöffnet");
+    setError("Datenbank ist nicht geÃ¶ffnet");
     return false;
   }
 
@@ -3385,7 +4122,7 @@ bool Database::updateTestResult(const core::TestResult &result,
                     existing->getComment(), result.getComment());
 
   const std::string detailText =
-      hasChanges ? details.str() : "Keine Änderungen";
+      hasChanges ? details.str() : "Keine Ã„nderungen";
 
   core::AuditEntry auditEntry(core::AuditEntry::ActionType::UPDATE,
                               core::AuditEntry::EntityType::RESULT,
@@ -3426,7 +4163,13 @@ bool Database::updateTestResultCore(const core::TestResult &result) {
             flag = ?,
             measured_date = ?,
             measured_by = ?,
-            comment = ?
+            comment = ?,
+            reviewed_date = ?,
+            reviewed_by = ?,
+            validated_date = ?,
+            validated_by = ?,
+            released_date = ?,
+            released_by = ?
         WHERE id = ?;
     )";
 
@@ -3464,7 +4207,16 @@ bool Database::updateTestResultCore(const core::TestResult &result) {
                     SQLITE_TRANSIENT);
   sqlite3_bind_text(stmt.get(), 13, result.getComment().c_str(), -1,
                     SQLITE_TRANSIENT);
-  sqlite3_bind_int(stmt.get(), 14, result.getId());
+  sqlite3_bind_int64(stmt.get(), 14, result.getReviewedDate());
+  sqlite3_bind_text(stmt.get(), 15, result.getReviewedBy().c_str(), -1,
+                    SQLITE_TRANSIENT);
+  sqlite3_bind_int64(stmt.get(), 16, result.getValidatedDate());
+  sqlite3_bind_text(stmt.get(), 17, result.getValidatedBy().c_str(), -1,
+                    SQLITE_TRANSIENT);
+  sqlite3_bind_int64(stmt.get(), 18, result.getReleasedDate());
+  sqlite3_bind_text(stmt.get(), 19, result.getReleasedBy().c_str(), -1,
+                    SQLITE_TRANSIENT);
+  sqlite3_bind_int(stmt.get(), 20, result.getId());
 
   rc = sqlite3_step(stmt.get());
 
@@ -3481,7 +4233,7 @@ bool Database::updateTestResultCore(const core::TestResult &result) {
     int existsRc =
         sqlite3_prepare_v2(db_, existsSQL, -1, &existsStmtRaw, nullptr);
     if (existsRc != SQLITE_OK) {
-      setError("Fehler beim Prüfen des Ergebnisses: " +
+      setError("Fehler beim PrÃ¼fen des Ergebnisses: " +
                std::string(sqlite3_errmsg(db_)));
       return false;
     }
@@ -3497,7 +4249,7 @@ bool Database::updateTestResultCore(const core::TestResult &result) {
       setError("Ergebnis mit ID " + std::to_string(result.getId()) +
                " nicht gefunden");
     } else {
-      setError("Fehler beim Prüfen des Ergebnisses: " +
+      setError("Fehler beim PrÃ¼fen des Ergebnisses: " +
                std::string(sqlite3_errmsg(db_)));
     }
     return false;
@@ -3512,7 +4264,7 @@ bool Database::updateTestResultWithAudit(const core::TestResult &result,
   clearError();
 
   if (!isOpen_) {
-    setError("Datenbank ist nicht geöffnet");
+    setError("Datenbank ist nicht geÃ¶ffnet");
     return false;
   }
 
@@ -3580,7 +4332,7 @@ bool Database::updateTestResultWithAudit(const core::TestResult &result,
                     existing->getComment(), result.getComment());
 
   const std::string detailText =
-      hasChanges ? details.str() : "Keine Änderungen";
+      hasChanges ? details.str() : "Keine Ã„nderungen";
   core::AuditEntry entry(core::AuditEntry::ActionType::UPDATE,
                          core::AuditEntry::EntityType::RESULT,
                          result.getResultId(), normalizeActor(user),
@@ -3609,7 +4361,7 @@ bool Database::exportValidatedResultsToCsv(const std::string &filePath,
   clearError();
 
   if (!isOpen_) {
-    setError("Datenbank ist nicht geöffnet");
+    setError("Datenbank ist nicht geÃ¶ffnet");
     return false;
   }
 
@@ -3747,7 +4499,7 @@ bool Database::validateTestResult(const std::string &resultId,
   clearError();
 
   if (!isOpen_) {
-    setError("Datenbank ist nicht geöffnet");
+    setError("Datenbank ist nicht geÃ¶ffnet");
     return false;
   }
 
@@ -3813,7 +4565,7 @@ bool Database::deleteTestResult(int id, const std::string &actor) {
   clearError();
 
   if (!isOpen_) {
-    setError("Datenbank ist nicht geöffnet");
+    setError("Datenbank ist nicht geÃ¶ffnet");
     return false;
   }
 
@@ -3858,7 +4610,7 @@ bool Database::deleteTestResult(int id, const std::string &actor) {
   if (rc != SQLITE_DONE) {
     {const std::string _rbErr = sqlite3_errmsg(db_);
     sqlite3_exec(db_, "ROLLBACK;", nullptr, nullptr, nullptr);
-        setError("Fehler beim Löschen des Ergebnisses: " +
+        setError("Fehler beim LÃ¶schen des Ergebnisses: " +
              std::string(_rbErr));}
     return false;
   }
@@ -3905,7 +4657,7 @@ Database::EntityStats Database::getSampleStats(const StatsFilter &filter) {
   clearError();
 
   if (!isOpen_) {
-    setError("Datenbank ist nicht geöffnet");
+    setError("Datenbank ist nicht geÃ¶ffnet");
     return stats;
   }
 
@@ -3988,7 +4740,7 @@ Database::EntityStats Database::getOrderStats(const StatsFilter &filter) {
   clearError();
 
   if (!isOpen_) {
-    setError("Datenbank ist nicht geöffnet");
+    setError("Datenbank ist nicht geÃ¶ffnet");
     return stats;
   }
 
@@ -4071,7 +4823,7 @@ Database::EntityStats Database::getResultStats(const StatsFilter &filter) {
   clearError();
 
   if (!isOpen_) {
-    setError("Datenbank ist nicht geöffnet");
+    setError("Datenbank ist nicht geÃ¶ffnet");
     return stats;
   }
 
@@ -4194,7 +4946,7 @@ bool Database::exportStatsReportToCsv(
   clearError();
 
   if (!isOpen_) {
-    setError("Datenbank ist nicht geöffnet");
+    setError("Datenbank ist nicht geÃ¶ffnet");
     return false;
   }
 
@@ -4337,13 +5089,13 @@ bool Database::logAudit(const core::AuditEntry &entry) {
   clearError();
 
   if (!isOpen_) {
-    setError("Datenbank ist nicht geöffnet");
+    setError("Datenbank ist nicht geÃ¶ffnet");
     return false;
   }
 
   // Hash-chain atomicity strategy:
   // - If we are already inside a caller-managed transaction (BEGIN IMMEDIATE),
-  //   we rely on that transaction's exclusive lock — no nested BEGIN needed.
+  //   we rely on that transaction's exclusive lock â€” no nested BEGIN needed.
   // - If we are in autocommit mode (standalone call), we start our own
   //   BEGIN IMMEDIATE to prevent concurrent writes racing between the
   //   hash SELECT and the INSERT.
@@ -4435,7 +5187,7 @@ bool Database::logAudit(const core::AuditEntry &entry) {
     if (ownTransaction) {
       sqlite3_exec(db_, "ROLLBACK;", nullptr, nullptr, nullptr);
     }
-    setError("Fehler beim Einfügen des Audit-Eintrags: " + stepErr);
+    setError("Fehler beim EinfÃ¼gen des Audit-Eintrags: " + stepErr);
     return false;
   }
 
@@ -4459,7 +5211,7 @@ std::string Database::getLastAuditHash() {
     return std::string(64, '0');
   }
   sqlite3_stmt *rawStmt = nullptr;
-  // Skip pre-migration rows with empty chain_hash — they must not be treated
+  // Skip pre-migration rows with empty chain_hash â€” they must not be treated
   // as the chain tail, since verifyAuditChain also skips them.
   const char *sql =
       "SELECT chain_hash FROM audit_log WHERE chain_hash IS NOT NULL AND chain_hash != '' ORDER BY id DESC LIMIT 1;";
@@ -4556,7 +5308,7 @@ bool Database::verifyAuditChain(std::string &firstBrokenAt) {
       const std::string details    = columnText(stmt.get(), 6);
       const std::string storedHash = columnText(stmt.get(), 7);
 
-      // Pre-migration entries have empty chain_hash — skip only if the
+      // Pre-migration entries have empty chain_hash â€” skip only if the
       // hash chain has not started yet (i.e., all prior entries were also empty).
       // An empty hash AFTER a verified entry is treated as a chain break,
       // since it could be an injected row bypassing tamper detection.
@@ -4600,7 +5352,7 @@ Database::getAuditLog(int limit) {
   clearError();
 
   if (!isOpen_) {
-    setError("Datenbank ist nicht geöffnet");
+    setError("Datenbank ist nicht geÃ¶ffnet");
     return entries;
   }
 
@@ -4633,7 +5385,7 @@ Database::getAuditLog(int limit) {
   }
 
   if (rc != SQLITE_DONE) {
-    setError("Fehler beim Abrufen der Audit-Einträge: " +
+    setError("Fehler beim Abrufen der Audit-EintrÃ¤ge: " +
              std::string(sqlite3_errmsg(db_)));
   }
 
@@ -4649,7 +5401,7 @@ Database::getAuditLogByEntity(core::AuditEntry::EntityType entity,
   clearError();
 
   if (!isOpen_) {
-    setError("Datenbank ist nicht geöffnet");
+    setError("Datenbank ist nicht geÃ¶ffnet");
     return entries;
   }
 
@@ -4686,7 +5438,7 @@ Database::getAuditLogByEntity(core::AuditEntry::EntityType entity,
   }
 
   if (rc != SQLITE_DONE) {
-    setError("Fehler beim Abrufen der Audit-Einträge: " +
+    setError("Fehler beim Abrufen der Audit-EintrÃ¤ge: " +
              std::string(sqlite3_errmsg(db_)));
   }
 
@@ -4701,7 +5453,7 @@ Database::getAuditLogFiltered(const AuditLogFilter &filter) {
   clearError();
 
   if (!isOpen_) {
-    setError("Datenbank ist nicht geöffnet");
+    setError("Datenbank ist nicht geÃ¶ffnet");
     return entries;
   }
 
@@ -4798,7 +5550,7 @@ Database::getAuditLogFiltered(const AuditLogFilter &filter) {
   }
 
   if (rc != SQLITE_DONE) {
-    setError("Fehler beim Abrufen der Audit-Einträge: " +
+    setError("Fehler beim Abrufen der Audit-EintrÃ¤ge: " +
              std::string(sqlite3_errmsg(db_)));
   }
 
@@ -4814,7 +5566,7 @@ bool Database::exportAuditLogToCsv(const std::string &filePath,
   exportedCount = 0;
 
   if (!isOpen_) {
-    setError("Datenbank ist nicht geöffnet");
+    setError("Datenbank ist nicht geÃ¶ffnet");
     return false;
   }
 
@@ -4923,7 +5675,7 @@ bool Database::exportAuditLogToCsv(const std::string &filePath,
   }
 
   if (rc != SQLITE_DONE) {
-    setError("Fehler beim Abrufen der Audit-Einträge: " +
+    setError("Fehler beim Abrufen der Audit-EintrÃ¤ge: " +
              std::string(sqlite3_errmsg(db_)));
     output.close();
     std::remove(filePath.c_str());
@@ -4996,7 +5748,7 @@ int Database::getRetentionDays() {
   clearError();
 
   if (!isOpen_) {
-    setError("Datenbank ist nicht geöffnet");
+    setError("Datenbank ist nicht geÃ¶ffnet");
     return 180;
   }
 
@@ -5031,7 +5783,7 @@ bool Database::setRetentionDays(int days) {
   clearError();
 
   if (!isOpen_) {
-    setError("Datenbank ist nicht geöffnet");
+    setError("Datenbank ist nicht geÃ¶ffnet");
     return false;
   }
 
@@ -5072,7 +5824,7 @@ bool Database::applyAuditRetention(const std::string &actor,
   purgedCount = 0;
 
   if (!isOpen_) {
-    setError("Datenbank ist nicht geöffnet");
+    setError("Datenbank ist nicht geÃ¶ffnet");
     return false;
   }
 
@@ -5264,7 +6016,7 @@ bool Database::logResultRetryImport(const std::vector<std::string> &resultIds,
   std::lock_guard<std::recursive_mutex> _dbLock(dbMutex_);
   clearError();
   if (!isOpen_) {
-    setError("Datenbank ist nicht geöffnet");
+    setError("Datenbank ist nicht geÃ¶ffnet");
     return false;
   }
   if (resultIds.empty()) {
@@ -5316,7 +6068,7 @@ bool Database::createUser(const core::User &user, const std::string &actor) {
   clearError();
 
   if (!isOpen_) {
-    setError("Datenbank ist nicht geöffnet");
+    setError("Datenbank ist nicht geÃ¶ffnet");
     return false;
   }
 
@@ -5369,7 +6121,7 @@ bool Database::createUser(const core::User &user, const std::string &actor) {
   if (rc != SQLITE_DONE) {
     {const std::string _rbErr = sqlite3_errmsg(db_);
     sqlite3_exec(db_, "ROLLBACK;", nullptr, nullptr, nullptr);
-        setError("Fehler beim Einfügen des Benutzers: " +
+        setError("Fehler beim EinfÃ¼gen des Benutzers: " +
              std::string(_rbErr));}
     return false;
   }
@@ -5409,7 +6161,7 @@ std::unique_ptr<core::User> Database::getUser(int id) {
   clearError();
 
   if (!isOpen_) {
-    setError("Datenbank ist nicht geöffnet");
+    setError("Datenbank ist nicht geÃ¶ffnet");
     return nullptr;
   }
 
@@ -5456,7 +6208,7 @@ Database::getUserByUsername(const std::string &username) {
   clearError();
 
   if (!isOpen_) {
-    setError("Datenbank ist nicht geöffnet");
+    setError("Datenbank ist nicht geÃ¶ffnet");
     return nullptr;
   }
 
@@ -5504,7 +6256,7 @@ std::vector<std::unique_ptr<core::User>> Database::getAllUsers() {
   clearError();
 
   if (!isOpen_) {
-    setError("Datenbank ist nicht geöffnet");
+    setError("Datenbank ist nicht geÃ¶ffnet");
     return users;
   }
 
@@ -5548,11 +6300,11 @@ bool Database::updateUser(const core::User &user, const std::string &actor) {
   clearError();
 
   if (!isOpen_) {
-    setError("Datenbank ist nicht geöffnet");
+    setError("Datenbank ist nicht geÃ¶ffnet");
     return false;
   }
 
-  // Open transaction BEFORE reading existing state — prevents TOCTOU where
+  // Open transaction BEFORE reading existing state â€” prevents TOCTOU where
   // concurrent writers could change role/active between the read and the write.
   char *errMsg = nullptr;
   int rc = sqlite3_exec(db_, "BEGIN IMMEDIATE TRANSACTION;", nullptr, nullptr,
@@ -5582,7 +6334,7 @@ bool Database::updateUser(const core::User &user, const std::string &actor) {
     if (sqlite3_prepare_v2(db_, countSQL, -1, &rawCount, nullptr) != SQLITE_OK) {
       {const std::string _rbErr = sqlite3_errmsg(db_);
       sqlite3_exec(db_, "ROLLBACK;", nullptr, nullptr, nullptr);
-            setError("Fehler beim Prüfen der Admin-Anzahl: " + std::string(_rbErr));}
+            setError("Fehler beim PrÃ¼fen der Admin-Anzahl: " + std::string(_rbErr));}
       return false;
     }
     {
@@ -5711,7 +6463,7 @@ bool Database::updateUser(const core::User &user, const std::string &actor) {
   }
 
   const std::string detailText =
-      hasChanges ? details.str() : "Keine Änderungen";
+      hasChanges ? details.str() : "Keine Ã„nderungen";
 
   // Use the original username as entity_id so audit queries for the old name
   // still find this rename event, even after the username has changed.
@@ -5741,11 +6493,11 @@ bool Database::deleteUser(int id, const std::string &actor) {
   clearError();
 
   if (!isOpen_) {
-    setError("Datenbank ist nicht geöffnet");
+    setError("Datenbank ist nicht geÃ¶ffnet");
     return false;
   }
 
-  // Open transaction BEFORE reading existing state — prevents TOCTOU where
+  // Open transaction BEFORE reading existing state â€” prevents TOCTOU where
   // a concurrent writer could change role/active between read and write.
   char *errMsg = nullptr;
   int rc = sqlite3_exec(db_, "BEGIN IMMEDIATE TRANSACTION;", nullptr, nullptr,
@@ -5779,7 +6531,7 @@ bool Database::deleteUser(int id, const std::string &actor) {
     if (sqlite3_prepare_v2(db_, countSQL, -1, &rawCount, nullptr) != SQLITE_OK) {
       {const std::string _rbErr = sqlite3_errmsg(db_);
       sqlite3_exec(db_, "ROLLBACK;", nullptr, nullptr, nullptr);
-            setError("Fehler beim Prüfen der Admin-Anzahl: " + std::string(_rbErr));}
+            setError("Fehler beim PrÃ¼fen der Admin-Anzahl: " + std::string(_rbErr));}
       return false;
     }
     {
@@ -5870,7 +6622,7 @@ bool Database::createRole(const std::string &name,
   clearError();
 
   if (!isOpen_) {
-    setError("Datenbank ist nicht geöffnet");
+    setError("Datenbank ist nicht geÃ¶ffnet");
     return false;
   }
 
@@ -5910,7 +6662,7 @@ bool Database::createRole(const std::string &name,
   if (rc != SQLITE_DONE) {
     {const std::string _rbErr = sqlite3_errmsg(db_);
     sqlite3_exec(db_, "ROLLBACK;", nullptr, nullptr, nullptr);
-        setError("Fehler beim Einfügen der Rolle: " +
+        setError("Fehler beim EinfÃ¼gen der Rolle: " +
              std::string(_rbErr));}
     return false;
   }
@@ -5943,7 +6695,7 @@ bool Database::createRole(const std::string &name,
     if (rc != SQLITE_DONE) {
       {const std::string _rbErr = sqlite3_errmsg(db_);
       sqlite3_exec(db_, "ROLLBACK;", nullptr, nullptr, nullptr);
-            setError("Fehler beim Einfügen der Berechtigung: " +
+            setError("Fehler beim EinfÃ¼gen der Berechtigung: " +
                std::string(_rbErr));}
       return false;
     }
@@ -5978,7 +6730,7 @@ bool Database::updateRole(const std::string &name,
   clearError();
 
   if (!isOpen_) {
-    setError("Datenbank ist nicht geöffnet");
+    setError("Datenbank ist nicht geÃ¶ffnet");
     return false;
   }
 
@@ -6002,7 +6754,7 @@ bool Database::updateRole(const std::string &name,
   rc = sqlite3_prepare_v2(db_, existsSQL, -1, &existsStmtRaw, nullptr);
   if (rc != SQLITE_OK) {
     sqlite3_exec(db_, "ROLLBACK;", nullptr, nullptr, nullptr);
-    setError("Fehler beim Prüfen der Rolle: " +
+    setError("Fehler beim PrÃ¼fen der Rolle: " +
              std::string(sqlite3_errmsg(db_)));
     return false;
   }
@@ -6016,7 +6768,7 @@ bool Database::updateRole(const std::string &name,
   }
   if (rc != SQLITE_ROW) {
     sqlite3_exec(db_, "ROLLBACK;", nullptr, nullptr, nullptr);
-    setError("Fehler beim Prüfen der Rolle: " +
+    setError("Fehler beim PrÃ¼fen der Rolle: " +
              std::string(sqlite3_errmsg(db_)));
     return false;
   }
@@ -6044,7 +6796,7 @@ bool Database::updateRole(const std::string &name,
   if (rc != SQLITE_DONE) {
     {const std::string _rbErr = sqlite3_errmsg(db_);
     sqlite3_exec(db_, "ROLLBACK;", nullptr, nullptr, nullptr);
-        setError("Fehler beim Löschen der Berechtigungen: " +
+        setError("Fehler beim LÃ¶schen der Berechtigungen: " +
              std::string(_rbErr));}
     return false;
   }
@@ -6077,7 +6829,7 @@ bool Database::updateRole(const std::string &name,
     if (rc != SQLITE_DONE) {
       {const std::string _rbErr = sqlite3_errmsg(db_);
       sqlite3_exec(db_, "ROLLBACK;", nullptr, nullptr, nullptr);
-            setError("Fehler beim Einfügen der Berechtigung: " +
+            setError("Fehler beim EinfÃ¼gen der Berechtigung: " +
                std::string(_rbErr));}
       return false;
     }
@@ -6113,7 +6865,7 @@ std::vector<std::string> Database::getRolePermissions(const std::string &name) {
   clearError();
 
   if (!isOpen_) {
-    setError("Datenbank ist nicht geöffnet");
+    setError("Datenbank ist nicht geÃ¶ffnet");
     return permissions;
   }
 
@@ -6156,7 +6908,7 @@ std::vector<std::string> Database::getAllRoles() {
   clearError();
 
   if (!isOpen_) {
-    setError("Datenbank ist nicht geöffnet");
+    setError("Datenbank ist nicht geÃ¶ffnet");
     return roles;
   }
 
@@ -6193,7 +6945,7 @@ bool Database::assignUserRole(int userId, const std::string &roleName,
   clearError();
 
   if (!isOpen_) {
-    setError("Datenbank ist nicht geöffnet");
+    setError("Datenbank ist nicht geÃ¶ffnet");
     return false;
   }
 
@@ -6217,7 +6969,7 @@ bool Database::assignUserRole(int userId, const std::string &roleName,
   rc = sqlite3_prepare_v2(db_, existsSQL, -1, &existsStmtRaw, nullptr);
   if (rc != SQLITE_OK) {
     sqlite3_exec(db_, "ROLLBACK;", nullptr, nullptr, nullptr);
-    setError("Fehler beim Prüfen der Rolle: " +
+    setError("Fehler beim PrÃ¼fen der Rolle: " +
              std::string(sqlite3_errmsg(db_)));
     return false;
   }
@@ -6232,7 +6984,7 @@ bool Database::assignUserRole(int userId, const std::string &roleName,
   }
   if (rc != SQLITE_ROW) {
     sqlite3_exec(db_, "ROLLBACK;", nullptr, nullptr, nullptr);
-    setError("Fehler beim Prüfen der Rolle: " +
+    setError("Fehler beim PrÃ¼fen der Rolle: " +
              std::string(sqlite3_errmsg(db_)));
     return false;
   }
@@ -6254,7 +7006,7 @@ bool Database::assignUserRole(int userId, const std::string &roleName,
     if (sqlite3_prepare_v2(db_, countSQL, -1, &rawCount, nullptr) != SQLITE_OK) {
       {const std::string _rbErr = sqlite3_errmsg(db_);
       sqlite3_exec(db_, "ROLLBACK;", nullptr, nullptr, nullptr);
-            setError("Fehler beim Prüfen der Admin-Anzahl: " + std::string(_rbErr));}
+            setError("Fehler beim PrÃ¼fen der Admin-Anzahl: " + std::string(_rbErr));}
       return false;
     }
     {
@@ -6336,7 +7088,7 @@ bool Database::setAuthConfig(const std::string &key, const std::string &value) {
   clearError();
 
   if (!isOpen_) {
-    setError("Datenbank ist nicht geöffnet");
+    setError("Datenbank ist nicht geÃ¶ffnet");
     return false;
   }
 
@@ -6372,7 +7124,7 @@ std::optional<std::string> Database::getAuthConfig(const std::string &key) {
   clearError();
 
   if (!isOpen_) {
-    setError("Datenbank ist nicht geöffnet");
+    setError("Datenbank ist nicht geÃ¶ffnet");
     return std::nullopt;
   }
 
@@ -6424,17 +7176,17 @@ bool Database::upsertApiKey(const std::string &key, bool active,
   clearError();
 
   if (!isOpen_) {
-    setError("Datenbank ist nicht geöffnet");
+    setError("Datenbank ist nicht geÃ¶ffnet");
     return false;
   }
 
   if (key.empty()) {
-    setError("API-Schlüssel darf nicht leer sein");
+    setError("API-SchlÃ¼ssel darf nicht leer sein");
     return false;
   }
 
   if (key.size() < 32) {
-    setError("API-Schlüssel muss mindestens 32 Zeichen lang sein");
+    setError("API-SchlÃ¼ssel muss mindestens 32 Zeichen lang sein");
     return false;
   }
 
@@ -6457,7 +7209,7 @@ bool Database::upsertApiKey(const std::string &key, bool active,
   rc = sqlite3_prepare_v2(db_, existsSQL, -1, &rawExists, nullptr);
   if (rc != SQLITE_OK) {
     sqlite3_exec(db_, "ROLLBACK;", nullptr, nullptr, nullptr);
-    setError("Fehler beim Prüfen des API-Schlüssels: " + std::string(sqlite3_errmsg(db_)));
+    setError("Fehler beim PrÃ¼fen des API-SchlÃ¼ssels: " + std::string(sqlite3_errmsg(db_)));
     return false;
   }
   auto existsStmt = makeStatement(rawExists);
@@ -6491,7 +7243,7 @@ bool Database::upsertApiKey(const std::string &key, bool active,
   rc = sqlite3_step(stmt.get());
   if (rc != SQLITE_DONE) {
     sqlite3_exec(db_, "ROLLBACK;", nullptr, nullptr, nullptr);
-    setError("Fehler beim Speichern des API-Schlüssels: " + std::string(sqlite3_errmsg(db_)));
+    setError("Fehler beim Speichern des API-SchlÃ¼ssels: " + std::string(sqlite3_errmsg(db_)));
     return false;
   }
 
@@ -6523,7 +7275,7 @@ std::optional<std::string> Database::isApiKeyValid(const std::string &key) {
   clearError();
 
   if (!isOpen_) {
-    setError("Datenbank ist nicht geöffnet");
+    setError("Datenbank ist nicht geÃ¶ffnet");
     return std::nullopt;
   }
 
@@ -6559,7 +7311,7 @@ std::optional<std::string> Database::isApiKeyValid(const std::string &key) {
     return std::nullopt;
   }
   if (rc != SQLITE_DONE) {
-    setError("Fehler beim Laden des API-Schlüssels: " +
+    setError("Fehler beim Laden des API-SchlÃ¼ssels: " +
              std::string(sqlite3_errmsg(db_)));
   } else {
     clearError();
@@ -6575,7 +7327,7 @@ bool Database::upsertLdapUser(const std::string &username,
   clearError();
 
   if (!isOpen_) {
-    setError("Datenbank ist nicht geöffnet");
+    setError("Datenbank ist nicht geÃ¶ffnet");
     return false;
   }
 
@@ -6626,7 +7378,7 @@ bool Database::setUserMfaRequirement(const std::string &username,
   clearError();
 
   if (!isOpen_) {
-    setError("Datenbank ist nicht geöffnet");
+    setError("Datenbank ist nicht geÃ¶ffnet");
     return false;
   }
 
@@ -6672,7 +7424,7 @@ bool Database::setRoleMfaRequirement(const std::string &roleName,
   clearError();
 
   if (!isOpen_) {
-    setError("Datenbank ist nicht geöffnet");
+    setError("Datenbank ist nicht geÃ¶ffnet");
     return false;
   }
 
@@ -6716,7 +7468,7 @@ bool Database::isMfaRequiredForUser(const std::string &username,
   clearError();
 
   if (!isOpen_) {
-    setError("Datenbank ist nicht geöffnet");
+    setError("Datenbank ist nicht geÃ¶ffnet");
     return false;
   }
 
@@ -6780,7 +7532,7 @@ bool Database::verifyUserMfa(const std::string &username,
   clearError();
 
   if (!isOpen_) {
-    setError("Datenbank ist nicht geöffnet");
+    setError("Datenbank ist nicht geÃ¶ffnet");
     return false;
   }
 
@@ -6802,7 +7554,7 @@ bool Database::verifyUserMfa(const std::string &username,
 
   rc = sqlite3_step(stmt.get());
   if (rc == SQLITE_DONE) {
-    setError("Keine MFA-Konfiguration für Benutzer '" + username + "'");
+    setError("Keine MFA-Konfiguration fÃ¼r Benutzer '" + username + "'");
     return false;
   }
   if (rc != SQLITE_ROW) {
@@ -6817,7 +7569,7 @@ bool Database::verifyUserMfa(const std::string &username,
   // last_used_totp_step. Using verifyMfaCode() here would allow replay attacks.
   if (!verifyAndConsumeMfaCode(username, secret, code)) {
     if (getLastError().empty()) {
-      setError("Ungültiger oder abgelaufener MFA-Code");
+      setError("UngÃ¼ltiger oder abgelaufener MFA-Code");
     }
     return false;
   }
@@ -6834,7 +7586,7 @@ std::optional<int> Database::getActiveSessionId(int userId) {
   clearError();
 
   if (!isOpen_) {
-    setError("Datenbank ist nicht geöffnet");
+    setError("Datenbank ist nicht geÃ¶ffnet");
     return std::nullopt;
   }
 
@@ -6876,7 +7628,7 @@ int Database::getActiveSessionCount(int userId) {
   clearError();
 
   if (!isOpen_) {
-    setError("Datenbank ist nicht geöffnet");
+    setError("Datenbank ist nicht geÃ¶ffnet");
     return 0;
   }
 
@@ -6899,7 +7651,7 @@ int Database::getActiveSessionCount(int userId) {
 
   rc = sqlite3_step(stmt.get());
   if (rc != SQLITE_ROW) {
-    setError("Fehler beim Zählen aktiver Sitzungen: " +
+    setError("Fehler beim ZÃ¤hlen aktiver Sitzungen: " +
              std::string(sqlite3_errmsg(db_)));
     return 0;
   }
@@ -6912,7 +7664,7 @@ int Database::getSessionCount(int userId) {
   clearError();
 
   if (!isOpen_) {
-    setError("Datenbank ist nicht geöffnet");
+    setError("Datenbank ist nicht geÃ¶ffnet");
     return 0;
   }
 
@@ -6935,7 +7687,7 @@ int Database::getSessionCount(int userId) {
 
   rc = sqlite3_step(stmt.get());
   if (rc != SQLITE_ROW) {
-    setError("Fehler beim Zählen der Sitzungen: " +
+    setError("Fehler beim ZÃ¤hlen der Sitzungen: " +
              std::string(sqlite3_errmsg(db_)));
     return 0;
   }
@@ -6954,12 +7706,12 @@ bool Database::endSession(int userId, const std::string &username,
   clearError();
 
   if (!isOpen_) {
-    setError("Datenbank ist nicht geöffnet");
+    setError("Datenbank ist nicht geÃ¶ffnet");
     return false;
   }
 
   if (userId <= 0) {
-    setError("Ungültige Benutzer-ID für Sitzungsende");
+    setError("UngÃ¼ltige Benutzer-ID fÃ¼r Sitzungsende");
     return false;
   }
 
@@ -7033,12 +7785,12 @@ bool Database::startSession(int userId, const std::string &username,
   clearError();
 
   if (!isOpen_) {
-    setError("Datenbank ist nicht geöffnet");
+    setError("Datenbank ist nicht geÃ¶ffnet");
     return false;
   }
 
   if (userId <= 0 || username.empty()) {
-    setError("Ungültige Benutzerdaten für Sitzungsstart");
+    setError("UngÃ¼ltige Benutzerdaten fÃ¼r Sitzungsstart");
     return false;
   }
 
@@ -7073,7 +7825,7 @@ bool Database::startSession(int userId, const std::string &username,
   if (rc != SQLITE_DONE) {
     const std::string rbErr = sqlite3_errmsg(db_);
     sqlite3_exec(db_, "ROLLBACK;", nullptr, nullptr, nullptr);
-    setError("Fehler beim Schließen alter Sitzungen: " + rbErr);
+    setError("Fehler beim SchlieÃŸen alter Sitzungen: " + rbErr);
     return false;
   }
   closeStmt.reset();
@@ -7139,7 +7891,7 @@ std::optional<Database::SessionInfo> Database::getSessionById(int sessionId) {
   clearError();
 
   if (!isOpen_) {
-    setError("Datenbank ist nicht geöffnet");
+    setError("Datenbank ist nicht geÃ¶ffnet");
     return std::nullopt;
   }
 
@@ -7191,7 +7943,7 @@ Database::getLatestSessionForUser(int userId) {
   clearError();
 
   if (!isOpen_) {
-    setError("Datenbank ist nicht geöffnet");
+    setError("Datenbank ist nicht geÃ¶ffnet");
     return std::nullopt;
   }
 
@@ -7215,7 +7967,7 @@ Database::getLatestSessionForUser(int userId) {
   sqlite3_bind_int(stmt.get(), 1, userId);
   rc = sqlite3_step(stmt.get());
   if (rc == SQLITE_DONE) {
-    setError("Keine Sitzung für Benutzer " + std::to_string(userId));
+    setError("Keine Sitzung fÃ¼r Benutzer " + std::to_string(userId));
     return std::nullopt;
   }
   if (rc != SQLITE_ROW) {
@@ -7306,7 +8058,7 @@ Database::AuthResult Database::authenticatePrimary(const std::string &username,
   const bool ldapEnabled = isLdapEnabled();
   const std::string actor = username.empty() ? "unbekannt" : username;
 
-  // LDAP-Pfad zuerst prüfen, wenn aktiviert und ein LDAP-Benutzer existiert.
+  // LDAP-Pfad zuerst prÃ¼fen, wenn aktiviert und ein LDAP-Benutzer existiert.
   if (ldapEnabled) {
     const char *ldapSQL = R"(
           SELECT password_hash, active, mfa_required, mfa_secret
@@ -7341,7 +8093,7 @@ Database::AuthResult Database::authenticatePrimary(const std::string &username,
         {
           core::User tempUser("", storedHash, core::User::Role::OPERATOR);
           if (!tempUser.verifyPassword(password)) {
-            const std::string msg = "Ungültiger Benutzername oder Passwort";
+            const std::string msg = "UngÃ¼ltiger Benutzername oder Passwort";
             setError(msg);
             logUserAction(core::AuditEntry::ActionType::LOGIN_FAILED, actor, actor,
                           "Login fehlgeschlagen (LDAP, falsches Passwort)");
@@ -7350,7 +8102,7 @@ Database::AuthResult Database::authenticatePrimary(const std::string &username,
           }
         }
 
-        // Sicherstellen, dass es einen lokalen Benutzer für Rollen/ACL gibt.
+        // Sicherstellen, dass es einen lokalen Benutzer fÃ¼r Rollen/ACL gibt.
         if (!localUser) {
           core::User newUser(username, core::User::hashPassword(password),
                              core::User::Role::OPERATOR);
@@ -7416,7 +8168,7 @@ Database::AuthResult Database::authenticatePrimary(const std::string &username,
     // Perform a dummy PBKDF2 hash so response time matches the wrong-password path,
     // preventing timing-based username enumeration.
     (void)core::User::hashPassword(password);
-    const std::string msg = "Ungültiger Benutzername oder Passwort";
+    const std::string msg = "UngÃ¼ltiger Benutzername oder Passwort";
     setError(msg);
     logUserAction(core::AuditEntry::ActionType::LOGIN_FAILED, actor, actor,
                   "Login fehlgeschlagen (lokal, Benutzer unbekannt)");
@@ -7434,7 +8186,7 @@ Database::AuthResult Database::authenticatePrimary(const std::string &username,
   }
 
   if (!localUser->verifyPassword(password)) {
-    const std::string msg = "Ungültiger Benutzername oder Passwort";
+    const std::string msg = "UngÃ¼ltiger Benutzername oder Passwort";
     setError(msg);
     logUserAction(core::AuditEntry::ActionType::LOGIN_FAILED, actor, actor,
                   "Login fehlgeschlagen (lokal, falsches Passwort)");
@@ -7466,7 +8218,7 @@ Database::authenticateUser(const std::string &username,
   const std::string actor = result.user->getUsername();
 
   if (result.requiresMfa) {
-    // MFA-Secret aus user_mfa bevorzugen, sonst aus LDAP übernehmen.
+    // MFA-Secret aus user_mfa bevorzugen, sonst aus LDAP Ã¼bernehmen.
     const char *secretSQL = R"(
           SELECT mfa_secret
           FROM user_mfa
@@ -7521,17 +8273,17 @@ Database::authenticateUser(const std::string &username,
     }
 
     if (!verifyAndConsumeMfaCode(actor, result.mfaSecret, mfaCode.value())) {
-      const std::string msg = "Ungültiger oder abgelaufener MFA-Code";
+      const std::string msg = "UngÃ¼ltiger oder abgelaufener MFA-Code";
       setError(msg);
       logUserAction(core::AuditEntry::ActionType::LOGIN_FAILED, actor, actor,
                     "Login fehlgeschlagen (" + methodStr +
-                        ", MFA ungültig)");
+                        ", MFA ungÃ¼ltig)");
       setError(msg);
       return nullptr;
     }
   }
 
-  // Start session first — if it fails, do not emit a login audit entry.
+  // Start session first â€” if it fails, do not emit a login audit entry.
   if (!startSession(result.user->getId(), actor, result.method,
                     "Authentifiziert")) {
     const std::string msg =
@@ -7595,7 +8347,7 @@ bool Database::setUserMfaSecret(int userId, const std::string &base32Secret,
   clearError();
 
   if (!isOpen_) {
-    setError("Datenbank ist nicht geöffnet");
+    setError("Datenbank ist nicht geÃ¶ffnet");
     return false;
   }
 
@@ -7626,7 +8378,7 @@ bool Database::setUserMfaSecret(int userId, const std::string &base32Secret,
   }
   const std::string username = columnText(selStmt.get(), 0);
 
-  // Upsert into user_mfa — set mfa_required = 1, store the Base32 secret, and
+  // Upsert into user_mfa â€” set mfa_required = 1, store the Base32 secret, and
   // record the step used during enrollment to prevent replay in the login path.
   const char *upsertSQL = R"(
       INSERT INTO user_mfa (username, mfa_required, mfa_secret, last_used_totp_step)
@@ -7680,7 +8432,7 @@ bool Database::disableUserMfa(int userId, const std::string &actor) {
   clearError();
 
   if (!isOpen_) {
-    setError("Datenbank ist nicht geöffnet");
+    setError("Datenbank ist nicht geÃ¶ffnet");
     return false;
   }
 
@@ -7800,7 +8552,7 @@ bool Database::verifyAndConsumeMfaCode(const std::string &username,
     return false;
   }
 
-  // Find the matching absolute TOTP time step (±1 window)
+  // Find the matching absolute TOTP time step (Â±1 window)
   const std::time_t now = std::time(nullptr);
   int64_t matchedAbsStep = -1;
   for (int offset = -1; offset <= 1; ++offset) {
@@ -7821,7 +8573,7 @@ bool Database::verifyAndConsumeMfaCode(const std::string &username,
     return false;
   }
 
-  // Read last-used step — require the row to exist (MFA secret must be enrolled)
+  // Read last-used step â€” require the row to exist (MFA secret must be enrolled)
   const char *selectSql =
       "SELECT last_used_totp_step FROM user_mfa WHERE username = ? LIMIT 1;";
   sqlite3_stmt *rawStmt = nullptr;
@@ -7954,6 +8706,1033 @@ Database::loadActiveBlacklistedTokens() {
   }
   return result;
 }
+// -------------------------------------------------------------------------
+// TestCatalog-Operationen
+// -------------------------------------------------------------------------
 
-} // namespace db
-} // namespace opensylab
+bool Database::createTestDefinition(const core::TestDefinition &testDef,
+                                    const std::string &actor) {
+  std::lock_guard<std::recursive_mutex> _dbLock(dbMutex_);
+  if (!isOpen_ || db_ == nullptr)
+    return false;
+
+  sqlite3_stmt *stmt = nullptr;
+  const char *sql =
+      "INSERT INTO test_definitions (test_code, name_ar, name_en, unit, department, "
+      "turnaround_time_mins, is_active) "
+      "VALUES (?, ?, ?, ?, ?, ?, ?);";
+
+  if (sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr) != SQLITE_OK) {
+    lastError_ = sqlite3_errmsg(db_);
+    return false;
+  }
+
+  sqlite3_bind_text(stmt, 1, testDef.getTestCode().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 2, testDef.getNameAr().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 3, testDef.getNameEn().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 4, testDef.getUnit().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 5, testDef.getDepartment().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_int(stmt, 6, testDef.getTurnaroundTimeMins());
+  sqlite3_bind_int(stmt, 7, testDef.isActive() ? 1 : 0);
+
+  executeTransaction("BEGIN IMMEDIATE TRANSACTION;");
+  
+  if (sqlite3_step(stmt) != SQLITE_DONE) {
+    lastError_ = sqlite3_errmsg(db_);
+    sqlite3_finalize(stmt);
+    executeTransaction("ROLLBACK;");
+    return false;
+  }
+  
+  sqlite3_int64 testId = sqlite3_last_insert_rowid(db_);
+  sqlite3_finalize(stmt);
+  
+  // Insert ReferenceRanges
+  for (const auto& rr : testDef.getReferenceRanges()) {
+    sqlite3_stmt *rrStmt = nullptr;
+    const char *rrSql = "INSERT INTO reference_ranges (test_id, sex, min_age_days, max_age_days, low_normal, high_normal, low_critical, high_critical) VALUES (?, ?, ?, ?, ?, ?, ?, ?);";
+    if (sqlite3_prepare_v2(db_, rrSql, -1, &rrStmt, nullptr) == SQLITE_OK) {
+      sqlite3_bind_int(rrStmt, 1, static_cast<int>(testId));
+      sqlite3_bind_text(rrStmt, 2, core::ReferenceRange::sexToString(rr.sex).c_str(), -1, SQLITE_TRANSIENT);
+      sqlite3_bind_int(rrStmt, 3, rr.minAgeDays);
+      sqlite3_bind_int(rrStmt, 4, rr.maxAgeDays);
+      sqlite3_bind_double(rrStmt, 5, rr.lowNormal);
+      sqlite3_bind_double(rrStmt, 6, rr.highNormal);
+      sqlite3_bind_double(rrStmt, 7, rr.lowCritical);
+      sqlite3_bind_double(rrStmt, 8, rr.highCritical);
+      sqlite3_step(rrStmt);
+      sqlite3_finalize(rrStmt);
+    }
+  }
+
+  logAudit(db_, "CREATE", "TestDefinition", testDef.getTestCode(),
+           "Created test definition: " + testDef.getNameEn(), normalizeActor(actor));
+
+  executeTransaction("COMMIT;");
+  return true;
+}
+
+std::unique_ptr<core::TestDefinition> Database::getTestDefinition(int id) {
+  std::lock_guard<std::recursive_mutex> _dbLock(dbMutex_);
+  if (!isOpen_ || db_ == nullptr)
+    return nullptr;
+
+  sqlite3_stmt *stmt = nullptr;
+  const char *sql = "SELECT id, test_code, name_ar, name_en, unit, department, turnaround_time_mins, is_active FROM test_definitions WHERE id = ?;";
+
+  if (sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr) != SQLITE_OK) {
+    lastError_ = sqlite3_errmsg(db_);
+    return nullptr;
+  }
+
+  sqlite3_bind_int(stmt, 1, id);
+
+  std::unique_ptr<core::TestDefinition> def = nullptr;
+  if (sqlite3_step(stmt) == SQLITE_ROW) {
+    def = std::make_unique<core::TestDefinition>();
+    def->setId(sqlite3_column_int(stmt, 0));
+    def->setTestCode(reinterpret_cast<const char *>(sqlite3_column_text(stmt, 1)));
+    if (sqlite3_column_text(stmt, 2)) def->setNameAr(reinterpret_cast<const char *>(sqlite3_column_text(stmt, 2)));
+    if (sqlite3_column_text(stmt, 3)) def->setNameEn(reinterpret_cast<const char *>(sqlite3_column_text(stmt, 3)));
+    if (sqlite3_column_text(stmt, 4)) def->setUnit(reinterpret_cast<const char *>(sqlite3_column_text(stmt, 4)));
+    if (sqlite3_column_text(stmt, 5)) def->setDepartment(reinterpret_cast<const char *>(sqlite3_column_text(stmt, 5)));
+    def->setTurnaroundTimeMins(sqlite3_column_int(stmt, 6));
+    def->setActive(sqlite3_column_int(stmt, 7) != 0);
+  }
+  sqlite3_finalize(stmt);
+  
+  if (def) {
+    sqlite3_stmt *rrStmt = nullptr;
+    const char *rrSql = "SELECT id, sex, min_age_days, max_age_days, low_normal, high_normal, low_critical, high_critical FROM reference_ranges WHERE test_id = ?;";
+    if (sqlite3_prepare_v2(db_, rrSql, -1, &rrStmt, nullptr) == SQLITE_OK) {
+        sqlite3_bind_int(rrStmt, 1, id);
+        while (sqlite3_step(rrStmt) == SQLITE_ROW) {
+            core::ReferenceRange rr;
+            rr.id = sqlite3_column_int(rrStmt, 0);
+            rr.testId = id;
+            if (sqlite3_column_text(rrStmt, 1)) {
+                rr.sex = core::ReferenceRange::stringToSex(reinterpret_cast<const char*>(sqlite3_column_text(rrStmt, 1)));
+            }
+            rr.minAgeDays = sqlite3_column_int(rrStmt, 2);
+            rr.maxAgeDays = sqlite3_column_int(rrStmt, 3);
+            rr.lowNormal = sqlite3_column_double(rrStmt, 4);
+            rr.highNormal = sqlite3_column_double(rrStmt, 5);
+            rr.lowCritical = sqlite3_column_double(rrStmt, 6);
+            rr.highCritical = sqlite3_column_double(rrStmt, 7);
+            def->addReferenceRange(rr);
+        }
+        sqlite3_finalize(rrStmt);
+    }
+  }
+
+  return def;
+}
+
+std::vector<std::unique_ptr<core::TestDefinition>> Database::getAllTestDefinitions() {
+  std::lock_guard<std::recursive_mutex> _dbLock(dbMutex_);
+  std::vector<std::unique_ptr<core::TestDefinition>> results;
+  if (!isOpen_ || db_ == nullptr) return results;
+
+  sqlite3_stmt *stmt = nullptr;
+  const char *sql = "SELECT id FROM test_definitions ORDER BY test_code;";
+  if (sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr) != SQLITE_OK) {
+    lastError_ = sqlite3_errmsg(db_);
+    return results;
+  }
+  
+  std::vector<int> ids;
+  while (sqlite3_step(stmt) == SQLITE_ROW) {
+      ids.push_back(sqlite3_column_int(stmt, 0));
+  }
+  sqlite3_finalize(stmt);
+  
+  for (int id : ids) {
+      auto def = getTestDefinition(id);
+      if (def) results.push_back(std::move(def));
+  }
+
+  return results;
+}
+
+bool Database::updateTestDefinition(const core::TestDefinition &testDef, const std::string &actor) {
+  std::lock_guard<std::recursive_mutex> _dbLock(dbMutex_);
+  if (!isOpen_ || db_ == nullptr) return false;
+
+  sqlite3_stmt *stmt = nullptr;
+  const char *sql =
+      "UPDATE test_definitions SET test_code = ?, name_ar = ?, name_en = ?, unit = ?, department = ?, "
+      "turnaround_time_mins = ?, is_active = ? WHERE id = ?;";
+
+  if (sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr) != SQLITE_OK) {
+    lastError_ = sqlite3_errmsg(db_);
+    return false;
+  }
+
+  sqlite3_bind_text(stmt, 1, testDef.getTestCode().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 2, testDef.getNameAr().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 3, testDef.getNameEn().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 4, testDef.getUnit().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 5, testDef.getDepartment().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_int(stmt, 6, testDef.getTurnaroundTimeMins());
+  sqlite3_bind_int(stmt, 7, testDef.isActive() ? 1 : 0);
+  sqlite3_bind_int(stmt, 8, testDef.getId());
+
+  executeTransaction("BEGIN IMMEDIATE TRANSACTION;");
+  
+  if (sqlite3_step(stmt) != SQLITE_DONE) {
+    lastError_ = sqlite3_errmsg(db_);
+    sqlite3_finalize(stmt);
+    executeTransaction("ROLLBACK;");
+    return false;
+  }
+  sqlite3_finalize(stmt);
+  
+  // Re-insert ReferenceRanges
+  sqlite3_stmt *delStmt = nullptr;
+  if (sqlite3_prepare_v2(db_, "DELETE FROM reference_ranges WHERE test_id = ?;", -1, &delStmt, nullptr) == SQLITE_OK) {
+      sqlite3_bind_int(delStmt, 1, testDef.getId());
+      sqlite3_step(delStmt);
+      sqlite3_finalize(delStmt);
+  }
+  
+  for (const auto& rr : testDef.getReferenceRanges()) {
+    sqlite3_stmt *rrStmt = nullptr;
+    const char *rrSql = "INSERT INTO reference_ranges (test_id, sex, min_age_days, max_age_days, low_normal, high_normal, low_critical, high_critical) VALUES (?, ?, ?, ?, ?, ?, ?, ?);";
+    if (sqlite3_prepare_v2(db_, rrSql, -1, &rrStmt, nullptr) == SQLITE_OK) {
+      sqlite3_bind_int(rrStmt, 1, testDef.getId());
+      sqlite3_bind_text(rrStmt, 2, core::ReferenceRange::sexToString(rr.sex).c_str(), -1, SQLITE_TRANSIENT);
+      sqlite3_bind_int(rrStmt, 3, rr.minAgeDays);
+      sqlite3_bind_int(rrStmt, 4, rr.maxAgeDays);
+      sqlite3_bind_double(rrStmt, 5, rr.lowNormal);
+      sqlite3_bind_double(rrStmt, 6, rr.highNormal);
+      sqlite3_bind_double(rrStmt, 7, rr.lowCritical);
+      sqlite3_bind_double(rrStmt, 8, rr.highCritical);
+      sqlite3_step(rrStmt);
+      sqlite3_finalize(rrStmt);
+    }
+  }
+
+  logAudit(db_, "UPDATE", "TestDefinition", testDef.getTestCode(),
+           "Updated test definition: " + testDef.getNameEn(), normalizeActor(actor));
+
+  executeTransaction("COMMIT;");
+  return true;
+}
+
+bool Database::createTestProfile(const core::TestProfile &profile, const std::string &actor) {
+  std::lock_guard<std::recursive_mutex> _dbLock(dbMutex_);
+  if (!isOpen_ || db_ == nullptr) return false;
+
+  sqlite3_stmt *stmt = nullptr;
+  const char *sql =
+      "INSERT INTO test_profiles (profile_code, name_ar, name_en, is_active) VALUES (?, ?, ?, ?);";
+
+  if (sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr) != SQLITE_OK) {
+    lastError_ = sqlite3_errmsg(db_);
+    return false;
+  }
+
+  sqlite3_bind_text(stmt, 1, profile.getProfileCode().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 2, profile.getNameAr().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 3, profile.getNameEn().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_int(stmt, 4, profile.isActive() ? 1 : 0);
+
+  executeTransaction("BEGIN IMMEDIATE TRANSACTION;");
+  
+  if (sqlite3_step(stmt) != SQLITE_DONE) {
+    lastError_ = sqlite3_errmsg(db_);
+    sqlite3_finalize(stmt);
+    executeTransaction("ROLLBACK;");
+    return false;
+  }
+  
+  sqlite3_int64 profileId = sqlite3_last_insert_rowid(db_);
+  sqlite3_finalize(stmt);
+  
+  // Insert into profile_tests
+  for (const auto& td : profile.getTests()) {
+    sqlite3_stmt *ptStmt = nullptr;
+    const char *ptSql = "INSERT INTO profile_tests (profile_id, test_id) VALUES (?, ?);";
+    if (sqlite3_prepare_v2(db_, ptSql, -1, &ptStmt, nullptr) == SQLITE_OK) {
+      sqlite3_bind_int(ptStmt, 1, static_cast<int>(profileId));
+      sqlite3_bind_int(ptStmt, 2, td.getId());
+      sqlite3_step(ptStmt);
+      sqlite3_finalize(ptStmt);
+    }
+  }
+
+  logAudit(db_, "CREATE", "TestProfile", profile.getProfileCode(),
+           "Created test profile: " + profile.getNameEn(), normalizeActor(actor));
+
+  executeTransaction("COMMIT;");
+  return true;
+}
+
+std::unique_ptr<core::TestProfile> Database::getTestProfile(int id) {
+  std::lock_guard<std::recursive_mutex> _dbLock(dbMutex_);
+  if (!isOpen_ || db_ == nullptr) return nullptr;
+
+  sqlite3_stmt *stmt = nullptr;
+  const char *sql = "SELECT id, profile_code, name_ar, name_en, is_active FROM test_profiles WHERE id = ?;";
+
+  if (sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr) != SQLITE_OK) {
+    lastError_ = sqlite3_errmsg(db_);
+    return nullptr;
+  }
+
+  sqlite3_bind_int(stmt, 1, id);
+
+  std::unique_ptr<core::TestProfile> profile = nullptr;
+  if (sqlite3_step(stmt) == SQLITE_ROW) {
+    profile = std::make_unique<core::TestProfile>();
+    profile->setId(sqlite3_column_int(stmt, 0));
+    profile->setProfileCode(reinterpret_cast<const char *>(sqlite3_column_text(stmt, 1)));
+    if (sqlite3_column_text(stmt, 2)) profile->setNameAr(reinterpret_cast<const char *>(sqlite3_column_text(stmt, 2)));
+    if (sqlite3_column_text(stmt, 3)) profile->setNameEn(reinterpret_cast<const char *>(sqlite3_column_text(stmt, 3)));
+    profile->setActive(sqlite3_column_int(stmt, 4) != 0);
+  }
+  sqlite3_finalize(stmt);
+  
+  if (profile) {
+      sqlite3_stmt *ptStmt = nullptr;
+      const char *ptSql = "SELECT test_id FROM profile_tests WHERE profile_id = ?;";
+      std::vector<int> testIds;
+      if (sqlite3_prepare_v2(db_, ptSql, -1, &ptStmt, nullptr) == SQLITE_OK) {
+          sqlite3_bind_int(ptStmt, 1, id);
+          while (sqlite3_step(ptStmt) == SQLITE_ROW) {
+              testIds.push_back(sqlite3_column_int(ptStmt, 0));
+          }
+          sqlite3_finalize(ptStmt);
+      }
+      
+      for (int tid : testIds) {
+          auto testDef = getTestDefinition(tid);
+          if (testDef) {
+              profile->addTest(*testDef);
+          }
+      }
+  }
+
+  return profile;
+}
+
+std::vector<std::unique_ptr<core::TestProfile>> Database::getAllTestProfiles() {
+  std::lock_guard<std::recursive_mutex> _dbLock(dbMutex_);
+  std::vector<std::unique_ptr<core::TestProfile>> results;
+  if (!isOpen_ || db_ == nullptr) return results;
+
+  sqlite3_stmt *stmt = nullptr;
+  const char *sql = "SELECT id FROM test_profiles ORDER BY profile_code;";
+  if (sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr) != SQLITE_OK) {
+    lastError_ = sqlite3_errmsg(db_);
+    return results;
+  }
+  
+  std::vector<int> ids;
+  while (sqlite3_step(stmt) == SQLITE_ROW) {
+      ids.push_back(sqlite3_column_int(stmt, 0));
+  }
+  sqlite3_finalize(stmt);
+  
+  for (int id : ids) {
+      auto p = getTestProfile(id);
+      if (p) results.push_back(std::move(p));
+  }
+
+  return results;
+}
+
+bool Database::updateTestProfile(const core::TestProfile &profile, const std::string &actor) {
+  std::lock_guard<std::recursive_mutex> _dbLock(dbMutex_);
+  if (!isOpen_ || db_ == nullptr) return false;
+
+  sqlite3_stmt *stmt = nullptr;
+  const char *sql =
+      "UPDATE test_profiles SET profile_code = ?, name_ar = ?, name_en = ?, is_active = ? WHERE id = ?;";
+
+  if (sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr) != SQLITE_OK) {
+    lastError_ = sqlite3_errmsg(db_);
+    return false;
+  }
+
+  sqlite3_bind_text(stmt, 1, profile.getProfileCode().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 2, profile.getNameAr().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 3, profile.getNameEn().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_int(stmt, 4, profile.isActive() ? 1 : 0);
+  sqlite3_bind_int(stmt, 5, profile.getId());
+
+  executeTransaction("BEGIN IMMEDIATE TRANSACTION;");
+  
+  if (sqlite3_step(stmt) != SQLITE_DONE) {
+    lastError_ = sqlite3_errmsg(db_);
+    sqlite3_finalize(stmt);
+    executeTransaction("ROLLBACK;");
+    return false;
+  }
+  sqlite3_finalize(stmt);
+  
+  // Re-insert profile_tests
+  sqlite3_stmt *delStmt = nullptr;
+  if (sqlite3_prepare_v2(db_, "DELETE FROM profile_tests WHERE profile_id = ?;", -1, &delStmt, nullptr) == SQLITE_OK) {
+      sqlite3_bind_int(delStmt, 1, profile.getId());
+      sqlite3_step(delStmt);
+      sqlite3_finalize(delStmt);
+  }
+  
+  for (const auto& td : profile.getTests()) {
+    sqlite3_stmt *ptStmt = nullptr;
+    const char *ptSql = "INSERT INTO profile_tests (profile_id, test_id) VALUES (?, ?);";
+    if (sqlite3_prepare_v2(db_, ptSql, -1, &ptStmt, nullptr) == SQLITE_OK) {
+      sqlite3_bind_int(ptStmt, 1, profile.getId());
+      sqlite3_bind_int(ptStmt, 2, td.getId());
+      sqlite3_step(ptStmt);
+      sqlite3_finalize(ptStmt);
+    }
+  }
+
+  logAudit(db_, "UPDATE", "TestProfile", profile.getProfileCode(),
+           "Updated test profile: " + profile.getNameEn(), normalizeActor(actor));
+
+  executeTransaction("COMMIT;");
+  return true;
+}
+
+// -------------------------------------------------------------------------
+// Billing Operations
+// -------------------------------------------------------------------------
+
+bool Database::createInvoice(const core::Invoice &invoice, const std::string &actor) {
+  std::lock_guard<std::recursive_mutex> _dbLock(dbMutex_);
+  if (!isOpen_ || db_ == nullptr) return false;
+
+  sqlite3_stmt *stmt = nullptr;
+  const char *sql =
+      "INSERT INTO invoices (invoice_number, visit_id, subtotal, discount_type, "
+      "discount_value, net_total, paid, balance, status, created_at) "
+      "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);";
+
+  if (sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr) != SQLITE_OK) {
+    lastError_ = sqlite3_errmsg(db_);
+    return false;
+  }
+
+  sqlite3_bind_text(stmt, 1, invoice.getInvoiceNumber().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_int(stmt, 2, invoice.getVisitId());
+  sqlite3_bind_double(stmt, 3, invoice.getSubtotal());
+  sqlite3_bind_text(stmt, 4, invoice.getDiscountTypeString().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_double(stmt, 5, invoice.getDiscountValue());
+  sqlite3_bind_double(stmt, 6, invoice.getNetTotal());
+  sqlite3_bind_double(stmt, 7, invoice.getPaid());
+  sqlite3_bind_double(stmt, 8, invoice.getBalance());
+  sqlite3_bind_text(stmt, 9, invoice.getStatusString().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_int64(stmt, 10, static_cast<sqlite3_int64>(invoice.getCreatedAt()));
+
+  if (sqlite3_step(stmt) != SQLITE_DONE) {
+    lastError_ = sqlite3_errmsg(db_);
+    sqlite3_finalize(stmt);
+    return false;
+  }
+  
+  sqlite3_finalize(stmt);
+
+  logAudit(db_, "CREATE", "Invoice", invoice.getInvoiceNumber(),
+           "Created invoice for visit: " + std::to_string(invoice.getVisitId()), normalizeActor(actor));
+
+  return true;
+}
+
+std::unique_ptr<core::Invoice> Database::getInvoice(int id) {
+  std::lock_guard<std::recursive_mutex> _dbLock(dbMutex_);
+  if (!isOpen_ || db_ == nullptr) return nullptr;
+
+  sqlite3_stmt *stmt = nullptr;
+  const char *sql = "SELECT id, invoice_number, visit_id, subtotal, discount_type, "
+                    "discount_value, net_total, paid, balance, status, created_at "
+                    "FROM invoices WHERE id = ?;";
+
+  if (sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr) != SQLITE_OK) {
+    lastError_ = sqlite3_errmsg(db_);
+    return nullptr;
+  }
+
+  sqlite3_bind_int(stmt, 1, id);
+
+  std::unique_ptr<core::Invoice> inv = nullptr;
+  if (sqlite3_step(stmt) == SQLITE_ROW) {
+    inv = std::make_unique<core::Invoice>();
+    inv->setId(sqlite3_column_int(stmt, 0));
+    inv->setInvoiceNumber(reinterpret_cast<const char *>(sqlite3_column_text(stmt, 1)));
+    inv->setVisitId(sqlite3_column_int(stmt, 2));
+    inv->setSubtotal(sqlite3_column_double(stmt, 3));
+    inv->setDiscountType(core::Invoice::stringToDiscountType(reinterpret_cast<const char *>(sqlite3_column_text(stmt, 4))));
+    inv->setDiscountValue(sqlite3_column_double(stmt, 5));
+    // Calculate totals automatically ignores what's in DB for computed fields if we want, but let's just set them.
+    // To match DB strictly, we'd need setters for net/paid/balance, but our model computes them.
+    // Wait, the model allows adding payments. We should compute them or load from DB.
+    // For now, load from DB is sufficient if our model respects it (we might need to set them).
+  }
+  sqlite3_finalize(stmt);
+  
+  // If we have an invoice, load its payments
+  if (inv) {
+      auto payments = getPaymentsByInvoice(id);
+      for (const auto& p : payments) {
+          inv->addPayment(*p);
+      }
+      inv->calculateTotals(); // Recompute net_total, paid, balance
+  }
+
+  return inv;
+}
+
+std::vector<std::unique_ptr<core::Invoice>> Database::getInvoicesByVisit(int visitId) {
+  std::lock_guard<std::recursive_mutex> _dbLock(dbMutex_);
+  std::vector<std::unique_ptr<core::Invoice>> results;
+  if (!isOpen_ || db_ == nullptr) return results;
+
+  sqlite3_stmt *stmt = nullptr;
+  const char *sql = "SELECT id FROM invoices WHERE visit_id = ? ORDER BY created_at DESC;";
+  if (sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr) != SQLITE_OK) {
+    lastError_ = sqlite3_errmsg(db_);
+    return results;
+  }
+  
+  sqlite3_bind_int(stmt, 1, visitId);
+  std::vector<int> ids;
+  while (sqlite3_step(stmt) == SQLITE_ROW) {
+      ids.push_back(sqlite3_column_int(stmt, 0));
+  }
+  sqlite3_finalize(stmt);
+  
+  for (int id : ids) {
+      auto inv = getInvoice(id);
+      if (inv) results.push_back(std::move(inv));
+  }
+
+  return results;
+}
+
+bool Database::updateInvoice(const core::Invoice &invoice, const std::string &actor) {
+  std::lock_guard<std::recursive_mutex> _dbLock(dbMutex_);
+  if (!isOpen_ || db_ == nullptr) return false;
+
+  sqlite3_stmt *stmt = nullptr;
+  const char *sql =
+      "UPDATE invoices SET invoice_number = ?, visit_id = ?, subtotal = ?, discount_type = ?, "
+      "discount_value = ?, net_total = ?, paid = ?, balance = ?, status = ? WHERE id = ?;";
+
+  if (sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr) != SQLITE_OK) {
+    lastError_ = sqlite3_errmsg(db_);
+    return false;
+  }
+
+  sqlite3_bind_text(stmt, 1, invoice.getInvoiceNumber().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_int(stmt, 2, invoice.getVisitId());
+  sqlite3_bind_double(stmt, 3, invoice.getSubtotal());
+  sqlite3_bind_text(stmt, 4, invoice.getDiscountTypeString().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_double(stmt, 5, invoice.getDiscountValue());
+  sqlite3_bind_double(stmt, 6, invoice.getNetTotal());
+  sqlite3_bind_double(stmt, 7, invoice.getPaid());
+  sqlite3_bind_double(stmt, 8, invoice.getBalance());
+  sqlite3_bind_text(stmt, 9, invoice.getStatusString().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_int(stmt, 10, invoice.getId());
+
+  if (sqlite3_step(stmt) != SQLITE_DONE) {
+    lastError_ = sqlite3_errmsg(db_);
+    sqlite3_finalize(stmt);
+    return false;
+  }
+  sqlite3_finalize(stmt);
+
+  logAudit(db_, "UPDATE", "Invoice", invoice.getInvoiceNumber(),
+           "Updated invoice: " + invoice.getInvoiceNumber(), normalizeActor(actor));
+
+  return true;
+}
+
+bool Database::createPayment(const core::Payment &payment, const std::string &actor) {
+  std::lock_guard<std::recursive_mutex> _dbLock(dbMutex_);
+  if (!isOpen_ || db_ == nullptr) return false;
+
+  sqlite3_stmt *stmt = nullptr;
+  const char *sql =
+      "INSERT INTO payments (invoice_id, amount, method, reference, created_by, created_at) "
+      "VALUES (?, ?, ?, ?, ?, ?);";
+
+  if (sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr) != SQLITE_OK) {
+    lastError_ = sqlite3_errmsg(db_);
+    return false;
+  }
+
+  sqlite3_bind_int(stmt, 1, payment.getInvoiceId());
+  sqlite3_bind_double(stmt, 2, payment.getAmount());
+  sqlite3_bind_text(stmt, 3, payment.getMethodString().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 4, payment.getReference().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 5, normalizeActor(actor).c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_int64(stmt, 6, static_cast<sqlite3_int64>(payment.getCreatedAt()));
+
+  if (sqlite3_step(stmt) != SQLITE_DONE) {
+    lastError_ = sqlite3_errmsg(db_);
+    sqlite3_finalize(stmt);
+    return false;
+  }
+  
+  sqlite3_finalize(stmt);
+
+  logAudit(db_, "CREATE", "Payment", std::to_string(payment.getInvoiceId()),
+           "Added payment of " + std::to_string(payment.getAmount()), normalizeActor(actor));
+
+  return true;
+}
+
+std::vector<std::unique_ptr<core::Payment>> Database::getPaymentsByInvoice(int invoiceId) {
+  std::lock_guard<std::recursive_mutex> _dbLock(dbMutex_);
+  std::vector<std::unique_ptr<core::Payment>> results;
+  if (!isOpen_ || db_ == nullptr) return results;
+
+  sqlite3_stmt *stmt = nullptr;
+  const char *sql = "SELECT id, invoice_id, amount, method, reference, created_at "
+                    "FROM payments WHERE invoice_id = ? ORDER BY created_at ASC;";
+  
+  if (sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr) != SQLITE_OK) {
+    lastError_ = sqlite3_errmsg(db_);
+    return results;
+  }
+  
+  sqlite3_bind_int(stmt, 1, invoiceId);
+  
+// ---------------------------------------------------------------------------
+// Report CRUD
+// ---------------------------------------------------------------------------
+
+namespace {
+std::unique_ptr<core::Report> reportFromRow(sqlite3_stmt *stmt) {
+  if (!stmt) return nullptr;
+  auto report = std::make_unique<core::Report>();
+  report->setId(sqlite3_column_int(stmt, 0));
+  report->setType(core::Report::stringToType(columnText(stmt, 1)));
+  report->setEntityId(columnText(stmt, 2));
+  report->setTemplateId(columnText(stmt, 3));
+  report->setStatus(core::Report::stringToStatus(columnText(stmt, 4)));
+  report->setGeneratedBy(columnText(stmt, 5));
+  report->setGeneratedDate(static_cast<std::time_t>(sqlite3_column_int64(stmt, 6)));
+  report->setFileUrl(columnText(stmt, 7));
+  return report;
+}
+} // namespace
+
+bool Database::createReport(const core::Report &report, const std::string &actor) {
+  std::lock_guard<std::recursive_mutex> _dbLock(dbMutex_);
+  clearError();
+
+  const char *sql =
+      "INSERT INTO reports (type, entity_id, template_id, status, generated_by, generated_date, file_url) "
+      "VALUES (?, ?, ?, ?, ?, ?, ?);";
+  
+  sqlite3_stmt *stmt = nullptr;
+  if (sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr) != SQLITE_OK) {
+    setError("Fehler beim Vorbereiten der SQL-Anweisung (createReport): " +
+             std::string(sqlite3_errmsg(db_)));
+    return false;
+  }
+  
+  auto handle = makeStatement(stmt);
+  
+  sqlite3_bind_text(handle.get(), 1, report.getTypeString().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(handle.get(), 2, report.getEntityId().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(handle.get(), 3, report.getTemplateId().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(handle.get(), 4, report.getStatusString().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(handle.get(), 5, report.getGeneratedBy().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_int64(handle.get(), 6, static_cast<sqlite3_int64>(report.getGeneratedDate()));
+  sqlite3_bind_text(handle.get(), 7, report.getFileUrl().c_str(), -1, SQLITE_TRANSIENT);
+  
+  if (sqlite3_step(handle.get()) != SQLITE_DONE) {
+    setError("Fehler beim Ausführen der SQL-Anweisung (createReport): " +
+             std::string(sqlite3_errmsg(db_)));
+    return false;
+  }
+  
+  // Optionally log audit
+  logSupportAccess(core::AuditEntry::EntityType::VISIT, report.getEntityId(), actor.empty() ? report.getGeneratedBy() : actor, "Generated report: " + report.getTemplateId());
+  
+  return true;
+}
+
+std::unique_ptr<core::Report> Database::getReport(int id) {
+  std::lock_guard<std::recursive_mutex> _dbLock(dbMutex_);
+  clearError();
+
+  const char *sql =
+      "SELECT id, type, entity_id, template_id, status, generated_by, generated_date, file_url "
+      "FROM reports WHERE id = ?;";
+  
+  sqlite3_stmt *stmt = nullptr;
+  if (sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr) != SQLITE_OK) {
+    setError("Fehler beim Vorbereiten der SQL-Anweisung (getReport): " +
+             std::string(sqlite3_errmsg(db_)));
+    return nullptr;
+  }
+  
+  auto handle = makeStatement(stmt);
+  sqlite3_bind_int(handle.get(), 1, id);
+  
+  if (sqlite3_step(handle.get()) == SQLITE_ROW) {
+    return reportFromRow(handle.get());
+  }
+  
+  return nullptr;
+}
+
+std::vector<std::unique_ptr<core::Report>> Database::getReportsByEntity(core::Report::ReportType type, const std::string &entityId) {
+  std::lock_guard<std::recursive_mutex> _dbLock(dbMutex_);
+  clearError();
+  std::vector<std::unique_ptr<core::Report>> result;
+
+  const char *sql =
+      "SELECT id, type, entity_id, template_id, status, generated_by, generated_date, file_url "
+      "FROM reports WHERE type = ? AND entity_id = ? ORDER BY generated_date DESC;";
+  
+  sqlite3_stmt *stmt = nullptr;
+  if (sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr) != SQLITE_OK) {
+    setError("Fehler beim Vorbereiten der SQL-Anweisung (getReportsByEntity): " +
+             std::string(sqlite3_errmsg(db_)));
+    return result;
+  }
+  
+  auto handle = makeStatement(stmt);
+  
+  // Create a temporary dummy report to get the type string properly without writing a separate helper inside Database
+  core::Report dummy;
+  dummy.setType(type);
+  
+  sqlite3_bind_text(handle.get(), 1, dummy.getTypeString().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(handle.get(), 2, entityId.c_str(), -1, SQLITE_TRANSIENT);
+  
+  while (sqlite3_step(handle.get()) == SQLITE_ROW) {
+    result.push_back(reportFromRow(handle.get()));
+  }
+  
+  return result;
+}
+
+std::vector<std::unique_ptr<core::Report>> Database::listReports(std::optional<int> limit, std::optional<int> offset) {
+  std::lock_guard<std::recursive_mutex> _dbLock(dbMutex_);
+  clearError();
+  std::vector<std::unique_ptr<core::Report>> result;
+
+  std::string sqlStr = 
+      "SELECT id, type, entity_id, template_id, status, generated_by, generated_date, file_url "
+      "FROM reports ORDER BY generated_date DESC";
+  
+  if (limit) {
+    sqlStr += " LIMIT " + std::to_string(*limit);
+    if (offset) {
+      sqlStr += " OFFSET " + std::to_string(*offset);
+    }
+  }
+  sqlStr += ";";
+  
+  sqlite3_stmt *stmt = nullptr;
+  if (sqlite3_prepare_v2(db_, sqlStr.c_str(), -1, &stmt, nullptr) != SQLITE_OK) {
+    setError("Fehler beim Vorbereiten der SQL-Anweisung (listReports): " +
+             std::string(sqlite3_errmsg(db_)));
+    return result;
+  }
+  
+  auto handle = makeStatement(stmt);
+  
+  while (sqlite3_step(handle.get()) == SQLITE_ROW) {
+    result.push_back(reportFromRow(handle.get()));
+  }
+  
+  return result;
+}
+
+int Database::getReportsCount() {
+  std::lock_guard<std::recursive_mutex> _dbLock(dbMutex_);
+  clearError();
+
+  const char *sql = "SELECT COUNT(*) FROM reports;";
+  sqlite3_stmt *stmt = nullptr;
+  
+  if (sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr) != SQLITE_OK) {
+    return 0;
+  }
+  
+  auto handle = makeStatement(stmt);
+  if (sqlite3_step(handle.get()) == SQLITE_ROW) {
+    return sqlite3_column_int(handle.get(), 0);
+  }
+  
+  return 0;
+}
+
+// ---------------------------------------------------------------------------
+// Backup & Restore
+// ---------------------------------------------------------------------------
+
+bool Database::createBackup(const std::string &destPath) {
+  std::lock_guard<std::recursive_mutex> _dbLock(dbMutex_);
+  clearError();
+
+  sqlite3 *pBackupDb = nullptr;
+  int rc = sqlite3_open(destPath.c_str(), &pBackupDb);
+  if (rc != SQLITE_OK) {
+    setError("Failed to open backup destination file: " + std::string(sqlite3_errstr(rc)));
+    if (pBackupDb) sqlite3_close(pBackupDb);
+    return false;
+  }
+
+  sqlite3_backup *pBackup = sqlite3_backup_init(pBackupDb, "main", db_, "main");
+  if (pBackup) {
+    (void)sqlite3_backup_step(pBackup, -1);
+    sqlite3_backup_finish(pBackup);
+  }
+  rc = sqlite3_errcode(pBackupDb);
+  sqlite3_close(pBackupDb);
+
+  if (rc != SQLITE_OK) {
+    setError("Failed to create backup: " + std::string(sqlite3_errstr(rc)));
+    return false;
+  }
+
+  return true;
+}
+
+bool Database::restoreBackup(const std::string &srcPath) {
+  std::lock_guard<std::recursive_mutex> _dbLock(dbMutex_);
+  clearError();
+
+  sqlite3 *pSrcDb = nullptr;
+  int rc = sqlite3_open(srcPath.c_str(), &pSrcDb);
+  if (rc != SQLITE_OK) {
+    setError("Failed to open backup source file: " + std::string(sqlite3_errstr(rc)));
+    if (pSrcDb) sqlite3_close(pSrcDb);
+    return false;
+  }
+
+  sqlite3_backup *pBackup = sqlite3_backup_init(db_, "main", pSrcDb, "main");
+  if (pBackup) {
+    (void)sqlite3_backup_step(pBackup, -1);
+    sqlite3_backup_finish(pBackup);
+  }
+  rc = sqlite3_errcode(db_);
+  sqlite3_close(pSrcDb);
+
+  if (rc != SQLITE_OK) {
+    setError("Failed to restore backup: " + std::string(sqlite3_errstr(rc)));
+    return false;
+  }
+
+  return true;
+}
+
+
+// ---------------------------------------------------------------------------
+// Inventory
+// ---------------------------------------------------------------------------
+
+bool Database::createInventoryItem(const core::InventoryItem &item, const std::string &actor) {
+  std::lock_guard<std::recursive_mutex> lock(dbMutex_);
+  clearError();
+
+  const char *sql = R"(
+    INSERT INTO inventory_items (name, batch_number, quantity, reorder_level, unit, expiration_date, location, status)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+  )";
+
+  sqlite3_stmt *stmt = nullptr;
+  if (sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr) != SQLITE_OK) {
+    setError("Failed to prepare create inventory item statement");
+    return false;
+  }
+
+  sqlite3_bind_text(stmt, 1, item.getName().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 2, item.getBatchNumber().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_int(stmt, 3, item.getQuantity());
+  sqlite3_bind_int(stmt, 4, item.getReorderLevel());
+  sqlite3_bind_text(stmt, 5, item.getUnit().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_int64(stmt, 6, item.getExpirationDate());
+  sqlite3_bind_text(stmt, 7, item.getLocation().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 8, item.getStatusString().c_str(), -1, SQLITE_TRANSIENT);
+
+  if (sqlite3_step(stmt) != SQLITE_DONE) {
+    setError("Failed to insert inventory item");
+    sqlite3_finalize(stmt);
+    return false;
+  }
+
+  int newId = static_cast<int>(sqlite3_last_insert_rowid(db_));
+  sqlite3_finalize(stmt);
+
+  core::AuditEntry entry(core::AuditEntry::ActionType::CREATE,
+                         core::AuditEntry::EntityType::INVENTORY,
+                         std::to_string(newId), actor,
+                         "Inventory item created");
+  logAudit(entry);
+
+  return true;
+}
+
+std::unique_ptr<core::InventoryItem> Database::getInventoryItem(int id) {
+  std::lock_guard<std::recursive_mutex> lock(dbMutex_);
+  clearError();
+
+  const char *sql = "SELECT id, name, batch_number, quantity, reorder_level, unit, expiration_date, location, status "
+                    "FROM inventory_items WHERE id = ?";
+
+  sqlite3_stmt *stmt = nullptr;
+  if (sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr) != SQLITE_OK) {
+    setError("Failed to prepare get inventory item statement");
+    return nullptr;
+  }
+
+  sqlite3_bind_int(stmt, 1, id);
+
+  std::unique_ptr<core::InventoryItem> item = nullptr;
+  if (sqlite3_step(stmt) == SQLITE_ROW) {
+    item = std::make_unique<core::InventoryItem>();
+    item->setId(sqlite3_column_int(stmt, 0));
+    item->setName(reinterpret_cast<const char *>(sqlite3_column_text(stmt, 1)));
+    item->setBatchNumber(reinterpret_cast<const char *>(sqlite3_column_text(stmt, 2)));
+    item->setQuantity(sqlite3_column_int(stmt, 3));
+    item->setReorderLevel(sqlite3_column_int(stmt, 4));
+    item->setUnit(reinterpret_cast<const char *>(sqlite3_column_text(stmt, 5)));
+    item->setExpirationDate(sqlite3_column_int64(stmt, 6));
+    item->setLocation(reinterpret_cast<const char *>(sqlite3_column_text(stmt, 7)));
+    item->setStatus(core::InventoryItem::stringToStatus(
+        reinterpret_cast<const char *>(sqlite3_column_text(stmt, 8))));
+  }
+
+  sqlite3_finalize(stmt);
+  return item;
+}
+
+std::vector<std::unique_ptr<core::InventoryItem>> Database::listInventoryItems() {
+  std::lock_guard<std::recursive_mutex> lock(dbMutex_);
+  clearError();
+  std::vector<std::unique_ptr<core::InventoryItem>> items;
+
+  const char *sql = "SELECT id, name, batch_number, quantity, reorder_level, unit, expiration_date, location, status "
+                    "FROM inventory_items WHERE status != 'DELETED'";
+
+  sqlite3_stmt *stmt = nullptr;
+  if (sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr) != SQLITE_OK) {
+    setError("Failed to prepare list inventory items statement");
+    return items;
+  }
+
+  while (sqlite3_step(stmt) == SQLITE_ROW) {
+    auto item = std::make_unique<core::InventoryItem>();
+    item->setId(sqlite3_column_int(stmt, 0));
+    item->setName(reinterpret_cast<const char *>(sqlite3_column_text(stmt, 1)));
+    item->setBatchNumber(reinterpret_cast<const char *>(sqlite3_column_text(stmt, 2)));
+    item->setQuantity(sqlite3_column_int(stmt, 3));
+    item->setReorderLevel(sqlite3_column_int(stmt, 4));
+    item->setUnit(reinterpret_cast<const char *>(sqlite3_column_text(stmt, 5)));
+    item->setExpirationDate(sqlite3_column_int64(stmt, 6));
+    item->setLocation(reinterpret_cast<const char *>(sqlite3_column_text(stmt, 7)));
+    item->setStatus(core::InventoryItem::stringToStatus(
+        reinterpret_cast<const char *>(sqlite3_column_text(stmt, 8))));
+    items.push_back(std::move(item));
+  }
+
+  sqlite3_finalize(stmt);
+  return items;
+}
+
+bool Database::updateInventoryItem(const core::InventoryItem &item, const std::string &actor) {
+  std::lock_guard<std::recursive_mutex> lock(dbMutex_);
+  clearError();
+
+  const char *sql = R"(
+    UPDATE inventory_items 
+    SET name = ?, batch_number = ?, quantity = ?, reorder_level = ?, unit = ?, expiration_date = ?, location = ?, status = ?
+    WHERE id = ?
+  )";
+
+  sqlite3_stmt *stmt = nullptr;
+  if (sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr) != SQLITE_OK) {
+    setError("Failed to prepare update inventory item statement");
+    return false;
+  }
+
+  sqlite3_bind_text(stmt, 1, item.getName().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 2, item.getBatchNumber().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_int(stmt, 3, item.getQuantity());
+  sqlite3_bind_int(stmt, 4, item.getReorderLevel());
+  sqlite3_bind_text(stmt, 5, item.getUnit().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_int64(stmt, 6, item.getExpirationDate());
+  sqlite3_bind_text(stmt, 7, item.getLocation().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 8, item.getStatusString().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_int(stmt, 9, item.getId());
+
+  if (sqlite3_step(stmt) != SQLITE_DONE) {
+    setError("Failed to update inventory item");
+    sqlite3_finalize(stmt);
+    return false;
+  }
+
+  sqlite3_finalize(stmt);
+
+  core::AuditEntry entry(core::AuditEntry::ActionType::UPDATE,
+                         core::AuditEntry::EntityType::INVENTORY,
+                         std::to_string(item.getId()), actor,
+                         "Inventory item updated");
+  logAudit(entry);
+
+  return true;
+}
+
+bool Database::deleteInventoryItem(int id, const std::string &actor) {
+  std::lock_guard<std::recursive_mutex> lock(dbMutex_);
+  clearError();
+
+  const char *sql = "UPDATE inventory_items SET status = 'DELETED' WHERE id = ?";
+
+  sqlite3_stmt *stmt = nullptr;
+  if (sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr) != SQLITE_OK) {
+    setError("Failed to prepare delete inventory item statement");
+    return false;
+  }
+
+  sqlite3_bind_int(stmt, 1, id);
+
+  if (sqlite3_step(stmt) != SQLITE_DONE) {
+    setError("Failed to delete inventory item");
+    sqlite3_finalize(stmt);
+    return false;
+  }
+
+  sqlite3_finalize(stmt);
+
+  core::AuditEntry entry(core::AuditEntry::ActionType::DELETE,
+                         core::AuditEntry::EntityType::INVENTORY,
+                         std::to_string(id), actor,
+                         "Inventory item deleted");
+  logAudit(entry);
+
+  return true;
+}
+
+
+int Database::getLowStockCount() {
+  std::lock_guard<std::recursive_mutex> lock(dbMutex_);
+  clearError();
+
+  const char *sql = "SELECT COUNT(*) FROM inventory_items WHERE quantity <= reorder_level AND status != 'DELETED'";
+  sqlite3_stmt *stmt = nullptr;
+  if (sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr) != SQLITE_OK) {
+    setError("Failed to count low stock");
+    return 0;
+  }
+
+  int count = 0;
+  if (sqlite3_step(stmt) == SQLITE_ROW) {
+    count = sqlite3_column_int(stmt, 0);
+  }
+
+  sqlite3_finalize(stmt);
+  return count;
+}
+

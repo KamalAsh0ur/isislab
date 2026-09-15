@@ -12,20 +12,19 @@ interface BackendSample {
   updated_at?: number;
 }
 
-// Map backend status strings to frontend enum values
 const mapStatus = (backendStatus: string): Sample['status'] => {
-  // Backend returns German status strings
   const statusMap: Record<string, Sample['status']> = {
-    'Erfasst': 'REGISTERED',
-    'In Analyse': 'IN_ANALYSIS',
-    'Analysiert': 'ANALYZED',
-    'Validiert': 'VALIDATED',
-    'Archiviert': 'ARCHIVED',
-    'REGISTERED': 'REGISTERED',
-    'IN_ANALYSIS': 'IN_ANALYSIS',
-    'ANALYZED': 'ANALYZED',
-    'VALIDATED': 'VALIDATED',
-    'ARCHIVED': 'ARCHIVED',
+    'ORDERED': 'ORDERED',
+    'COLLECTED': 'COLLECTED',
+    'IN_TRANSIT': 'IN_TRANSIT',
+    'RECEIVED': 'RECEIVED',
+    'Erfasst': 'REGISTERED', 'REGISTERED': 'REGISTERED',
+    'PROCESSING': 'PROCESSING',
+    'In Analyse': 'IN_ANALYSIS', 'IN_ANALYSIS': 'IN_ANALYSIS',
+    'Analysiert': 'ANALYZED', 'ANALYZED': 'ANALYZED',
+    'Validiert': 'VALIDATED', 'VALIDATED': 'VALIDATED',
+    'RELEASED': 'RELEASED',
+    'Archiviert': 'ARCHIVED', 'ARCHIVED': 'ARCHIVED',
   };
   return statusMap[backendStatus] || 'REGISTERED';
 };
@@ -77,4 +76,9 @@ export const updateSample = async (id: string, sample: Partial<Sample>): Promise
 
 export const deleteSample = async (id: string): Promise<void> => {
   await api.delete(`/samples/${id}`);
+};
+
+export const generateBarcode = async (): Promise<string> => {
+  const response = await api.get<{ data: { barcode: string } }>('/samples/generate-barcode');
+  return response.data.data.barcode;
 };

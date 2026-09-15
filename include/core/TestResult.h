@@ -22,7 +22,9 @@ public:
   enum class Status {
     PENDING,   // Ausstehend (noch kein Ergebnis)
     ENTERED,   // Eingegeben (manuell oder automatisch)
+    REVIEWED,  // Überprüft (Teilvalidiert)
     VALIDATED, // Validiert/Freigegeben
+    RELEASED,  // Für den Befund freigegeben (Reported)
     REJECTED,  // Abgelehnt (ungültig)
     REPEATED   // Wiederholung erforderlich
   };
@@ -41,7 +43,7 @@ public:
   // Konstruktoren
   TestResult();
   TestResult(const std::string &resultId, int orderId,
-             const std::string &testParameter);
+             int testDefinitionId);
 
   // Destruktor
   ~TestResult() = default;
@@ -50,7 +52,7 @@ public:
   int getId() const { return id_; }
   const std::string &getResultId() const { return resultId_; }
   int getOrderId() const { return orderId_; }
-  const std::string &getTestParameter() const { return testParameter_; }
+  int getTestDefinitionId() const { return testDefinitionId_; }
   const std::string &getValue() const { return value_; }
   const std::string &getUnit() const { return unit_; }
   const std::string &getReferenceRange() const { return referenceRange_; }
@@ -60,13 +62,19 @@ public:
   Flag getFlag() const { return flag_; }
   std::time_t getMeasuredDate() const { return measuredDate_; }
   const std::string &getMeasuredBy() const { return measuredBy_; }
+  std::time_t getReviewedDate() const { return reviewedDate_; }
+  const std::string &getReviewedBy() const { return reviewedBy_; }
+  std::time_t getValidatedDate() const { return validatedDate_; }
+  const std::string &getValidatedBy() const { return validatedBy_; }
+  std::time_t getReleasedDate() const { return releasedDate_; }
+  const std::string &getReleasedBy() const { return releasedBy_; }
   const std::string &getComment() const { return comment_; }
 
   // Setter
   void setId(int id) { id_ = id; }
   void setResultId(const std::string &resultId) { resultId_ = resultId; }
   void setOrderId(int orderId) { orderId_ = orderId; }
-  void setTestParameter(const std::string &param) { testParameter_ = param; }
+  void setTestDefinitionId(int id) { testDefinitionId_ = id; }
   void setValue(const std::string &value) { value_ = value; }
   void setUnit(const std::string &unit) { unit_ = unit; }
   void setReferenceRange(const std::string &range) { referenceRange_ = range; }
@@ -76,6 +84,12 @@ public:
   void setFlag(Flag flag) { flag_ = flag; }
   void setMeasuredDate(std::time_t date) { measuredDate_ = date; }
   void setMeasuredBy(const std::string &user) { measuredBy_ = user; }
+  void setReviewedDate(std::time_t date) { reviewedDate_ = date; }
+  void setReviewedBy(const std::string &user) { reviewedBy_ = user; }
+  void setValidatedDate(std::time_t date) { validatedDate_ = date; }
+  void setValidatedBy(const std::string &user) { validatedBy_ = user; }
+  void setReleasedDate(std::time_t date) { releasedDate_ = date; }
+  void setReleasedBy(const std::string &user) { releasedBy_ = user; }
   void setComment(const std::string &comment) { comment_ = comment; }
 
   // Hilfsfunktionen für Status
@@ -97,7 +111,7 @@ private:
   int id_;                     // Datenbank-ID
   std::string resultId_;       // Eindeutige Ergebnis-ID
   int orderId_;                // Referenz zum Auftrag (Order.id)
-  std::string testParameter_;  // Testparameter (z.B. "Glucose", "Hämoglobin")
+  int testDefinitionId_;       // Referenz zum Test (TestDefinition.id)
   std::string value_;          // Messwert (als String für Flexibilität)
   std::string unit_;           // Einheit (z.B. "mg/dL", "mmol/L")
   std::string referenceRange_; // Anzeigetext (z.B. "70-100 mg/dL")
@@ -107,6 +121,12 @@ private:
   Flag flag_;                  // Plausibilitäts-Flag
   std::time_t measuredDate_;   // Messdatum
   std::string measuredBy_;     // Messender Benutzer
+  std::time_t reviewedDate_;   // Reviewdatum
+  std::string reviewedBy_;     // Reviewender Benutzer
+  std::time_t validatedDate_;  // Validierungsdatum
+  std::string validatedBy_;    // Validierender Benutzer
+  std::time_t releasedDate_;   // Freigabedatum
+  std::string releasedBy_;     // Freigebender Benutzer
   std::string comment_;        // Kommentar
 };
 

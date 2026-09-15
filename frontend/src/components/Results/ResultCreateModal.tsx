@@ -19,15 +19,16 @@ export const ResultCreateModal = ({ isOpen, onClose, onSuccess }: ResultCreateMo
   const [formData, setFormData] = useState({
     result_id: '',
     order_id: '',
-    parameter: '',
+    test_definition_id: 0,
     value: '',
     unit: '',
-    reference_min: '',
-    reference_max: '',
+    reference_low: 0,
+    reference_high: 0,
+    reference_range: '',
     flag: 'NORMAL' as TestResult['flag'],
     status: 'PENDING' as TestResult['status'],
-    reviewed_by: '',
-    notes: '',
+    measured_by: '',
+    comment: '',
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -37,9 +38,9 @@ export const ResultCreateModal = ({ isOpen, onClose, onSuccess }: ResultCreateMo
 
   useEffect(() => {
     if (!isOpen) {
-      setFormData({ result_id: '', order_id: '', parameter: '', value: '', unit: '',
-                    reference_min: '', reference_max: '', flag: 'NORMAL', status: 'PENDING',
-                    reviewed_by: '', notes: '' });
+      setFormData({ result_id: '', order_id: '', test_definition_id: 0, value: '', unit: '',
+                    reference_low: 0, reference_high: 0, reference_range: '', flag: 'NORMAL', status: 'PENDING',
+                    measured_by: '', comment: '' });
       setFlagManuallySet(false);
       setError('');
       return;
@@ -57,9 +58,9 @@ export const ResultCreateModal = ({ isOpen, onClose, onSuccess }: ResultCreateMo
 
   useEffect(() => {
     if (!formData.value || flagManuallySet) return;
-    const autoFlag = computeFlag(formData.value, formData.reference_min, formData.reference_max);
+    const autoFlag = computeFlag(formData.value, formData.reference_low.toString(), formData.reference_high.toString());
     setFormData((prev) => ({ ...prev, flag: autoFlag }));
-  }, [formData.value, formData.reference_min, formData.reference_max, flagManuallySet]);
+  }, [formData.value, formData.reference_low, formData.reference_high, flagManuallySet]);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -70,15 +71,16 @@ export const ResultCreateModal = ({ isOpen, onClose, onSuccess }: ResultCreateMo
       setFormData({
         result_id: '',
         order_id: '',
-        parameter: '',
+        test_definition_id: 0,
         value: '',
         unit: '',
-        reference_min: '',
-        reference_max: '',
+        reference_low: 0,
+        reference_high: 0,
+        reference_range: '',
         flag: 'NORMAL',
         status: 'PENDING',
-        reviewed_by: '',
-        notes: '',
+        measured_by: '',
+        comment: '',
       });
       if (onSuccess) onSuccess(newResult);
       onClose();
@@ -96,7 +98,7 @@ export const ResultCreateModal = ({ isOpen, onClose, onSuccess }: ResultCreateMo
     }
   };
 
-  const handleChange = (field: keyof typeof formData, value: string) => {
+  const handleChange = (field: keyof typeof formData, value: string | number) => {
     if (field === 'flag') setFlagManuallySet(true);
     setFormData((prev) => ({ ...prev, [field]: value }));
   };
@@ -181,11 +183,11 @@ export const ResultCreateModal = ({ isOpen, onClose, onSuccess }: ResultCreateMo
               <h3 className="text-lg font-semibold text-gray-900 mb-3">Test Parameters</h3>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <Input
-                  type="text"
-                  label="Parameter *"
-                  placeholder="e.g., Glucose"
-                  value={formData.parameter}
-                  onChange={(e) => handleChange('parameter', e.target.value)}
+                  type="number"
+                  label="Test Definition ID *"
+                  placeholder="e.g., 1"
+                  value={formData.test_definition_id.toString()}
+                  onChange={(e) => handleChange('test_definition_id', parseInt(e.target.value) || 0)}
                   required
                 />
 
@@ -224,18 +226,27 @@ export const ResultCreateModal = ({ isOpen, onClose, onSuccess }: ResultCreateMo
               <h3 className="text-lg font-semibold text-gray-900 mb-3">Reference Range</h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <Input
-                  type="text"
+                  type="number"
                   label="Min Value"
                   placeholder="e.g., 70"
-                  value={formData.reference_min} inputMode="decimal"
-                  onChange={(e) => handleChange('reference_min', e.target.value)}
+                  value={formData.reference_low.toString()} inputMode="decimal"
+                  onChange={(e) => handleChange('reference_low', parseFloat(e.target.value) || 0)}
                 />
                 <Input
-                  type="text"
+                  type="number"
                   label="Max Value"
                   placeholder="e.g., 110"
-                  value={formData.reference_max} inputMode="decimal"
-                  onChange={(e) => handleChange('reference_max', e.target.value)}
+                  value={formData.reference_high.toString()} inputMode="decimal"
+                  onChange={(e) => handleChange('reference_high', parseFloat(e.target.value) || 0)}
+                />
+              </div>
+              <div className="mt-4">
+                <Input
+                  type="text"
+                  label="Reference Range (Text)"
+                  placeholder="e.g., 70-110 mg/dL"
+                  value={formData.reference_range}
+                  onChange={(e) => handleChange('reference_range', e.target.value)}
                 />
               </div>
             </div>

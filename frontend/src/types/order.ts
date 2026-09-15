@@ -2,7 +2,11 @@ export interface Order {
   id: number;
   order_id: string;
   sample_id: string;
-  test_type: string;
+  test_type: string; // deprecated, use test_definition_id
+  test_definition_id: number;
+  visit_id: number;
+  patient_id: number;
+  price: number;
   status: OrderStatus;
   priority: OrderPriority;
   requested_date: string;

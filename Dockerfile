@@ -1,68 +1,66 @@
-# OpenSylab Backend Dockerfile
-# Multi-stage build for optimized image size
+# Stage 1: Build the C++ Backend
+FROM ubuntu:22.04 AS builder
 
-# Stage 1: Build stage
-FROM gcc:13-bookworm AS builder
+ENV DEBIAN_FRONTEND=noninteractive
 
 # Install build dependencies
 RUN apt-get update && apt-get install -y \
+    build-essential \
     cmake \
+    git \
     libsqlite3-dev \
     libssl-dev \
-    git \
-    && rm -rf /var/lib/apt/lists/*
+    nlohmann-json3-dev \
+    libspdlog-dev \
+    pkg-config
 
-# Set working directory
-WORKDIR /app
+WORKDIR /build
 
-# Copy CMake files and source code
-COPY CMakeLists.txt ./
-COPY include/ ./include/
-COPY src/ ./src/
-COPY test/ ./test/
+# Clone and install jwt-cpp (header-only, but CMake setup helps)
+RUN git clone https://github.com/Thalhammer/jwt-cpp.git && \
+    cd jwt-cpp && \
+    mkdir build && cd build && \
+    cmake .. && make install
 
-# Build the application
-RUN mkdir -p build && cd build && \
-    cmake -DCMAKE_BUILD_TYPE=Release .. && \
+# Copy source code
+COPY CMakeLists.txt /app/
+COPY include/ /app/include/
+COPY src/ /app/src/
+COPY config/ /app/config/
+
+WORKDIR /app/build
+
+# Build the OpenSylab backend
+RUN cmake -DCMAKE_BUILD_TYPE=Release .. && \
     make -j$(nproc)
 
-# Stage 2: Runtime stage
-# Using same GCC image to ensure compatible libstdc++
-FROM gcc:13-bookworm
+# Stage 2: Runtime environment
+FROM ubuntu:22.04
 
-# Install only runtime dependencies (build tools already present)
+ENV DEBIAN_FRONTEND=noninteractive
+
+# Install runtime dependencies
 RUN apt-get update && apt-get install -y \
     libsqlite3-0 \
     libssl3 \
-    ca-certificates \
-    curl \
     && rm -rf /var/lib/apt/lists/*
 
-# Create app user for security
-RUN useradd -m -u 1000 -s /bin/bash opensylab
-
-# Set working directory
-WORKDIR /app
+WORKDIR /opt/opensylab
 
 # Copy built binary from builder stage
-COPY --from=builder /app/build/bin/OpenSylab /app/OpenSylab
-COPY --from=builder /app/build/bin/opensylab_tests /app/opensylab_tests
+COPY --from=builder /app/build/OpenSylab /opt/opensylab/bin/OpenSylab
+COPY --from=builder /app/config /opt/opensylab/config
 
-# Create data directory for SQLite database
-RUN mkdir -p /app/data && chown -R opensylab:opensylab /app
+# Create data directories
+RUN mkdir -p /opt/opensylab/data /opt/opensylab/logs
 
-# Switch to non-root user
-USER opensylab
+# Set environment variables for data and config
+ENV OPENSYLAB_DB_PATH=/opt/opensylab/data/opensylab.db
+ENV OPENSYLAB_LOG_DIR=/opt/opensylab/logs
+ENV OPENSYLAB_PORT=8443
 
-# Expose API port
-EXPOSE 8080
+# Expose backend API port
+EXPOSE 8443
 
-# Set environment variables
-ENV OPENSYLAB_DB_PATH=/app/data/opensylab.db
-
-# Health check — the backend only serves /api/v1/*, so hit the health endpoint.
-HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
-    CMD curl -sf http://localhost:8080/api/v1/health || exit 1
-
-# Run the application
-CMD ["/app/OpenSylab", "--api", "--api-port", "8080"]
+# Start backend
+CMD ["/opt/opensylab/bin/OpenSylab", "-c", "/opt/opensylab/config/config.json"]

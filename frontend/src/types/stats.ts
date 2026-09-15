@@ -16,6 +16,7 @@ export interface DashboardStats {
   results: EntityStats;
   order_priority?: StatusCount[];
   critical_count?: number;
+  low_stock_count?: number;
 }
 
 export interface StatsFilter {

@@ -8,6 +8,7 @@ namespace core {
 // Konstruktoren
 Order::Order()
     : id_(0), orderId_(""), sampleId_(""), testType_(""),
+      testDefinitionId_(0), visitId_(0), patientId_(0), price_(0.0),
       status_(Status::REQUESTED), priority_(Priority::NORMAL),
       requestedDate_(std::time(nullptr)), completedDate_(0), requestedBy_(""),
       notes_("") {}
@@ -15,6 +16,7 @@ Order::Order()
 Order::Order(const std::string &orderId, const std::string &sampleId,
              const std::string &testType)
     : id_(0), orderId_(orderId), sampleId_(sampleId), testType_(testType),
+      testDefinitionId_(0), visitId_(0), patientId_(0), price_(0.0),
       status_(Status::REQUESTED), priority_(Priority::NORMAL),
       requestedDate_(std::time(nullptr)), completedDate_(0), requestedBy_(""),
       notes_("") {}

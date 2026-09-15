@@ -10,17 +10,20 @@ namespace core {
 
 // Konstruktoren
 TestResult::TestResult()
-    : id_(0), resultId_(""), orderId_(0), testParameter_(""), value_(""),
+    : id_(0), resultId_(""), orderId_(0), testDefinitionId_(0), value_(""),
       unit_(""), referenceRange_(""), referenceLow_(0.0), referenceHigh_(0.0),
       status_(Status::PENDING), flag_(Flag::UNDEFINED), measuredDate_(0),
-      measuredBy_(""), comment_("") {}
+      measuredBy_(""), reviewedDate_(0), reviewedBy_(""), validatedDate_(0),
+      validatedBy_(""), releasedDate_(0), releasedBy_(""), comment_("") {}
 
 TestResult::TestResult(const std::string &resultId, int orderId,
-                       const std::string &testParameter)
+                       int testDefinitionId)
     : id_(0), resultId_(resultId), orderId_(orderId),
-      testParameter_(testParameter), value_(""), unit_(""), referenceRange_(""),
+      testDefinitionId_(testDefinitionId), value_(""), unit_(""), referenceRange_(""),
       referenceLow_(0.0), referenceHigh_(0.0), status_(Status::PENDING),
-      flag_(Flag::UNDEFINED), measuredDate_(0), measuredBy_(""), comment_("") {}
+      flag_(Flag::UNDEFINED), measuredDate_(0), measuredBy_(""), reviewedDate_(0),
+      reviewedBy_(""), validatedDate_(0), validatedBy_(""), releasedDate_(0),
+      releasedBy_(""), comment_("") {}
 
 // Status-Hilfsfunktionen
 std::string TestResult::getStatusString() const {
@@ -33,8 +36,12 @@ std::string TestResult::statusToString(Status status) {
     return "PENDING";
   case Status::ENTERED:
     return "ENTERED";
+  case Status::REVIEWED:
+    return "REVIEWED";
   case Status::VALIDATED:
     return "VALIDATED";
+  case Status::RELEASED:
+    return "RELEASED";
   case Status::REJECTED:
     return "REJECTED";
   case Status::REPEATED:
@@ -48,7 +55,9 @@ TestResult::Status TestResult::stringToStatus(const std::string &statusStr) {
   static const std::unordered_map<std::string, Status> statusMap = {
       {"Ausstehend", Status::PENDING},    {"PENDING", Status::PENDING},
       {"Eingegeben", Status::ENTERED},    {"ENTERED", Status::ENTERED},
+      {"Überprüft", Status::REVIEWED},    {"REVIEWED", Status::REVIEWED},
       {"Validiert", Status::VALIDATED},   {"VALIDATED", Status::VALIDATED},
+      {"Freigegeben", Status::RELEASED},  {"RELEASED", Status::RELEASED},
       {"Abgelehnt", Status::REJECTED},    {"REJECTED", Status::REJECTED},
       {"Wiederholung", Status::REPEATED}, {"REPEATED", Status::REPEATED},
   };

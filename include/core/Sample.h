@@ -19,11 +19,17 @@ public:
    * @brief Status einer Probe im Labor-Workflow
    */
   enum class Status {
-    REGISTERED,  // Erfasst
-    IN_ANALYSIS, // In Analyse
-    ANALYZED,    // Analysiert
-    VALIDATED,   // Validiert/Freigegeben
-    ARCHIVED     // Archiviert
+    ORDERED,     // Created via order, not collected
+    COLLECTED,   // Phlebotomist collected it
+    IN_TRANSIT,  // In transit to lab
+    RECEIVED,    // Received at lab reception
+    REGISTERED,  // Barcoded/Logged in LIS
+    PROCESSING,  // Centrifuged/Aliquoted
+    IN_ANALYSIS, // Currently analyzing
+    ANALYZED,    // Results entered
+    VALIDATED,   // Technical validation
+    RELEASED,    // Clinical validation
+    ARCHIVED     // Stored in fridge
   };
 
   // Konstruktoren

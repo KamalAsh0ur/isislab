@@ -103,11 +103,15 @@ message(STATUS "spdlog: Fetched successfully")
 
 # Quellcode-Dateien sammeln
 set(CORE_SOURCES
-    src/core/Sample.cpp
-    src/core/Order.cpp
-    src/core/TestResult.cpp
     src/core/AuditEntry.cpp
+    src/core/Order.cpp
+    src/core/Sample.cpp
+    src/core/TestResult.cpp
     src/core/User.cpp
+    src/core/Patient.cpp
+    src/core/Visit.cpp
+    src/core/TestDefinition.cpp
+    src/core/TestProfile.cpp
 )
 
 set(DB_SOURCES
@@ -152,9 +156,13 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
     OpenSSL::SSL
     OpenSSL::Crypto
     jwt-cpp::jwt-cpp
-    nlohmann_json::nlohmann_json
     spdlog::spdlog
 )
+
+if(WIN32)
+    target_link_libraries(${PROJECT_NAME} PRIVATE ws2_32 crypt32 bcrypt)
+    add_compile_definitions(WIN32_LEAN_AND_MEAN)
+endif()
 
 # Installation
 install(TARGETS ${PROJECT_NAME} DESTINATION bin)

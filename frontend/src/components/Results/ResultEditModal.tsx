@@ -18,15 +18,16 @@ export const ResultEditModal = ({ isOpen, onClose, result, onSuccess }: ResultEd
   const [formData, setFormData] = useState({
     result_id: '',
     order_id: '',
-    parameter: '',
+    test_definition_id: 0,
     value: '',
     unit: '',
-    reference_min: '',
-    reference_max: '',
+    reference_low: 0,
+    reference_high: 0,
+    reference_range: '',
     flag: 'NORMAL' as TestResult['flag'],
     status: 'PENDING' as TestResult['status'],
-    reviewed_by: '',
-    notes: '',
+    measured_by: '',
+    comment: '',
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -37,15 +38,16 @@ export const ResultEditModal = ({ isOpen, onClose, result, onSuccess }: ResultEd
     setFormData({
       result_id: result.result_id,
       order_id: result.order_id,
-      parameter: result.parameter,
+      test_definition_id: result.test_definition_id,
       value: result.value,
       unit: result.unit || '',
-      reference_min: result.reference_min || '',
-      reference_max: result.reference_max || '',
+      reference_low: result.reference_low || 0,
+      reference_high: result.reference_high || 0,
+      reference_range: result.reference_range || '',
       flag: result.flag,
       status: result.status,
-      reviewed_by: result.reviewed_by || '',
-      notes: result.notes || '',
+      measured_by: result.measured_by || '',
+      comment: result.comment || '',
     });
     setFlagManuallySet(false);
   }, [isOpen, result]);
@@ -56,13 +58,13 @@ export const ResultEditModal = ({ isOpen, onClose, result, onSuccess }: ResultEd
     if (!formData.value || flagManuallySet) return;
     const autoFlag = computeFlag(
       formData.value,
-      formData.reference_min,
-      formData.reference_max
+      formData.reference_low.toString(),
+      formData.reference_high.toString()
     );
     setFormData((prev) =>
       prev.flag === autoFlag ? prev : { ...prev, flag: autoFlag }
     );
-  }, [formData.value, formData.reference_min, formData.reference_max, flagManuallySet]);
+  }, [formData.value, formData.reference_low, formData.reference_high, flagManuallySet]);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -164,8 +166,14 @@ export const ResultEditModal = ({ isOpen, onClose, result, onSuccess }: ResultEd
 
             <div className="border-b border-gray-200 pb-4">
               <h3 className="text-lg font-semibold text-gray-900 mb-3">Test Parameters</h3>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <Input type="text" label="Parameter *" value={formData.parameter} onChange={(e) => handleChange('parameter', e.target.value)} required />
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <Input
+                  type="text"
+                  label="Test Definition ID"
+                  value={formData.test_definition_id.toString()}
+                  onChange={() => {}}
+                  disabled
+                />
                 <Input type="text" label="Value *" inputMode="decimal" value={formData.value} onChange={(e) => handleChange('value', e.target.value)} required />
                 <Input type="text" label="Unit" value={formData.unit} onChange={(e) => handleChange('unit', e.target.value)} />
               </div>
@@ -174,8 +182,26 @@ export const ResultEditModal = ({ isOpen, onClose, result, onSuccess }: ResultEd
             <div className="border-b border-gray-200 pb-4">
               <h3 className="text-lg font-semibold text-gray-900 mb-3">Reference Range</h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <Input type="text" label="Min Value" inputMode="decimal" value={formData.reference_min} onChange={(e) => handleChange('reference_min', e.target.value)} />
-                <Input type="text" label="Max Value" inputMode="decimal" value={formData.reference_max} onChange={(e) => handleChange('reference_max', e.target.value)} />
+                <Input
+                  type="number"
+                  label="Min Value"
+                  value={formData.reference_low.toString()} inputMode="decimal"
+                  onChange={(e) => handleChange('reference_low', parseFloat(e.target.value) || 0)}
+                />
+                <Input
+                  type="number"
+                  label="Max Value"
+                  value={formData.reference_high.toString()} inputMode="decimal"
+                  onChange={(e) => handleChange('reference_high', parseFloat(e.target.value) || 0)}
+                />
+              </div>
+              <div className="mt-4">
+                <Input
+                  type="text"
+                  label="Reference Range (Text)"
+                  value={formData.reference_range}
+                  onChange={(e) => handleChange('reference_range', e.target.value)}
+                />
               </div>
             </div>
 

@@ -49,7 +49,11 @@ public:
   int getId() const { return id_; }
   const std::string &getOrderId() const { return orderId_; }
   const std::string &getSampleId() const { return sampleId_; }
-  const std::string &getTestType() const { return testType_; }
+  const std::string &getTestType() const { return testType_; } // deprecated, use testDefinitionId
+  int getTestDefinitionId() const { return testDefinitionId_; }
+  int getVisitId() const { return visitId_; }
+  int getPatientId() const { return patientId_; }
+  double getPrice() const { return price_; }
   Status getStatus() const { return status_; }
   Priority getPriority() const { return priority_; }
   std::time_t getRequestedDate() const { return requestedDate_; }
@@ -61,7 +65,11 @@ public:
   void setId(int id) { id_ = id; }
   void setOrderId(const std::string &orderId) { orderId_ = orderId; }
   void setSampleId(const std::string &sampleId) { sampleId_ = sampleId; }
-  void setTestType(const std::string &testType) { testType_ = testType; }
+  void setTestType(const std::string &testType) { testType_ = testType; } // deprecated
+  void setTestDefinitionId(int id) { testDefinitionId_ = id; }
+  void setVisitId(int id) { visitId_ = id; }
+  void setPatientId(int id) { patientId_ = id; }
+  void setPrice(double p) { price_ = p; }
   void setStatus(Status status) { status_ = status; }
   void setPriority(Priority priority) { priority_ = priority; }
   void setRequestedDate(std::time_t date) { requestedDate_ = date; }
@@ -85,7 +93,11 @@ private:
   int id_;                    // Datenbank-ID
   std::string orderId_;       // Eindeutige Auftrags-ID
   std::string sampleId_;      // Referenz zur Probe (Sample.sampleId)
-  std::string testType_;      // Art des Tests (z.B. "Blutbild", "Glucose")
+  std::string testType_;      // Art des Tests (deprecated)
+  int testDefinitionId_;      // Referenz zum TestCatalog
+  int visitId_;               // Referenz zum Visit
+  int patientId_;             // Referenz zum Patient
+  double price_;              // Preis des Auftrags
   Status status_;             // Aktueller Status
   Priority priority_;         // Priorität
   std::time_t requestedDate_; // Anforderungsdatum

@@ -7,9 +7,11 @@ import { Input } from '../components/common/Input';
 import { Button } from '../components/common/Button';
 import { Card } from '../components/common/Card';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
+import { useTranslation } from '../i18n';
 
 export const Login = () => {
-  useDocumentTitle({ action: 'Sign In' });
+  const { t } = useTranslation();
+  useDocumentTitle({ action: t('auth.signIn') });
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [mfaCode, setMfaCode] = useState('');
@@ -31,10 +33,10 @@ export const Login = () => {
         setMfaRequired(true);
         setError('');
       } else {
-        setError(result.error || 'Invalid credentials. Please check your username and password and try again.');
+        setError(result.error || t('auth.invalidCredentials'));
       }
     } catch (err) {
-      setError('An error occurred. Please try again.');
+      setError(t('auth.errorOccurred'));
     } finally {
       setLoading(false);
     }
@@ -44,37 +46,37 @@ export const Login = () => {
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-blue-100 flex items-center justify-center px-4">
       <div className="max-w-md w-full">
         <div className="text-center mb-8">
-          <h1 className="text-4xl font-bold text-blue-600 mb-2">OpenSylab</h1>
-          <p className="text-gray-600">Laboratory Information Management System</p>
+          <h1 className="text-4xl font-bold text-blue-600 mb-2">{t('app.name')}</h1>
+          <p className="text-gray-600">{t('app.subtitle')}</p>
         </div>
 
         <Card>
           <form onSubmit={handleSubmit} className="space-y-6">
             <div>
-              <h2 className="text-2xl font-semibold text-gray-900 mb-6">Sign In</h2>
+              <h2 className="text-2xl font-semibold text-gray-900 mb-6">{t('auth.signIn')}</h2>
 
               <div className="space-y-4">
                 <Input
                   type="text"
-                  label="Username"
-                  placeholder="Enter your username"
+                  label={t('auth.username')}
+                  placeholder={t('auth.enterUsername')}
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   required
                   autoFocus
                   autoComplete="username"
-                  aria-label="Username"
+                  aria-label={t('auth.username')}
                 />
 
                 <Input
                   type="password"
-                  label="Password"
-                  placeholder="Enter your password"
+                  label={t('auth.password')}
+                  placeholder={t('auth.enterPassword')}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required
                   autoComplete="current-password"
-                  aria-label="Password"
+                  aria-label={t('auth.password')}
                 />
               </div>
             </div>
@@ -82,12 +84,12 @@ export const Login = () => {
             {mfaRequired && (
               <div>
                 <p className="text-sm text-blue-700 bg-blue-50 border border-blue-200 rounded p-3 mb-3">
-                  An MFA code is required. Enter the 6-digit code from your authenticator app.
+                  {t('auth.mfaPrompt')}
                 </p>
                 <Input
                   type="text"
-                  label="MFA Code"
-                  placeholder="6-digit code"
+                  label={t('auth.mfaCode')}
+                  placeholder={t('auth.mfaPlaceholder')}
                   value={mfaCode}
                   onChange={(e) => setMfaCode(e.target.value.replace(/\D/g, ''))}
                   inputMode="numeric"
@@ -95,7 +97,7 @@ export const Login = () => {
                   maxLength={6}
                   autoFocus
                   autoComplete="one-time-code"
-                  aria-label="MFA Code"
+                  aria-label={t('auth.mfaCode')}
                 />
               </div>
             )}
@@ -109,13 +111,13 @@ export const Login = () => {
               className="w-full"
               disabled={loading || !username || !password || (mfaRequired && !mfaCode)}
             >
-              {loading ? 'Signing in...' : mfaRequired ? 'Verify MFA Code' : 'Sign In'}
+              {loading ? t('auth.signingIn') : mfaRequired ? t('auth.verifyMfa') : t('auth.signIn')}
             </Button>
           </form>
 
           <div className="mt-6 pt-6 border-t border-gray-200">
             <p className="text-sm text-gray-500 text-center">
-              Enter your credentials to access the OpenSylab LIMS system.
+              {t('auth.accessPrompt')}
             </p>
           </div>
         </Card>

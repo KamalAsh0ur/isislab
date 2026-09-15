@@ -2,9 +2,9 @@ import { useState, useEffect, useRef } from 'react';
 import type { FormEvent } from 'react';
 import { Input } from '../common/Input';
 import { Button } from '../common/Button';
-import { getSampleById, updateSample } from '../../services/samples';
 import type { Sample } from '../../types/sample';
 import { SAMPLE_STATUSES, SAMPLE_TRANSITIONS } from '../../utils/constants';
+import { BarcodePrinter } from './BarcodePrinter';
 
 interface SampleEditModalProps {
   isOpen: boolean;
@@ -24,6 +24,7 @@ export const SampleEditModal = ({ isOpen, sampleId, onClose, onSuccess }: Sample
   const [loading, setLoading] = useState(false);
   const [loadingData, setLoadingData] = useState(false);
   const [error, setError] = useState('');
+  const [showPrinter, setShowPrinter] = useState(false);
 
   const cancelledRef = useRef(false);
 
@@ -35,6 +36,7 @@ export const SampleEditModal = ({ isOpen, sampleId, onClose, onSuccess }: Sample
       setFormData({ sample_id: '', patient_id: '', patient_name: '', description: '', status: 'REGISTERED' });
       setLoadingData(true);
       setError('');
+      setShowPrinter(false);
       try {
         const sample = await getSampleById(sampleId);
         if (!cancelledRef.current) {
@@ -101,26 +103,38 @@ export const SampleEditModal = ({ isOpen, sampleId, onClose, onSuccess }: Sample
         <div className="p-6">
           <div className="flex justify-between items-center mb-6">
             <h2 className="text-2xl font-bold text-gray-900">Edit Sample</h2>
-            <button
-              onClick={onClose}
-              className="text-gray-400 hover:text-gray-600 transition-colors"
-              aria-label="Close modal"
-            >
-              <svg
-                className="w-6 h-6"
-                fill="none"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="2"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
+            <div className="flex gap-2">
+              {!loadingData && formData.sample_id && (
+                <button
+                  type="button"
+                  onClick={() => setShowPrinter(true)}
+                  className="text-gray-600 hover:text-gray-800 p-1"
+                  title="Print Barcode"
+                >
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+                  </svg>
+                </button>
+              )}
+              <button
+                onClick={onClose}
+                className="text-gray-400 hover:text-gray-600 transition-colors"
+                aria-label="Close modal"
               >
-                <path d="M6 18L18 6M6 6l12 12"></path>
-              </svg>
-            </button>
+                <svg className="w-6 h-6" fill="none" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" viewBox="0 0 24 24" stroke="currentColor">
+                  <path d="M6 18L18 6M6 6l12 12"></path>
+                </svg>
+              </button>
+            </div>
           </div>
 
-          {loadingData ? (
+          {showPrinter ? (
+            <BarcodePrinter 
+              sampleId={formData.sample_id} 
+              patientName={formData.patient_name} 
+              onClose={() => setShowPrinter(false)} 
+            />
+          ) : loadingData ? (
             <div className="flex items-center justify-center py-12">
               <div className="text-center">
                 <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
