@@ -1,42 +1,30 @@
 import { TestDefinition, TestProfile } from '../../types/catalog';
-import { request } from './client';
+import api from '../api';
 
 export const CatalogService = {
   // Test Definitions
   listTestDefinitions: () => 
-    request<{ data: TestDefinition[] }>('/api/v1/catalog/tests'),
+    api.get<{ data: TestDefinition[] }>('/catalog/tests').then(res => res.data),
 
   getTestDefinition: (id: number) =>
-    request<{ data: TestDefinition }>(`/api/v1/catalog/tests/${id}`),
+    api.get<{ data: TestDefinition }>(`/catalog/tests/${id}`).then(res => res.data),
 
   createTestDefinition: (def: Partial<TestDefinition>) =>
-    request<{ status: string }>('/api/v1/catalog/tests', {
-      method: 'POST',
-      body: JSON.stringify(def),
-    }),
+    api.post<{ status: string }>('/catalog/tests', def).then(res => res.data),
 
   updateTestDefinition: (id: number, def: Partial<TestDefinition>) =>
-    request<{ status: string }>(`/api/v1/catalog/tests/${id}`, {
-      method: 'PUT',
-      body: JSON.stringify(def),
-    }),
+    api.put<{ status: string }>(`/catalog/tests/${id}`, def).then(res => res.data),
 
   // Test Profiles
   listTestProfiles: () =>
-    request<{ data: TestProfile[] }>('/api/v1/catalog/profiles'),
+    api.get<{ data: TestProfile[] }>('/catalog/profiles').then(res => res.data),
 
   getTestProfile: (id: number) =>
-    request<{ data: TestProfile }>(`/api/v1/catalog/profiles/${id}`),
+    api.get<{ data: TestProfile }>(`/catalog/profiles/${id}`).then(res => res.data),
 
   createTestProfile: (profile: Partial<TestProfile>) =>
-    request<{ status: string }>('/api/v1/catalog/profiles', {
-      method: 'POST',
-      body: JSON.stringify(profile),
-    }),
+    api.post<{ status: string }>('/catalog/profiles', profile).then(res => res.data),
 
   updateTestProfile: (id: number, profile: Partial<TestProfile>) =>
-    request<{ status: string }>(`/api/v1/catalog/profiles/${id}`, {
-      method: 'PUT',
-      body: JSON.stringify(profile),
-    }),
+    api.put<{ status: string }>(`/catalog/profiles/${id}`, profile).then(res => res.data),
 };

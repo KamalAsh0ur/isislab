@@ -4,13 +4,13 @@ import { Card } from '../components/common/Card';
 import { Button } from '../components/common/Button';
 import { useAuth } from '../context/AuthContext';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
-import { useToast } from '../components/common/Toast';
+import toast from 'react-hot-toast';
 import { downloadBackup, restoreBackup } from '../services/system';
 
 export const Settings = () => {
   useDocumentTitle({ module: 'System Settings' });
   const { user } = useAuth();
-  const { showToast } = useToast();
+  
   
   const [isDownloading, setIsDownloading] = useState(false);
   const [isRestoring, setIsRestoring] = useState(false);

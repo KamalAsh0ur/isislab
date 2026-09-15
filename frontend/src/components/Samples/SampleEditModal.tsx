@@ -5,6 +5,7 @@ import { Button } from '../common/Button';
 import type { Sample } from '../../types/sample';
 import { SAMPLE_STATUSES, SAMPLE_TRANSITIONS } from '../../utils/constants';
 import { BarcodePrinter } from './BarcodePrinter';
+import { getSampleById, updateSample } from '../../services/samples';
 
 interface SampleEditModalProps {
   isOpen: boolean;

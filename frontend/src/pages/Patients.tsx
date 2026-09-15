@@ -83,7 +83,7 @@ export const Patients = () => {
             </div>
           </div>
 
-          {error && <ErrorBanner message={error} className="mb-6" />}
+          {error && <div className="mb-6"><ErrorBanner message={error} /></div>}
 
           {loading ? (
             <div className="flex justify-center items-center py-12">

@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { ReportTemplate } from './ReportTemplate';
-import { getVisit } from '../../services/visits';
-import { getPatient } from '../../services/patients';
+import { visitsService } from '../../services/visits';
+import { patientsService } from '../../services/patients';
 import { getResults } from '../../services/results';
 import { createReport } from '../../services/reports';
 import type { Visit } from '../../types/visit';
@@ -26,11 +26,11 @@ export const VisitReport: React.FC = () => {
         if (!id) throw new Error('No visit ID provided');
         
         // 1. Fetch Visit
-        const v = await getVisit(parseInt(id, 10));
+        const v = await visitsService.getVisitById(parseInt(id, 10));
         setVisit(v);
         
         // 2. Fetch Patient
-        const p = await getPatient(v.patient_id);
+        const p = await patientsService.getPatientById(v.patient_id.toString());
         setPatient(p);
         
         // 3. Fetch all RELEASED results for this visit's orders

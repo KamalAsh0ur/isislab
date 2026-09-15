@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import Layout from '../components/Layout/Layout';
+import { Layout } from '../components/Layout/Layout';
 import { useTranslation } from '../i18n/useTranslation';
 import { CatalogService } from '../services/api/catalog';
 import { TestProfile } from '../types/catalog';
-import { useToast } from '../components/common/Toast';
+import toast from 'react-hot-toast';
 import {
   FiPlus,
   FiSearch,
@@ -16,7 +16,7 @@ import {
 
 const CatalogProfiles: React.FC = () => {
   const { t } = useTranslation();
-  const { addToast } = useToast();
+  
   const [profiles, setProfiles] = useState<TestProfile[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
@@ -32,7 +32,7 @@ const CatalogProfiles: React.FC = () => {
       const response = await CatalogService.listTestProfiles();
       setProfiles(response.data);
     } catch (error) {
-      addToast(t('Error loading test profiles'), 'error');
+      toast(t('Error loading test profiles'), 'error');
     } finally {
       setLoading(false);
     }

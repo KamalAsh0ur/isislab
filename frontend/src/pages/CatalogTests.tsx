@@ -1,9 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import Layout from '../components/Layout/Layout';
+import { Layout } from "../components/Layout/Layout";
+import { PageHeader } from "../components/common/PageHeader";
+import { Button } from "../components/common/Button";
 import { useTranslation } from '../i18n/useTranslation';
 import { CatalogService } from '../services/api/catalog';
-import { TestDefinition } from '../types/catalog';
-import { useToast } from '../components/common/Toast';
+import { TestDefinition } from "../../types/catalog";
+import toast from 'react-hot-toast';
 import {
   FiPlus,
   FiSearch,
@@ -16,7 +18,6 @@ import {
 
 const CatalogTests: React.FC = () => {
   const { t } = useTranslation();
-  const { addToast } = useToast();
   const [tests, setTests] = useState<TestDefinition[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
@@ -32,7 +33,7 @@ const CatalogTests: React.FC = () => {
       const response = await CatalogService.listTestDefinitions();
       setTests(response.data);
     } catch (error) {
-      addToast(t('Error loading test catalog'), 'error');
+      toast(t('Error loading test catalog'), 'error');
     } finally {
       setLoading(false);
     }

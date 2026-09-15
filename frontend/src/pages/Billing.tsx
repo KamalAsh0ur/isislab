@@ -39,10 +39,10 @@ export default function Billing() {
       </h1>
 
       <Card>
-        <CardHeader>
-          <CardTitle>{t('billing.search_by_visit') || 'Search by Visit ID'}</CardTitle>
-        </CardHeader>
-        <CardContent>
+        <div className="p-6 pb-2">
+          <h3 className="text-lg font-medium leading-6 text-gray-900">{t('billing.search_by_visit') || 'Search by Visit ID'}</h3>
+        </div>
+        <div className="p-6 pt-0">
           <div className="flex gap-4">
             <input
               type="text"
@@ -53,14 +53,14 @@ export default function Billing() {
             />
             <Button onClick={handleSearch}>{t('common.search')}</Button>
           </div>
-        </CardContent>
+        </div>
       </Card>
 
       <Card>
-        <CardHeader>
-          <CardTitle>{t('billing.invoices') || 'Invoices'}</CardTitle>
-        </CardHeader>
-        <CardContent>
+        <div className="p-6 pb-2">
+          <h3 className="text-lg font-medium leading-6 text-gray-900">{t('billing.invoices') || 'Invoices'}</h3>
+        </div>
+        <div className="p-6 pt-0">
           {!loading && invoices.length === 0 ? (
             <p className="text-gray-500 dark:text-gray-400">
               {t('billing.no_invoices') || 'No invoices found.'}
@@ -111,7 +111,7 @@ export default function Billing() {
               </table>
             </div>
           )}
-        </CardContent>
+        </div>
       </Card>
     </div>
   );

@@ -91,7 +91,7 @@ export const ResultEntryGrid: React.FC<ResultEntryGridProps> = ({ results, onSav
                 </td>
                 <td className="whitespace-nowrap px-4 py-2 text-sm text-gray-500">
                   <input
-                    ref={el => inputRefs.current[`${idx}-value`] = el}
+                    ref={el => { if (el) inputRefs.current[`${idx}-value`] = el; }}
                     type="text"
                     className={`block w-24 rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ${
                       isSaving ? 'ring-blue-300 bg-blue-50' : 'ring-gray-300 focus:ring-2 focus:ring-inset focus:ring-blue-600'
@@ -122,7 +122,7 @@ export const ResultEntryGrid: React.FC<ResultEntryGridProps> = ({ results, onSav
                 </td>
                 <td className="whitespace-nowrap px-4 py-2 text-sm text-gray-500">
                   <input
-                    ref={el => inputRefs.current[`${idx}-comment`] = el}
+                    ref={el => { if (el) inputRefs.current[`${idx}-comment`] = el; }}
                     type="text"
                     className="block w-full min-w-[150px] rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-inset focus:ring-blue-600 sm:text-sm sm:leading-6 px-2"
                     value={local.comment}
