@@ -30,7 +30,7 @@ COPY config/ /app/config/
 
 WORKDIR /app/build
 
-# Build the OpenSylab backend
+# Build the ISIS Lab backend
 RUN cmake -DCMAKE_BUILD_TYPE=Release .. && \
     make -j$(nproc)
 
@@ -45,22 +45,22 @@ RUN apt-get update && apt-get install -y \
     libssl3 \
     && rm -rf /var/lib/apt/lists/*
 
-WORKDIR /opt/opensylab
+WORKDIR /opt/isislab
 
 # Copy built binary from builder stage
-COPY --from=builder /app/build/OpenSylab /opt/opensylab/bin/OpenSylab
-COPY --from=builder /app/config /opt/opensylab/config
+COPY --from=builder /app/build/isislab /opt/isislab/bin/isislab
+COPY --from=builder /app/config /opt/isislab/config
 
 # Create data directories
-RUN mkdir -p /opt/opensylab/data /opt/opensylab/logs
+RUN mkdir -p /opt/isislab/data /opt/isislab/logs
 
 # Set environment variables for data and config
-ENV OPENSYLAB_DB_PATH=/opt/opensylab/data/opensylab.db
-ENV OPENSYLAB_LOG_DIR=/opt/opensylab/logs
-ENV OPENSYLAB_PORT=8443
+ENV ISISLAB_DB_PATH=/opt/isislab/data/isislab.db
+ENV ISISLAB_LOG_DIR=/opt/isislab/logs
+ENV ISISLAB_PORT=8080
 
-# Expose backend API port
-EXPOSE 8443
+EXPOSE 8080
 
-# Start backend
-CMD ["/opt/opensylab/bin/OpenSylab", "-c", "/opt/opensylab/config/config.json"]
+# Default command: run API server
+ENTRYPOINT ["/opt/isislab/bin/isislab"]
+CMD ["--api", "--api-port", "8080"]

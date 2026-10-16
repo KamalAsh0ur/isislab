@@ -1,7 +1,15 @@
 import api from './api';
-import type { Invoice, Payment, InvoiceFilter, PaymentFilter } from '../types/billing';
+import type { Invoice, Payment, InvoiceFilter, InvoicesResponse } from '../types/billing';
 
 export const billingService = {
+  getInvoices: async (params?: InvoiceFilter): Promise<InvoicesResponse> => {
+    const response = await api.get('/invoices', { params });
+    if (Array.isArray(response.data)) {
+      return { data: response.data, total: response.data.length };
+    }
+    return response.data;
+  },
+
   getInvoice: async (id: number): Promise<Invoice> => {
     const response = await api.get(`/invoices/${id}`);
     return response.data;
@@ -9,10 +17,10 @@ export const billingService = {
 
   getInvoicesByVisit: async (visitId: number): Promise<Invoice[]> => {
     const response = await api.get(`/visits/${visitId}/invoices`);
-    return response.data;
+    return Array.isArray(response.data) ? response.data : (response.data.data || []);
   },
 
-  createInvoice: async (data: Partial<Invoice>): Promise<{ message: string }> => {
+  createInvoice: async (data: Partial<Invoice>): Promise<{ message: string; invoice_number?: string }> => {
     const response = await api.post('/invoices', data);
     return response.data;
   },
@@ -22,7 +30,7 @@ export const billingService = {
     return response.data;
   },
 
-  createPayment: async (invoiceId: number, data: Partial<Payment>): Promise<{ message: string }> => {
+  createPayment: async (invoiceId: number, data: Partial<Payment>): Promise<{ message: string; paid?: number; balance?: number; status?: string }> => {
     const response = await api.post(`/invoices/${invoiceId}/payments`, data);
     return response.data;
   },

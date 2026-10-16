@@ -1,11 +1,11 @@
 // Authentication context
 export interface AuthUser {
-  apiKey: string;
-  isAuthenticated: boolean;
+ apiKey: string;
+ isAuthenticated: boolean;
 }
 
 // User management types
-export type UserRole = 'ADMIN' | 'OPERATOR' | 'VIEWER' | 'CUSTOM';
+export type UserRole ='ADMIN'|'OPERATOR'|'VIEWER'|'CUSTOM';
 
 export interface User {
   id: number;
@@ -17,6 +17,9 @@ export interface User {
   last_login: number;
   full_name?: string;
   email?: string;
+  avatar?: string;
+  can_sign_clinical_reports?: boolean;
+  clinical_title?: string;
 }
 
 export interface CreateUserPayload {
@@ -25,7 +28,10 @@ export interface CreateUserPayload {
   role?: UserRole;
   full_name?: string;
   email?: string;
+  avatar?: string;
   active?: boolean;
+  can_sign_clinical_reports?: boolean;
+  clinical_title?: string;
 }
 
 export interface UpdateUserPayload {
@@ -33,25 +39,28 @@ export interface UpdateUserPayload {
   role?: UserRole;
   full_name?: string;
   email?: string;
+  avatar?: string;
   active?: boolean;
   password?: string;
+  can_sign_clinical_reports?: boolean;
+  clinical_title?: string;
 }
 
 export interface ChangePasswordPayload {
-  current_password: string;
-  new_password: string;
+ current_password: string;
+ new_password: string;
 }
 
 export const USER_ROLES: Record<UserRole, string> = {
-  ADMIN: 'Administrator',
-  OPERATOR: 'Operator',
-  VIEWER: 'Viewer',
-  CUSTOM: 'Custom',
+ ADMIN:'Administrator',
+ OPERATOR:'Operator',
+ VIEWER:'Viewer',
+ CUSTOM:'Custom',
 };
 
 export const ROLE_COLORS: Record<UserRole, string> = {
-  ADMIN: 'bg-red-100 text-red-800',
-  OPERATOR: 'bg-blue-100 text-blue-800',
-  VIEWER: 'bg-gray-100 text-gray-800',
-  CUSTOM: 'bg-purple-100 text-purple-800',
+ ADMIN:'bg-red-100 text-red-800',
+ OPERATOR:'bg-blue-100 text-blue-800',
+ VIEWER:'bg-gray-100 text-gray-800',
+ CUSTOM:'bg-purple-100 text-purple-800',
 };

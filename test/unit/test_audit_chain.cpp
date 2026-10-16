@@ -51,6 +51,7 @@ void registerAuditChainTests() {
       Database db(path);
       ASSERT_TRUE(db.open());
       ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
       const std::string h = db.getLastAuditHash();
       ASSERT_EQ(h, kGenesisHash);
@@ -66,6 +67,7 @@ void registerAuditChainTests() {
       Database db(path);
       ASSERT_TRUE(db.open());
       ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
       AuditEntry e(AuditEntry::ActionType::CREATE,
                    AuditEntry::EntityType::SAMPLE,
@@ -87,6 +89,7 @@ void registerAuditChainTests() {
       Database db(path);
       ASSERT_TRUE(db.open());
       ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
       AuditEntry e1(AuditEntry::ActionType::CREATE,
                     AuditEntry::EntityType::SAMPLE,
@@ -115,6 +118,7 @@ void registerAuditChainTests() {
       Database db(path);
       ASSERT_TRUE(db.open());
       ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
       for (int i = 0; i < 5; ++i) {
         AuditEntry e(AuditEntry::ActionType::CREATE,
@@ -140,6 +144,7 @@ void registerAuditChainTests() {
       Database db(path);
       ASSERT_TRUE(db.open());
       ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
       for (int i = 0; i < 3; ++i) {
         AuditEntry e(AuditEntry::ActionType::UPDATE,
@@ -184,6 +189,7 @@ void registerAuditChainTests() {
       Database db(path);
       ASSERT_TRUE(db.open());
       ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
       std::string broken;
       ASSERT_TRUE(db.verifyAuditChain(broken));

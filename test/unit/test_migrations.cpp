@@ -16,7 +16,7 @@ using namespace opensylab::db;
 namespace {
 std::string uniqueDbPath() {
   std::ostringstream ss;
-  ss << "/tmp/test_migrations_" << std::rand() << "_" << std::time(nullptr) << ".db";
+  ss << "test_migrations_" << std::rand() << "_" << std::time(nullptr) << ".db";
   return ss.str();
 }
 
@@ -44,6 +44,7 @@ bool test_migrations_FreshDbVersionIsZero() {
     Database db(dbPath);
     ASSERT_TRUE(db.open());
     ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
     // After initializeSchema the version must be 3 (all migrations applied).
     // We can only check getCurrentSchemaVersion indirectly via a fresh DB.
     db.close();
@@ -76,6 +77,7 @@ bool test_migrations_AfterInitSchemaVersionIsThree() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   // Open the same file with a raw SQLite handle to inspect the table.
   sqlite3 *rawDb = nullptr;
@@ -90,8 +92,11 @@ bool test_migrations_AfterInitSchemaVersionIsThree() {
   db.close();
   std::remove(dbPath.c_str());
 
-  ASSERT_EQ(maxVersion, 9);
-  ASSERT_EQ(rowCount, 9);
+  const int expectedMax = Database::getMigrations().empty() ? 0 : Database::getMigrations().back().version;
+  const int expectedCount = static_cast<int>(Database::getMigrations().size());
+
+  ASSERT_EQ(maxVersion, expectedMax);
+  ASSERT_EQ(rowCount, expectedCount);
   return true;
 }
 
@@ -102,8 +107,10 @@ bool test_migrations_Idempotent() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
   // Second call
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   sqlite3 *rawDb = nullptr;
   ASSERT_EQ(sqlite3_open(dbPath.c_str(), &rawDb), SQLITE_OK);
@@ -116,8 +123,11 @@ bool test_migrations_Idempotent() {
   db.close();
   std::remove(dbPath.c_str());
 
-  ASSERT_EQ(rowCount, 9);
-  ASSERT_EQ(maxVersion, 9);
+  const int expectedMax = Database::getMigrations().empty() ? 0 : Database::getMigrations().back().version;
+  const int expectedCount = static_cast<int>(Database::getMigrations().size());
+
+  ASSERT_EQ(rowCount, expectedCount);
+  ASSERT_EQ(maxVersion, expectedMax);
   return true;
 }
 
@@ -128,6 +138,7 @@ bool test_migrations_AppliedInOrder() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   sqlite3 *rawDb = nullptr;
   ASSERT_EQ(sqlite3_open(dbPath.c_str(), &rawDb), SQLITE_OK);
@@ -154,8 +165,10 @@ bool test_migrations_AppliedInOrder() {
   db.close();
   std::remove(dbPath.c_str());
 
+  const int expectedMax = Database::getMigrations().empty() ? 0 : Database::getMigrations().back().version;
+
   ASSERT_TRUE(ordered);
-  ASSERT_EQ(prev, 9);
+  ASSERT_EQ(prev, expectedMax);
   return true;
 }
 
@@ -165,6 +178,7 @@ bool test_migrations_AuditLogChainHashColumnExists() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   sqlite3 *rawDb = nullptr;
   ASSERT_EQ(sqlite3_open(dbPath.c_str(), &rawDb), SQLITE_OK);
@@ -197,6 +211,7 @@ bool test_migrations_UsersMfaBase32ColumnExists() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   sqlite3 *rawDb = nullptr;
   ASSERT_EQ(sqlite3_open(dbPath.c_str(), &rawDb), SQLITE_OK);

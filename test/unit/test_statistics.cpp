@@ -47,6 +47,7 @@ bool test_statistics_StatsCounts() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   Sample s1("S1", "P1");
   Sample s2("S2", "P2");
@@ -72,13 +73,15 @@ bool test_statistics_StatsCounts() {
   ASSERT_NOT_NULL(order2);
 
   TestResult r1("R1", order1->getId(), "GLU");
+  r1.setTestDefinitionId(1);
   r1.setValue("5.1");
   r1.setUnit("mg/dL");
   r1.setStatus(TestResult::Status::ENTERED);
   TestResult r2("R2", order2->getId(), "HB");
+  r2.setTestDefinitionId(1);
   r2.setValue("12.3");
   r2.setUnit("g/dL");
-  r2.setStatus(TestResult::Status::VALIDATED);
+  r2.setStatus(TestResult::Status::FINAL);
   ASSERT_TRUE(db.createTestResult(r1));
   ASSERT_TRUE(db.createTestResult(r2));
 
@@ -136,22 +139,22 @@ bool test_statistics_StatsCounts() {
             1);
   ASSERT_EQ(
       countFor(resultStats.byStatus,
-               TestResult::statusToString(TestResult::Status::VALIDATED)),
+               TestResult::statusToString(TestResult::Status::FINAL)),
       1);
   ASSERT_TRUE(hasStatus(resultStats.byStatus,
                         TestResult::statusToString(TestResult::Status::PENDING)));
   ASSERT_TRUE(hasStatus(resultStats.byStatus,
-                        TestResult::statusToString(TestResult::Status::REJECTED)));
+                        TestResult::statusToString(TestResult::Status::CANCELLED)));
   ASSERT_TRUE(hasStatus(resultStats.byStatus,
-                        TestResult::statusToString(TestResult::Status::REPEATED)));
+                        TestResult::statusToString(TestResult::Status::AMENDED)));
   ASSERT_EQ(countFor(resultStats.byStatus,
                      TestResult::statusToString(TestResult::Status::PENDING)),
             0);
   ASSERT_EQ(countFor(resultStats.byStatus,
-                     TestResult::statusToString(TestResult::Status::REJECTED)),
+                     TestResult::statusToString(TestResult::Status::CANCELLED)),
             0);
   ASSERT_EQ(countFor(resultStats.byStatus,
-                     TestResult::statusToString(TestResult::Status::REPEATED)),
+                     TestResult::statusToString(TestResult::Status::AMENDED)),
             0);
 
   db.close();
@@ -164,6 +167,7 @@ bool test_statistics_FilteredCounts() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   Sample s1("S10", "P10");
   s1.setRegistrationDate(1000);
@@ -187,14 +191,16 @@ bool test_statistics_FilteredCounts() {
   ASSERT_NOT_NULL(order2);
 
   TestResult r1("R10", order1->getId(), "GLU");
+  r1.setTestDefinitionId(1);
   r1.setValue("5.2");
   r1.setUnit("mg/dL");
   r1.setStatus(TestResult::Status::ENTERED);
   r1.setMeasuredDate(1000);
   TestResult r2("R20", order2->getId(), "HB");
+  r2.setTestDefinitionId(1);
   r2.setValue("12.0");
   r2.setUnit("g/dL");
-  r2.setStatus(TestResult::Status::VALIDATED);
+  r2.setStatus(TestResult::Status::FINAL);
   r2.setMeasuredDate(2000);
   ASSERT_TRUE(db.createTestResult(r1));
   ASSERT_TRUE(db.createTestResult(r2));
@@ -238,11 +244,11 @@ bool test_statistics_FilteredCounts() {
 
   Database::StatsFilter resultStatusFilter;
   resultStatusFilter.status =
-      TestResult::statusToString(TestResult::Status::VALIDATED);
+      TestResult::statusToString(TestResult::Status::FINAL);
   const auto resultStatusStats = db.getResultStats(resultStatusFilter);
   ASSERT_EQ(resultStatusStats.total, 1);
   ASSERT_EQ(countFor(resultStatusStats.byStatus,
-                     TestResult::statusToString(TestResult::Status::VALIDATED)),
+                     TestResult::statusToString(TestResult::Status::FINAL)),
             1);
   ASSERT_TRUE(hasStatus(resultStatusStats.byStatus,
                         TestResult::statusToString(TestResult::Status::ENTERED)));
@@ -276,11 +282,11 @@ bool test_statistics_FilteredCounts() {
   combinedResultFilter.fromDate = 1500;
   combinedResultFilter.toDate = 2500;
   combinedResultFilter.status =
-      TestResult::statusToString(TestResult::Status::VALIDATED);
+      TestResult::statusToString(TestResult::Status::FINAL);
   const auto combinedResultStats = db.getResultStats(combinedResultFilter);
   ASSERT_EQ(combinedResultStats.total, 1);
   ASSERT_EQ(countFor(combinedResultStats.byStatus,
-                     TestResult::statusToString(TestResult::Status::VALIDATED)),
+                     TestResult::statusToString(TestResult::Status::FINAL)),
             1);
 
   db.close();
@@ -293,6 +299,7 @@ bool test_statistics_ExportOrderConsistency() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   Sample s1("S_ORDER", "P1");
   ASSERT_TRUE(db.createSample(s1));
@@ -301,6 +308,7 @@ bool test_statistics_ExportOrderConsistency() {
   auto storedOrder = db.getOrderByOrderId("O_ORDER");
   ASSERT_NOT_NULL(storedOrder);
   TestResult r1("R_ORDER", storedOrder->getId(), "GLU");
+  r1.setTestDefinitionId(1);
   r1.setValue("1.0");
   r1.setUnit("mg/L");
   ASSERT_TRUE(db.createTestResult(r1));
@@ -362,6 +370,7 @@ bool test_statistics_ExportReport() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   Sample s1("SX", "PX");
   ASSERT_TRUE(db.createSample(s1));
@@ -370,6 +379,7 @@ bool test_statistics_ExportReport() {
   auto order = db.getOrderByOrderId("OX");
   ASSERT_NOT_NULL(order);
   TestResult r1("RX", order->getId(), "GLU");
+  r1.setTestDefinitionId(1);
   r1.setValue("5.0");
   r1.setUnit("mg/dL");
   ASSERT_TRUE(db.createTestResult(r1));
@@ -383,7 +393,7 @@ bool test_statistics_ExportReport() {
       Order::statusToString(Order::Status::IN_PROGRESS);
   Database::StatsFilter resultFilter;
   resultFilter.status =
-      TestResult::statusToString(TestResult::Status::VALIDATED);
+      TestResult::statusToString(TestResult::Status::FINAL);
   ASSERT_TRUE(db.exportStatsReportToCsv(reportPath, sampleFilter, orderFilter,
                                         resultFilter, "tester"));
 
@@ -400,7 +410,7 @@ bool test_statistics_ExportReport() {
                          Order::statusToString(Order::Status::IN_PROGRESS)),
             std::string::npos);
   ASSERT_NE(content.find("# result_filter status=" +
-                         TestResult::statusToString(TestResult::Status::VALIDATED)),
+                         TestResult::statusToString(TestResult::Status::FINAL)),
             std::string::npos);
   ASSERT_NE(content.find("samples,TOTAL"), std::string::npos);
   ASSERT_NE(content.find("orders,TOTAL"), std::string::npos);

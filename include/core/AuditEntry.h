@@ -27,13 +27,15 @@ public:
     LOGOUT,       // Benutzer abgemeldet
     VALIDATE, // Ergebnis validiert
     EXPORT,   // Daten exportiert
-    ACCESS    // Zugriff (z.B. Support)
+    ACCESS,   // Zugriff (z.B. Support)
+    SIGN,     // Klinische Freigabe / Signierung (ISO 15189)
+    AMEND     // Klinische Korrektur / Nachtrag (ISO 15189)
   };
 
   /**
    * @brief Betroffene Entität
    */
-  enum class EntityType { SAMPLE, ORDER, RESULT, USER, ROLE, SYSTEM };
+  enum class EntityType { SAMPLE, ORDER, RESULT, USER, ROLE, SYSTEM, VISIT, INVENTORY, PATIENT, TEST_DEFINITION, TEST_PROFILE, INVOICE, PAYMENT, REPORT, CLINICAL_INTERPRETATION };
 
   // Konstruktoren
   AuditEntry();

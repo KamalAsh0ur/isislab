@@ -1,6 +1,7 @@
 #ifndef OPENSYLAB_JWTAUTH_H
 #define OPENSYLAB_JWTAUTH_H
 
+#include <cstdint>
 #include <ctime>
 #include <optional>
 #include <string>

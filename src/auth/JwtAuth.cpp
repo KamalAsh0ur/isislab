@@ -1,6 +1,8 @@
 #include "auth/JwtAuth.h"
+#include "utils/Logger.h"
 #include <jwt-cpp/jwt.h>
 #include <chrono>
+#include <iostream>
 #include <random>
 #include <stdexcept>
 
@@ -119,9 +121,11 @@ JwtAuth::validateToken(const std::string &token) {
 
   } catch (const jwt::error::token_verification_exception &e) {
     // Token verification failed (invalid signature, expired, etc.)
+    LOG_ERROR("[JwtAuth] Token verification failed: {}", e.what());
     return std::nullopt;
   } catch (const std::exception &e) {
     // Other errors (malformed token, etc.)
+    LOG_ERROR("[JwtAuth] Exception during token validation: {}", e.what());
     return std::nullopt;
   }
 }

@@ -1,0 +1,92 @@
+# isislab.conf — Example configuration for ISIS Lab Clinical LIMS
+# ISIS Lab maintainers (https://github.com/KamalAsh0ur/isislab)
+#
+# Copy this file to one of the following locations (searched in order):
+#   1. Path passed via --config <path> CLI flag
+#   2. Path in the ISISLAB_CONFIG environment variable (or OPENSYLAB_CONFIG fallback)
+#   3. ./isislab.conf  (current working directory)
+#   4. /etc/isislab/isislab.conf
+#
+# Format rules:
+#   - Lines starting with '#' are comments.
+#   - Blank lines are ignored.
+#   - Key/value pairs use the format: key = value
+#   - Leading and trailing whitespace around keys and values is ignored.
+#   - Unknown keys are silently ignored.
+#   - CLI flags always override values set in this file.
+#
+# -----------------------------------------------------------------------
+
+# -----------------------------------------------------------------------
+# Database
+# -----------------------------------------------------------------------
+
+# Path to the SQLite database file.
+# Default: isislab.db  (in the current working directory)
+# Env override: ISISLAB_DB_PATH (or OPENSYLAB_DB_PATH)
+db_path = /var/lib/isislab/isislab.db
+
+# -----------------------------------------------------------------------
+# HTTP / API Server
+# -----------------------------------------------------------------------
+
+# TCP port the API server listens on.
+# Default: 8080
+api_port = 8080
+
+# CORS allowed origin returned in the Access-Control-Allow-Origin header.
+# Use '*' to allow all origins (not recommended in production).
+# Default: http://localhost:5173
+cors_origin = http://localhost:5173
+
+# -----------------------------------------------------------------------
+# TLS / HTTPS
+# -----------------------------------------------------------------------
+
+# Path to the PEM-encoded TLS certificate file.
+# Leave empty to disable TLS.
+# Env override: ISISLAB_TLS_CERT (or OPENSYLAB_TLS_CERT)
+tls_cert = /etc/isislab/cert.pem
+
+# Path to the PEM-encoded TLS private key file.
+# Leave empty to disable TLS.
+# Env override: ISISLAB_TLS_KEY (or OPENSYLAB_TLS_KEY)
+tls_key = /etc/isislab/key.pem
+
+# Reject all plain HTTP connections and require HTTPS.
+# Only effective when tls_cert and tls_key are set.
+# Accepted values: true / false / yes / no / 1 / 0
+# Default: false
+force_https = false
+
+# -----------------------------------------------------------------------
+# Authentication / JWT
+# -----------------------------------------------------------------------
+
+# Path to a file containing the JWT HMAC secret key.
+# Recommended over the ISISLAB_JWT_SECRET environment variable in production.
+# The file must contain at least 32 characters and should be readable only
+# by the isislab user (chmod 400).
+# Leave empty to fall back to the ISISLAB_JWT_SECRET environment variable.
+jwt_secret_file = /etc/isislab/jwt.secret
+
+# Session timeout in minutes.
+# Default: 60
+session_timeout_minutes = 60
+
+# Rate limit for failed login attempts per IP per minute.
+# Default: 10
+login_rate_limit_per_minute = 10
+
+# -----------------------------------------------------------------------
+# Logging
+# -----------------------------------------------------------------------
+
+# Logging verbosity: trace / debug / info / warn / error / critical / off
+# Default: info
+log_level = info
+
+# Path to the log file.
+# If empty, logs are written to stdout/stderr only.
+# Default: (empty)
+log_file = /var/log/isislab/isislab.log

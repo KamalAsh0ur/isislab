@@ -26,6 +26,12 @@ struct AppConfig {
     // Database backend selection: "sqlite" (default) or "postgresql" (stub, v1.1)
     std::string dbBackend{"sqlite"};
     std::string dbConnectionString;
+
+    // Data independence: lab data root directory (e.g., D:\ISISlabData)
+    // Resolved via: --data-dir CLI > ISISLAB_DATA_DIR env > config file > Registry
+    std::string dataDir;
+    // Backup destination directory (should be on a separate physical drive)
+    std::string backupDir;
 };
 
 /**

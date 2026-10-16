@@ -27,6 +27,7 @@ public:
   Method getMethod() const { return method_; }
   const std::string &getReference() const { return reference_; }
   const std::string &getCreatedBy() const { return createdBy_; }
+  const std::string &getNotes() const { return notes_; }
   std::time_t getCreatedAt() const { return createdAt_; }
 
   void setId(int id) { id_ = id; }
@@ -35,6 +36,7 @@ public:
   void setMethod(Method m) { method_ = m; }
   void setReference(const std::string &ref) { reference_ = ref; }
   void setCreatedBy(const std::string &user) { createdBy_ = user; }
+  void setNotes(const std::string &notes) { notes_ = notes; }
   void setCreatedAt(std::time_t t) { createdAt_ = t; }
 
   std::string getMethodString() const;
@@ -48,6 +50,7 @@ private:
   Method method_;
   std::string reference_;
   std::string createdBy_;
+  std::string notes_;
   std::time_t createdAt_;
 };
 

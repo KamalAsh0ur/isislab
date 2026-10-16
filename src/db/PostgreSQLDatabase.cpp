@@ -489,6 +489,13 @@ bool PostgreSQLDatabase::updateUser(const core::User & /*user*/,
   return false;
 }
 
+bool PostgreSQLDatabase::updateUserAvatar(int /*userId*/,
+                                         const std::string & /*avatar*/,
+                                         const std::string & /*actor*/) {
+  setNotImplemented();
+  return false;
+}
+
 bool PostgreSQLDatabase::deleteUser(int /*id*/, const std::string & /*actor*/) {
   setNotImplemented();
   return false;

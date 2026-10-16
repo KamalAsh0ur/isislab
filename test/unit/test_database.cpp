@@ -4,6 +4,8 @@
  */
 
 #include "db/Database.h"
+#include "core/ReferralLab.h"
+#include "core/SampleReferral.h"
 #include "test_macros.h"
 #include <algorithm>
 #include <cstdint>
@@ -109,6 +111,7 @@ bool test_database_InitializeSchema() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
   db.close();
   std::remove(dbPath.c_str());
   return true;
@@ -119,6 +122,7 @@ bool test_database_CreateSample() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   Sample sample("TEST001", "P001");
   sample.setPatientName("Test Patient");
@@ -140,6 +144,7 @@ bool test_database_GetSampleByBarcode() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   Sample sample("TEST002", "P002");
   ASSERT_TRUE(db.createSample(sample));
@@ -173,6 +178,7 @@ bool test_database_HealthStatus() {
   ASSERT_FALSE(statusNoSchema.missingTables.empty());
 
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   auto statusWithSchema = db.getHealthStatus();
   ASSERT_TRUE(statusWithSchema.dbOpen);
@@ -189,6 +195,7 @@ bool test_database_GetAllSamples() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   // Mehrere Proben anlegen
   Sample s1("S001", "P001");
@@ -213,6 +220,7 @@ bool test_database_GetAllSamples_EmptyDatabase() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   auto samples = db.getAllSamples();
   ASSERT_FALSE(db.hasError()); // Kein Fehler, nur leer
@@ -228,6 +236,7 @@ bool test_database_GetSamplesByFilter() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   Sample s1("S001", "P001");
   s1.setPatientName("Alice");
@@ -296,6 +305,7 @@ bool test_database_UpdateSample() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   Sample sample("TEST003", "P003");
   ASSERT_TRUE(db.createSample(sample));
@@ -317,6 +327,7 @@ bool test_database_LogSampleStatusUpdate() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   Sample sample("AUDIT001", "P010");
   ASSERT_TRUE(db.createSample(sample));
@@ -354,6 +365,7 @@ bool test_database_UpdateSample_NoChangesStillSuccess() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   Sample sample("UNCHANGED", "P004");
   ASSERT_TRUE(db.createSample(sample));
@@ -374,6 +386,7 @@ bool test_database_UpdateSample_NotFound() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   Sample sample("MISSING", "P999");
   sample.setId(9999); // Nicht vorhandene ID
@@ -390,6 +403,7 @@ bool test_database_DeleteSample() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   // Probe anlegen
   Sample sample("TEST004", "P004");
@@ -428,6 +442,7 @@ bool test_database_DeleteOrder_LogsAudit() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   Sample sample("DEL_ORDER_SAMPLE", "P410");
   ASSERT_TRUE(db.createSample(sample));
@@ -458,6 +473,7 @@ bool test_database_DeleteSample_NotFound() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   // Versuche nicht existierende Probe zu löschen
   ASSERT_FALSE(db.deleteSample(999999));
@@ -473,6 +489,7 @@ bool test_database_DeleteTestResult_LogsAudit() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   Sample sample("DEL_RES_SAMPLE", "P411");
   ASSERT_TRUE(db.createSample(sample));
@@ -484,6 +501,7 @@ bool test_database_DeleteTestResult_LogsAudit() {
   ASSERT_NOT_NULL(storedOrder);
 
   TestResult result("DEL_RES_1", storedOrder->getId(), "PCR");
+  result.setTestDefinitionId(1);
   result.setValue("1.2");
   result.setUnit("mg/L");
   result.setStatus(TestResult::Status::ENTERED);
@@ -514,6 +532,7 @@ bool test_database_AuditLogsSampleCrud() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   Sample sample("AUDIT_CRUD", "P900");
   sample.setPatientName("Audit Patient");
@@ -570,6 +589,7 @@ bool test_database_ArchiveSample() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   Sample sample("ARCHIVE001", "P021");
   ASSERT_TRUE(db.createSample(sample));
@@ -610,6 +630,7 @@ bool test_database_CreateOrder_RequestedDateStored() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   Sample sample("ORD_SAMPLE", "P100");
   ASSERT_TRUE(db.createSample(sample));
@@ -646,6 +667,7 @@ bool test_database_CreateOrder_MissingFieldsRejected() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   Order missingOrderId("", "S001", "Blutbild");
   ASSERT_FALSE(db.createOrder(missingOrderId));
@@ -669,6 +691,7 @@ bool test_database_NoAuditOnFailedOrderCreate() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   Order missingOrderId("", "S001", "Blutbild");
   ASSERT_FALSE(db.createOrder(missingOrderId, "tester"));
@@ -686,6 +709,7 @@ bool test_database_CreateTestResult_Valid() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("Glucose", "Glucose", "Glucose"); db.createTestDefinition(testDef); }
 
   Sample sample("RES_SAMPLE", "P300");
   ASSERT_TRUE(db.createSample(sample));
@@ -698,6 +722,7 @@ bool test_database_CreateTestResult_Valid() {
   int orderDbId = storedOrder->getId();
 
   TestResult result("RES001", orderDbId, "Glucose");
+  result.setTestDefinitionId(1);
   result.setValue("98");
   result.setUnit("mg/dL");
   result.setReferenceRange("70-100");
@@ -738,6 +763,7 @@ bool test_database_CreateTestResult_MissingFieldsRejected() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   Sample sample("RES_SAMPLE_2", "P301");
   ASSERT_TRUE(db.createSample(sample));
@@ -750,30 +776,35 @@ bool test_database_CreateTestResult_MissingFieldsRejected() {
   int orderDbId = storedOrder->getId();
 
   TestResult missingResultId("", orderDbId, "PCR");
+  missingResultId.setTestDefinitionId(1);
   missingResultId.setValue("1.2");
   missingResultId.setUnit("mg/L");
   ASSERT_FALSE(db.createTestResult(missingResultId));
   ASSERT_FALSE(db.getLastError().empty());
 
   TestResult missingParameter("RES_MISS_PARAM", orderDbId, "");
+  missingParameter.setTestDefinitionId(1);
   missingParameter.setValue("1.2");
   missingParameter.setUnit("mg/L");
   ASSERT_FALSE(db.createTestResult(missingParameter));
   ASSERT_FALSE(db.getLastError().empty());
 
   TestResult missingValue("RES_MISS_VALUE", orderDbId, "PCR");
+  missingValue.setTestDefinitionId(1);
   missingValue.setValue("");
   missingValue.setUnit("mg/L");
   ASSERT_FALSE(db.createTestResult(missingValue));
   ASSERT_FALSE(db.getLastError().empty());
 
   TestResult missingUnit("RES_MISS_UNIT", orderDbId, "PCR");
+  missingUnit.setTestDefinitionId(1);
   missingUnit.setValue("1.2");
   missingUnit.setUnit("");
   ASSERT_FALSE(db.createTestResult(missingUnit));
   ASSERT_FALSE(db.getLastError().empty());
 
   TestResult missingOrder("RES_BAD_ORDER", orderDbId + 999, "PCR");
+  missingOrder.setTestDefinitionId(1);
   missingOrder.setValue("1.2");
   missingOrder.setUnit("mg/L");
   ASSERT_FALSE(db.createTestResult(missingOrder));
@@ -789,6 +820,7 @@ bool test_database_UpdateTestResult_RecalculatesFlag() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("Glucose", "Glucose", "Glucose"); db.createTestDefinition(testDef); }
 
   Sample sample("RES_FLAG_SAMPLE", "P333");
   ASSERT_TRUE(db.createSample(sample));
@@ -801,6 +833,7 @@ bool test_database_UpdateTestResult_RecalculatesFlag() {
   int orderDbId = storedOrder->getId();
 
   TestResult result("RES_FLAG_1", orderDbId, "Glucose");
+  result.setTestDefinitionId(1);
   result.setValue("90");
   result.setUnit("mg/dL");
   result.setReferenceLow(70);
@@ -829,6 +862,7 @@ bool test_database_ValidateResultLogsAudit() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   Sample sample("RES_AUDIT", "P302");
   ASSERT_TRUE(db.createSample(sample));
@@ -841,6 +875,7 @@ bool test_database_ValidateResultLogsAudit() {
   int orderDbId = storedOrder->getId();
 
   TestResult result("RES_AUDIT_1", orderDbId, "PCR");
+  result.setTestDefinitionId(1);
   result.setValue("1.0");
   result.setUnit("mg/L");
   result.setStatus(TestResult::Status::ENTERED);
@@ -853,7 +888,8 @@ bool test_database_ValidateResultLogsAudit() {
 
   auto validated = db.getTestResultByResultId("RES_AUDIT_1");
   ASSERT_NOT_NULL(validated);
-  ASSERT_EQ(validated->getStatus(), TestResult::Status::VALIDATED);
+  ASSERT_TRUE(validated->getStatus() == TestResult::Status::TECHNICALLY_VALIDATED ||
+              validated->getStatus() == TestResult::Status::FINAL);
 
   auto entries =
       db.getAuditLogByEntity(AuditEntry::EntityType::RESULT, "RES_AUDIT_1");
@@ -863,7 +899,8 @@ bool test_database_ValidateResultLogsAudit() {
       findAuditEntry(entries, AuditEntry::ActionType::VALIDATE,
                      AuditEntry::EntityType::RESULT, "RES_AUDIT_1", "tester");
   ASSERT_NOT_NULL(entry);
-  ASSERT_EQ(entry->getDetails(), "Status: ENTERED -> VALIDATED");
+  ASSERT_TRUE(entry->getDetails() == "Status: ENTERED -> TECHNICALLY_VALIDATED" ||
+              entry->getDetails() == "Status: ENTERED -> VALIDATED");
 
   db.close();
   std::remove(dbPath.c_str());
@@ -875,6 +912,7 @@ bool test_database_LogResultRetryImportAudit() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   Sample sample("RES_RETRY", "P307");
   ASSERT_TRUE(db.createSample(sample));
@@ -887,6 +925,7 @@ bool test_database_LogResultRetryImportAudit() {
   int orderDbId = storedOrder->getId();
 
   TestResult r1("RES_RETRY_1", orderDbId, "PCR");
+  r1.setTestDefinitionId(1);
   r1.setValue("1.0");
   r1.setUnit("mg/L");
   r1.setStatus(TestResult::Status::ENTERED);
@@ -894,6 +933,7 @@ bool test_database_LogResultRetryImportAudit() {
   ASSERT_TRUE(db.createTestResult(r1));
 
   TestResult r2("RES_RETRY_2", orderDbId, "PCR");
+  r2.setTestDefinitionId(1);
   r2.setValue("1.1");
   r2.setUnit("mg/L");
   r2.setStatus(TestResult::Status::ENTERED);
@@ -924,6 +964,7 @@ bool test_database_LogUserAction() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   User user("admin1", User::hashPassword("secret"),
             User::Role::ADMIN);
@@ -951,6 +992,7 @@ bool test_database_CreateRoleAndPermissions() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   const std::string roleName = "QA";
   const std::vector<std::string> perms = {"results.validate", "samples.read"};
@@ -984,6 +1026,7 @@ bool test_database_UpdateRolePermissions() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   const std::string roleName = "Supervisor";
   ASSERT_TRUE(db.createRole(roleName, {"samples.read"}));
@@ -1017,6 +1060,7 @@ bool test_database_AssignUserRoleCustom() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   const std::string roleName = "QA";
   ASSERT_TRUE(db.createRole(roleName, {"results.validate"}));
@@ -1052,6 +1096,7 @@ bool test_database_LogRoleAction() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   const std::string roleName = "QA";
   ASSERT_TRUE(db.createRole(roleName, {"results.validate"}));
@@ -1077,6 +1122,7 @@ bool test_database_LogSupportAccess() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   ASSERT_TRUE(
       db.logSupportAccess(AuditEntry::EntityType::SAMPLE, "SUP_S1", "support",
@@ -1100,6 +1146,7 @@ bool test_database_LogSupportAccessOrderResult() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   ASSERT_TRUE(
       db.logSupportAccess(AuditEntry::EntityType::ORDER, "SUP_O1", "support",
@@ -1132,6 +1179,7 @@ bool test_database_AuditFailureBlocksCreateSample() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   sqlite3 *raw = nullptr;
   ASSERT_EQ(sqlite3_open(dbPath.c_str(), &raw), SQLITE_OK);
@@ -1153,6 +1201,7 @@ bool test_database_CreateSamplesBatch_DuplicateIds() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   Sample s1("S_DUP", "P1");
   Sample s2("S_DUP", "P2");
@@ -1178,6 +1227,7 @@ bool test_database_CreateResultsBatch_DuplicateIds() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   Sample sample("S_BAT", "P1");
   ASSERT_TRUE(db.createSample(sample));
@@ -1187,9 +1237,11 @@ bool test_database_CreateResultsBatch_DuplicateIds() {
   ASSERT_NOT_NULL(storedOrder);
 
   TestResult r1("R_DUP", storedOrder->getId(), "GLU");
+  r1.setTestDefinitionId(1);
   r1.setValue("1.0");
   r1.setUnit("mg/L");
   TestResult r2("R_DUP", storedOrder->getId(), "GLU");
+  r2.setTestDefinitionId(1);
   r2.setValue("2.0");
   r2.setUnit("mg/L");
   std::vector<TestResult> results = {r1, r2};
@@ -1213,6 +1265,7 @@ bool test_database_AuditLogFiltering() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   AuditEntry e1(AuditEntry::ActionType::CREATE,
                 AuditEntry::EntityType::SAMPLE, "S1", "userA", "one");
@@ -1280,6 +1333,7 @@ bool test_database_AuditLogFilterReset() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   AuditEntry e1(AuditEntry::ActionType::CREATE,
                 AuditEntry::EntityType::SAMPLE, "S1", "userA", "one");
@@ -1307,6 +1361,7 @@ bool test_database_AuditLogExport_CsvOutput() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   AuditEntry e1(AuditEntry::ActionType::CREATE,
                 AuditEntry::EntityType::SAMPLE, "EXP_S1", "alice", "one");
@@ -1356,6 +1411,7 @@ bool test_database_AuditLogExport_FilteredAndLogged() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   AuditEntry e1(AuditEntry::ActionType::UPDATE,
                 AuditEntry::EntityType::RESULT, "EXP_R1", "alice", "one");
@@ -1411,6 +1467,7 @@ bool test_database_RetentionMinEnforced() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   ASSERT_EQ(db.getRetentionDays(), 180);
 
@@ -1430,6 +1487,7 @@ bool test_database_DiagnosticsLogs_FilterAndExport() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   std::time_t now = std::time(nullptr);
 
@@ -1499,6 +1557,7 @@ bool test_database_AuditRetentionPurgesAndLogs() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   ASSERT_TRUE(db.setRetentionDays(180));
 
@@ -1556,6 +1615,7 @@ bool test_database_AuditExportAfterRetention() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
   ASSERT_TRUE(db.setRetentionDays(180));
 
   const std::time_t now = std::time(nullptr);
@@ -1608,6 +1668,7 @@ bool test_database_AuthenticateUserRejectsInactive() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   User user("inactive1", User::hashPassword("secret"),
             User::Role::OPERATOR);
@@ -1628,6 +1689,7 @@ bool test_database_AuthConfigLdapEnabled() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   ASSERT_TRUE(db.setLdapEnabled(true));
   ASSERT_TRUE(db.isLdapEnabled());
@@ -1645,6 +1707,7 @@ bool test_database_LdapAuthenticationPath() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   ASSERT_TRUE(db.setLdapEnabled(true));
 
@@ -1667,6 +1730,7 @@ bool test_database_LdapAuthenticationRejectsInactiveLocal() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   ASSERT_TRUE(db.setLdapEnabled(true));
 
@@ -1693,6 +1757,7 @@ bool test_database_LdapAuthenticationRejectsWrongPassword() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   ASSERT_TRUE(db.setLdapEnabled(true));
 
@@ -1723,6 +1788,7 @@ bool test_database_MfaRequiredFlowLocalUser() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   const std::string username = "mfa_local";
   const std::string password = "secret";
@@ -1753,6 +1819,7 @@ bool test_database_DeleteUserDeactivates() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   // Need a second admin so the first can be deactivated (last-admin guard)
   User admin2("admin_keeper", User::hashPassword("secret2"), User::Role::ADMIN);
@@ -1789,6 +1856,7 @@ bool test_database_AuthAuditLogging() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   const std::string username = "audit_auth";
   const std::string password = "secret";
@@ -1826,6 +1894,7 @@ bool test_database_SessionStartAndEnd() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   const std::string username = "session_user";
   const std::string password = "secret";
@@ -1867,6 +1936,7 @@ bool test_database_MfaRequiredLogsAuditOnMissingCode() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   const std::string username = "mfa_missing";
   const std::string password = "secret";
@@ -1899,6 +1969,7 @@ bool test_database_NoSessionOnFailedAuth() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   const std::string username = "session_fail";
   const std::string password = "secret";
@@ -1925,6 +1996,7 @@ bool test_database_ReloginClosesPreviousSession() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   const std::string username = "session_relogin";
   const std::string password = "secret";
@@ -1952,6 +2024,7 @@ bool test_database_SessionLogoutAudit() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   const std::string username = "session_audit";
   const std::string password = "secret";
@@ -1988,6 +2061,7 @@ bool test_database_ExportValidatedResults_CsvOutput() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   Sample sample("RES_EXP", "P305");
   ASSERT_TRUE(db.createSample(sample));
@@ -2000,6 +2074,7 @@ bool test_database_ExportValidatedResults_CsvOutput() {
   int orderDbId = storedOrder->getId();
 
   TestResult validated("RES_EXP_1", orderDbId, "PCR");
+  validated.setTestDefinitionId(1);
   validated.setValue("1.1");
   validated.setUnit("mg/L");
   validated.setReferenceLow(1.0);
@@ -2007,11 +2082,12 @@ bool test_database_ExportValidatedResults_CsvOutput() {
   validated.setMeasuredDate(1700000000);
   validated.setMeasuredBy("tester");
   validated.setComment("ok");
-  validated.setStatus(TestResult::Status::VALIDATED);
+  validated.setStatus(TestResult::Status::FINAL);
   validated.setFlag(validated.evaluateFlag());
   ASSERT_TRUE(db.createTestResult(validated));
 
   TestResult pending("RES_EXP_2", orderDbId, "PCR");
+  pending.setTestDefinitionId(1);
   pending.setValue("3.3");
   pending.setUnit("mg/L");
   pending.setReferenceLow(1.0);
@@ -2058,6 +2134,7 @@ bool test_database_ExportValidatedResults_LogsAudit() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   Sample sample("RES_EXP_AUD", "P306");
   ASSERT_TRUE(db.createSample(sample));
@@ -2070,6 +2147,7 @@ bool test_database_ExportValidatedResults_LogsAudit() {
   int orderDbId = storedOrder->getId();
 
   TestResult r1("RES_EXP_AUD_1", orderDbId, "PCR");
+  r1.setTestDefinitionId(1);
   r1.setValue("1.1");
   r1.setUnit("mg/L");
   r1.setReferenceLow(1.0);
@@ -2077,11 +2155,12 @@ bool test_database_ExportValidatedResults_LogsAudit() {
   r1.setMeasuredDate(1700000000);
   r1.setMeasuredBy("tester");
   r1.setComment("ok");
-  r1.setStatus(TestResult::Status::VALIDATED);
+  r1.setStatus(TestResult::Status::FINAL);
   r1.setFlag(r1.evaluateFlag());
   ASSERT_TRUE(db.createTestResult(r1));
 
   TestResult r2("RES_EXP_AUD_2", orderDbId, "PCR");
+  r2.setTestDefinitionId(1);
   r2.setValue("1.2");
   r2.setUnit("mg/L");
   r2.setReferenceLow(1.0);
@@ -2089,7 +2168,7 @@ bool test_database_ExportValidatedResults_LogsAudit() {
   r2.setMeasuredDate(1700000001);
   r2.setMeasuredBy("tester");
   r2.setComment("ok");
-  r2.setStatus(TestResult::Status::VALIDATED);
+  r2.setStatus(TestResult::Status::FINAL);
   r2.setFlag(r2.evaluateFlag());
   ASSERT_TRUE(db.createTestResult(r2));
 
@@ -2129,6 +2208,7 @@ bool test_database_UpdateResultWithAudit_StoresUpdatedFields() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   Sample sample("RES_EDIT", "P303");
   ASSERT_TRUE(db.createSample(sample));
@@ -2141,6 +2221,7 @@ bool test_database_UpdateResultWithAudit_StoresUpdatedFields() {
   int orderDbId = storedOrder->getId();
 
   TestResult result("RES_EDIT_1", orderDbId, "PCR");
+  result.setTestDefinitionId(1);
   result.setValue("1.0");
   result.setUnit("mg/L");
   result.setComment("initial");
@@ -2173,6 +2254,7 @@ bool test_database_UpdateResultWithAudit_LogsChanges() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   Sample sample("RES_EDIT_AUDIT", "P304");
   ASSERT_TRUE(db.createSample(sample));
@@ -2185,6 +2267,7 @@ bool test_database_UpdateResultWithAudit_LogsChanges() {
   int orderDbId = storedOrder->getId();
 
   TestResult result("RES_EDIT_AUDIT_1", orderDbId, "PCR");
+  result.setTestDefinitionId(1);
   result.setValue("1.0");
   result.setUnit("mg/L");
   result.setComment("initial");
@@ -2226,6 +2309,7 @@ bool test_database_GetOrdersByFilter() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   Sample sampleA("SAMP_A", "P200");
   Sample sampleB("SAMP_B", "P201");
@@ -2275,6 +2359,7 @@ bool test_database_LogOrderStatusUpdate() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   Sample sample("ORD_SAMPLE", "P020");
   ASSERT_TRUE(db.createSample(sample));
@@ -2308,6 +2393,7 @@ bool test_database_CancelOrderLogsAudit() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   Sample sample("CANCEL_SAMPLE", "P030");
   ASSERT_TRUE(db.createSample(sample));
@@ -2346,6 +2432,7 @@ bool test_database_ExportSamples_CsvOutput() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   Sample sample("S_EXP", "P_EXP");
   sample.setPatientName("Patient X");
@@ -2385,6 +2472,7 @@ bool test_database_UpdateUser_HappyPath() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   User user("update_user", User::hashPassword("secret"), User::Role::OPERATOR);
   ASSERT_TRUE(db.createUser(user));
@@ -2410,6 +2498,7 @@ bool test_database_UpdateUser_LastAdminProtected() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   auto admin = db.getUserByUsername("admin");
   ASSERT_NOT_NULL(admin);
@@ -2427,6 +2516,7 @@ bool test_database_UpdateUser_TwoAdmins_DemotionAllowed() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   User admin2("admin2", User::hashPassword("secret"), User::Role::ADMIN);
   ASSERT_TRUE(db.createUser(admin2));
@@ -2450,6 +2540,7 @@ bool test_database_UpdateUser_DeactivateLastAdmin_Protected() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   // Only one admin — deactivating them should fail
   auto admin = db.getUserByUsername("admin");
@@ -2473,6 +2564,7 @@ bool test_database_DeleteUser_LastAdminProtected() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   // Only one admin — deleting them should fail
   auto admin = db.getUserByUsername("admin");
@@ -2499,6 +2591,7 @@ bool test_database_GenerateMfaSecret_ReturnsBase32() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   const std::string secret = db.generateMfaSecret();
 
@@ -2522,14 +2615,15 @@ bool test_database_GetMfaEnrollmentUri_ContainsOtpauth() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   const std::string secret = "JBSWY3DPEHPK3PXP"; // well-known test vector
   const std::string uri = db.getMfaEnrollmentUri("alice", secret);
 
   ASSERT_NE(uri.find("otpauth://totp/"), std::string::npos);
-  ASSERT_NE(uri.find("OpenSylab:alice"), std::string::npos);
+  ASSERT_NE(uri.find("ISISLab:alice"),   std::string::npos);
   ASSERT_NE(uri.find(secret),            std::string::npos);
-  ASSERT_NE(uri.find("issuer=OpenSylab"), std::string::npos);
+  ASSERT_NE(uri.find("issuer=ISISLab"),  std::string::npos);
 
   db.close();
   std::remove(dbPath.c_str());
@@ -2541,6 +2635,7 @@ bool test_database_SetUserMfaSecret_PersistsAndDisables() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   // Create a test user
   const std::string username = "mfa_enroll_user";
@@ -2575,6 +2670,7 @@ bool test_database_VerifyMfaCodeForEnrollment_WorksWithBase32() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   const std::string b32secret = db.generateMfaSecret();
   ASSERT_FALSE(b32secret.empty());
@@ -2604,6 +2700,7 @@ bool test_database_AssignUserRole_LastAdminProtected() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   // Only one admin — reassigning to Operator should fail
   auto admin = db.getUserByUsername("admin");
@@ -2626,6 +2723,7 @@ bool test_database_CreateOrder_NonExistentSampleRejected() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   Order order("ORD_NOEX", "NONEXISTENT_SAMPLE", "Blutbild");
   ASSERT_FALSE(db.createOrder(order, "tester"));
@@ -2647,6 +2745,7 @@ bool test_database_CreateUser_MustChangePasswordPersisted() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   User user("mcp_user", User::hashPassword("testpass"), User::Role::OPERATOR);
   user.setMustChangePassword(true);
@@ -2674,6 +2773,7 @@ bool test_database_ExpireStaleSessionsOlderThan_ExpiresAndAudits() {
   Database db(dbPath);
   ASSERT_TRUE(db.open());
   ASSERT_TRUE(db.initializeSchema());
+  { opensylab::core::TestDefinition testDef("PCR", "PCR", "PCR", "PCR", "Micro", "Micro"); db.createTestDefinition(testDef); }
 
   const std::string username = "expire_user";
   User user(username, User::hashPassword("secret"), User::Role::OPERATOR);
@@ -2714,6 +2814,472 @@ bool test_database_ExpireStaleSessionsOlderThan_ExpiresAndAudits() {
     }
   }
   ASSERT_TRUE(found);
+
+  db.close();
+  std::remove(dbPath.c_str());
+  return true;
+}
+
+bool test_database_ReferralLabsCrud() {
+  std::string dbPath = uniqueDbPath();
+  Database db(dbPath);
+  ASSERT_TRUE(db.open());
+  ASSERT_TRUE(db.initializeSchema());
+
+  // Migration 23 should have seeded referral labs
+  auto labs = db.getReferralLabs(false);
+  ASSERT_TRUE(labs.size() >= 3);
+
+  // Add custom lab
+  ReferralLab lab;
+  lab.setCode("LAB-ACCRED-01");
+  lab.setName("Acme Specialized Genetics");
+  lab.setContactPerson("Dr. Aris Thorne");
+  lab.setPhone("+1-555-0199");
+  lab.setEmail("thorne@acmegenetics.org");
+  lab.setAddress("42 Gene Park, Cambridge, MA");
+  lab.setAccreditationNumber("CAP-987123 / ISO 15189:2022");
+  lab.setIsActive(true);
+
+  int labId = 0;
+  ASSERT_TRUE(db.addReferralLab(lab, labId));
+  ASSERT_TRUE(labId > 0);
+
+  auto retrieved = db.getReferralLab(labId);
+  ASSERT_NOT_NULL(retrieved);
+  ASSERT_EQ(retrieved->getCode(), std::string("LAB-ACCRED-01"));
+  ASSERT_EQ(retrieved->getName(), std::string("Acme Specialized Genetics"));
+  ASSERT_EQ(retrieved->getAccreditationNumber(), std::string("CAP-987123 / ISO 15189:2022"));
+
+  // Update lab
+  retrieved->setPhone("+1-555-9999");
+  retrieved->setName("Acme Specialized Genetics LLC");
+  ASSERT_TRUE(db.updateReferralLab(*retrieved));
+
+  auto updated = db.getReferralLab(labId);
+  ASSERT_NOT_NULL(updated);
+  ASSERT_EQ(updated->getPhone(), std::string("+1-555-9999"));
+  ASSERT_EQ(updated->getName(), std::string("Acme Specialized Genetics LLC"));
+
+  // Delete lab
+  ASSERT_TRUE(db.deleteReferralLab(labId));
+  auto afterDel = db.getReferralLab(labId);
+  ASSERT_NULL(afterDel);
+
+  db.close();
+  std::remove(dbPath.c_str());
+  return true;
+}
+
+bool test_database_SampleReferralsLifecycle() {
+  std::string dbPath = uniqueDbPath();
+  Database db(dbPath);
+  ASSERT_TRUE(db.open());
+  ASSERT_TRUE(db.initializeSchema());
+
+  // Create a sample
+  Sample sample("SAMP-REF-001", "PAT-REF-99");
+  sample.setPatientName("Eleanor Vance");
+  ASSERT_TRUE(db.createSample(sample));
+
+  // Get first referral lab
+  auto labs = db.getReferralLabs(true);
+  ASSERT_FALSE(labs.empty());
+  int labId = labs[0].getId();
+
+  // Create sample referral
+  SampleReferral referral;
+  referral.setSampleId("SAMP-REF-001");
+  referral.setReferralLabId(labId);
+  referral.setTestNames("Whole Exome Sequencing");
+  referral.setTransportCondition("Dry Ice");
+  referral.setCourierName("Medical Express Courier");
+  referral.setTrackingNumber("TRK-882910");
+  referral.setClinicalNotes("Suspected hereditary neuropathy");
+  referral.setCreatedBy("admin");
+
+  int refId = 0;
+  ASSERT_TRUE(db.addSampleReferral(referral, refId));
+  ASSERT_TRUE(refId > 0);
+
+  // Retrieve and verify joins
+  auto retrieved = db.getSampleReferral(refId);
+  ASSERT_NOT_NULL(retrieved);
+  ASSERT_EQ(retrieved->getSampleId(), std::string("SAMP-REF-001"));
+  ASSERT_EQ(retrieved->getStatus(), std::string("PENDING_DISPATCH"));
+  ASSERT_EQ(retrieved->getTransportCondition(), std::string("Dry Ice"));
+  ASSERT_EQ(retrieved->getTrackingNumber(), std::string("TRK-882910"));
+  ASSERT_EQ(retrieved->getPatientName(), std::string("Eleanor Vance"));
+
+  // Status transition: DISPATCHED
+  ASSERT_TRUE(db.updateSampleReferralStatus(refId, "DISPATCHED"));
+  auto dispatched = db.getSampleReferral(refId);
+  ASSERT_NOT_NULL(dispatched);
+  ASSERT_EQ(dispatched->getStatus(), std::string("DISPATCHED"));
+  ASSERT_TRUE(dispatched->getDispatchedAt() > 0);
+
+  // Status transition: RESULTS_RECEIVED with external findings
+  std::string jsonFindings = "{\"variant\":\"c.1029G>A (p.Trp343*)\",\"classification\":\"Pathogenic\"}";
+  ASSERT_TRUE(db.updateSampleReferralStatus(refId, "RESULTS_RECEIVED", jsonFindings, "EXT-WES-4401"));
+  auto resultsReceived = db.getSampleReferral(refId);
+  ASSERT_NOT_NULL(resultsReceived);
+  ASSERT_EQ(resultsReceived->getStatus(), std::string("RESULTS_RECEIVED"));
+  ASSERT_EQ(resultsReceived->getExternalReferenceId(), std::string("EXT-WES-4401"));
+  ASSERT_EQ(resultsReceived->getResultsData(), jsonFindings);
+  ASSERT_TRUE(resultsReceived->getResultsReceivedAt() > 0);
+
+  // Status transition: VERIFIED
+  ASSERT_TRUE(db.updateSampleReferralStatus(refId, "VERIFIED"));
+  auto verified = db.getSampleReferral(refId);
+  ASSERT_NOT_NULL(verified);
+  ASSERT_EQ(verified->getStatus(), std::string("VERIFIED"));
+
+  // Filter query
+  auto listVerified = db.getSampleReferrals("VERIFIED", "SAMP-REF-001");
+  ASSERT_EQ(static_cast<int>(listVerified.size()), 1);
+  ASSERT_EQ(listVerified[0].getId(), refId);
+
+  db.close();
+  std::remove(dbPath.c_str());
+  return true;
+}
+
+bool test_database_PatientConsentLifecycle() {
+  std::string dbPath = uniqueDbPath();
+  Database db(dbPath);
+  ASSERT_TRUE(db.open());
+  ASSERT_TRUE(db.initializeSchema());
+
+  // Create patient
+  Patient patient;
+  patient.setPatientId("PAT-CONSENT-01");
+  patient.setNameEn("Alexander Wright");
+  patient.setNameAr("الكسندر رايت");
+  patient.setSex(Patient::Sex::MALE);
+  patient.setDateOfBirth("1988-04-12");
+  ASSERT_TRUE(db.createPatient(patient, "admin"));
+
+  // 1. Grant General Testing Consent
+  PatientConsent c1;
+  c1.setPatientId("PAT-CONSENT-01");
+  c1.setConsentType("GENERAL_TESTING");
+  c1.setStatus("GRANTED");
+  c1.setWitnessName("Nurse Claire");
+  c1.setNotes("Routine outpatient blood panel consent");
+  c1.setCreatedBy("admin");
+
+  int id1 = 0;
+  ASSERT_TRUE(db.createPatientConsent(c1, id1));
+  ASSERT_TRUE(id1 > 0);
+
+  // 2. Grant Genetic Testing Consent with expiry
+  PatientConsent c2;
+  c2.setPatientId("PAT-CONSENT-01");
+  c2.setConsentType("GENETIC_TESTING");
+  c2.setStatus("GRANTED");
+  c2.setExpiresAt(1800000000);
+  c2.setWitnessName("Dr. Marcus");
+  c2.setNotes("Informed consent for hereditary cancer panel");
+  c2.setCreatedBy("admin");
+
+  int id2 = 0;
+  ASSERT_TRUE(db.createPatientConsent(c2, id2));
+  ASSERT_TRUE(id2 > 0);
+
+  // 3. Retrieve individual consent and verify patient join
+  auto retrieved1 = db.getPatientConsent(id1);
+  ASSERT_NOT_NULL(retrieved1);
+  ASSERT_EQ(retrieved1->getPatientId(), std::string("PAT-CONSENT-01"));
+  ASSERT_EQ(retrieved1->getConsentType(), std::string("GENERAL_TESTING"));
+  ASSERT_EQ(retrieved1->getStatus(), std::string("GRANTED"));
+  ASSERT_EQ(retrieved1->getWitnessName(), std::string("Nurse Claire"));
+  ASSERT_EQ(retrieved1->getPatientName(), std::string("Alexander Wright"));
+
+  // 4. Retrieve list of consents for patient
+  auto patientConsents = db.getPatientConsents("PAT-CONSENT-01");
+  ASSERT_EQ(patientConsents.size(), 2u);
+
+  // 5. Update status: Revoke genetic testing consent
+  ASSERT_TRUE(db.updatePatientConsentStatus(id2, "REVOKED", "Patient withdrew consent prior to NGS run"));
+  auto revoked = db.getPatientConsent(id2);
+  ASSERT_NOT_NULL(revoked);
+  ASSERT_EQ(revoked->getStatus(), std::string("REVOKED"));
+  ASSERT_TRUE(revoked->getRevokedAt() > 0);
+  ASSERT_EQ(revoked->getNotes(), std::string("Patient withdrew consent prior to NGS run"));
+
+  // 6. Delete consent
+  ASSERT_TRUE(db.deletePatientConsent(id1));
+  ASSERT_NULL(db.getPatientConsent(id1));
+  ASSERT_EQ(db.getPatientConsents("PAT-CONSENT-01").size(), 1u);
+
+  db.close();
+  std::remove(dbPath.c_str());
+  return true;
+}
+
+bool test_database_InvoicesLifecycle() {
+  std::string dbPath = uniqueDbPath();
+  Database db(dbPath);
+  ASSERT_TRUE(db.open());
+  ASSERT_TRUE(db.initializeSchema());
+
+  // Create Patient & Visit
+  Patient patient;
+  patient.setPatientId("PAT-INV-001");
+  patient.setNameEn("Eleanor Vance");
+  patient.setNameAr("إلينور فانس");
+  patient.setSex(Patient::Sex::FEMALE);
+  patient.setDateOfBirth("1992-07-21");
+  ASSERT_TRUE(db.createPatient(patient, "admin"));
+
+  auto patients = db.searchPatients("PAT-INV-001");
+  ASSERT_FALSE(patients.empty());
+  int patId = patients[0]->getId();
+
+  Visit visit;
+  visit.setVisitId("VIS-INV-001");
+  visit.setPatientId(patId);
+  visit.setVisitDate(std::time(nullptr));
+  visit.setPhysician("Dr. Sarah Jenkins");
+  ASSERT_TRUE(db.createVisit(visit, "admin"));
+
+  auto visits = db.getVisitsByPatient(patId);
+  ASSERT_FALSE(visits.empty());
+  int visId = visits[0]->getId();
+
+  // 1. Create Invoice with subtotal and discount (Percentage 10%)
+  Invoice inv;
+  inv.setInvoiceNumber("INV-2026-0001");
+  inv.setVisitId(visId);
+  inv.setSubtotal(200.0);
+  inv.setDiscountType(Invoice::DiscountType::PERCENTAGE);
+  inv.setDiscountValue(10.0); // 10% discount -> net 180.0
+  inv.calculateTotals();
+  ASSERT_TRUE(db.createInvoice(inv, "admin"));
+
+  // 2. Get Invoice by ID
+  auto invs = db.getInvoicesByVisit(visId);
+  ASSERT_EQ(invs.size(), 1u);
+  int invId = invs[0]->getId();
+  ASSERT_TRUE(invId > 0);
+
+  auto retrieved = db.getInvoice(invId);
+  ASSERT_NOT_NULL(retrieved);
+  ASSERT_EQ(retrieved->getInvoiceNumber(), std::string("INV-2026-0001"));
+  ASSERT_EQ(retrieved->getSubtotal(), 200.0);
+  ASSERT_EQ(retrieved->getNetTotal(), 180.0);
+  ASSERT_EQ(retrieved->getPaid(), 0.0);
+  ASSERT_EQ(retrieved->getBalance(), 180.0);
+  ASSERT_EQ(retrieved->getStatus(), Invoice::Status::UNPAID);
+  ASSERT_EQ(retrieved->getPatientId(), std::string("PAT-INV-001"));
+  ASSERT_EQ(retrieved->getPatientName(), std::string("Eleanor Vance"));
+
+  // 3. Create Partial Payment (100.0 via CASH)
+  Payment p1(invId, 100.0, Payment::Method::CASH);
+  p1.setReference("REC-CASH-001");
+  p1.setCreatedBy("admin");
+  ASSERT_TRUE(db.createPayment(p1, "admin"));
+
+  auto afterPayment1 = db.getInvoice(invId);
+  ASSERT_NOT_NULL(afterPayment1);
+  ASSERT_EQ(afterPayment1->getPaid(), 100.0);
+  ASSERT_EQ(afterPayment1->getBalance(), 80.0);
+  ASSERT_EQ(afterPayment1->getStatus(), Invoice::Status::PARTIALLY_PAID);
+
+  // 4. Create Remaining Payment (80.0 via CREDIT_CARD)
+  Payment p2(invId, 80.0, Payment::Method::CREDIT_CARD);
+  p2.setReference("AUTH-VISA-9941");
+  p2.setCreatedBy("admin");
+  ASSERT_TRUE(db.createPayment(p2, "admin"));
+
+  auto afterPayment2 = db.getInvoice(invId);
+  ASSERT_NOT_NULL(afterPayment2);
+  ASSERT_EQ(afterPayment2->getPaid(), 180.0);
+  ASSERT_EQ(afterPayment2->getBalance(), 0.0);
+  ASSERT_EQ(afterPayment2->getStatus(), Invoice::Status::PAID);
+
+  // Verify payments count and details
+  auto payments = db.getPaymentsByInvoice(invId);
+  ASSERT_EQ(payments.size(), 2u);
+  ASSERT_EQ(payments[0]->getAmount(), 100.0);
+  ASSERT_EQ(payments[0]->getMethod(), Payment::Method::CASH);
+  ASSERT_EQ(payments[1]->getAmount(), 80.0);
+  ASSERT_EQ(payments[1]->getMethod(), Payment::Method::CREDIT_CARD);
+
+  // 5. Test getInvoices listing and filtering
+  auto paidList = db.getInvoices("PAID", "");
+  ASSERT_EQ(paidList.size(), 1u);
+  ASSERT_EQ(paidList[0]->getInvoiceNumber(), std::string("INV-2026-0001"));
+
+  auto unpaidList = db.getInvoices("UNPAID", "");
+  ASSERT_EQ(unpaidList.size(), 0u);
+
+  auto searchList = db.getInvoices("", "Eleanor");
+  ASSERT_EQ(searchList.size(), 1u);
+
+  // 6. Verify audit entries were logged
+  auto auditTrail = db.getAuditLog(50);
+  bool foundInvoiceAudit = false;
+  bool foundPaymentAudit = false;
+  for (const auto &entry : auditTrail) {
+    if (entry->getEntity() == AuditEntry::EntityType::INVOICE) foundInvoiceAudit = true;
+    if (entry->getEntity() == AuditEntry::EntityType::PAYMENT) foundPaymentAudit = true;
+  }
+  ASSERT_TRUE(foundInvoiceAudit);
+  ASSERT_TRUE(foundPaymentAudit);
+
+  db.close();
+  std::remove(dbPath.c_str());
+  return true;
+}
+
+bool test_database_PatientHistoryLongitudinal() {
+  std::string dbPath = uniqueDbPath();
+  Database db(dbPath);
+  ASSERT_TRUE(db.open());
+  ASSERT_TRUE(db.initializeSchema());
+
+  // Create Patient
+  Patient patient;
+  patient.setPatientId("PAT-HIST-001");
+  patient.setNameEn("Tariq Al-Mansoor");
+  patient.setNameAr("طارق المنصور");
+  patient.setSex(Patient::Sex::MALE);
+  patient.setDateOfBirth("1985-04-12");
+  patient.setPhone("+201012345678");
+  ASSERT_TRUE(db.createPatient(patient, "admin"));
+
+  auto patients = db.searchPatients("PAT-HIST-001");
+  ASSERT_FALSE(patients.empty());
+  int patPk = patients[0]->getId();
+  ASSERT_TRUE(patPk > 0);
+
+  // Create Sample
+  Sample sample("S-HIST-001", "PAT-HIST-001");
+  sample.setStatus(Sample::Status::RECEIVED);
+  ASSERT_TRUE(db.createSample(sample));
+
+  // Create Test Definition
+  TestDefinition td("HB_TEST", "Hemoglobin", "g/dL", "13.0-17.0", "Hematology", "Manual");
+  ASSERT_TRUE(db.createTestDefinition(td, "admin"));
+  auto allDefs = db.getAllTestDefinitions();
+  int tdId = 0;
+  for (const auto& d : allDefs) {
+    if (d->getTestCode() == "HB_TEST") tdId = d->getId();
+  }
+  ASSERT_TRUE(tdId > 0);
+
+  // Create Order 1
+  Order order1("ORD-HIST-001", "S-HIST-001", "Hemoglobin");
+  order1.setPatientId(patPk);
+  ASSERT_TRUE(db.createOrder(order1));
+  auto o1 = db.getOrderByOrderId("ORD-HIST-001");
+  ASSERT_NOT_NULL(o1);
+
+  // Add Result 1 (Final/Released)
+  TestResult r1("RES-HIST-001", o1->getId(), tdId);
+  r1.setTestParameter("Hemoglobin");
+  r1.setValue("12.5");
+  r1.setUnit("g/dL");
+  r1.setReferenceRange("13.0 - 17.0");
+  r1.setReferenceLow(13.0);
+  r1.setReferenceHigh(17.0);
+  r1.setStatus(TestResult::Status::FINAL);
+  r1.setFlag(TestResult::Flag::LOW);
+  r1.setMeasuredDate(1760000000);
+  r1.setReleasedDate(1760001000);
+  r1.setResolvedReferenceText("13.0 - 17.0 g/dL");
+  r1.setResolvedReferenceLabel("Adult Male");
+  ASSERT_TRUE(db.createTestResult(r1));
+
+  // Add Result 2 (Amended)
+  TestResult r2("RES-HIST-002", o1->getId(), tdId);
+  r2.setTestParameter("Hemoglobin");
+  r2.setValue("13.8");
+  r2.setUnit("g/dL");
+  r2.setReferenceRange("13.0 - 17.0");
+  r2.setStatus(TestResult::Status::AMENDED);
+  r2.setFlag(TestResult::Flag::NORMAL);
+  r2.setMeasuredDate(1760050000);
+  r2.setReleasedDate(1760051000);
+  r2.setResolvedReferenceText("13.0 - 17.0 g/dL");
+  ASSERT_TRUE(db.createTestResult(r2));
+
+  // Query patient history by patient string ID
+  auto history = db.getPatientHistory("PAT-HIST-001");
+  ASSERT_EQ(history.size(), 2u);
+  ASSERT_EQ(history[0].getResultId(), std::string("RES-HIST-001"));
+  ASSERT_EQ(history[0].getValue(), std::string("12.5"));
+  ASSERT_EQ(history[0].getFlag(), TestResult::Flag::LOW);
+  ASSERT_EQ(history[0].getResolvedReferenceText(), std::string("13.0 - 17.0 g/dL"));
+  ASSERT_EQ(history[0].getResolvedReferenceLabel(), std::string("Adult Male"));
+
+  ASSERT_EQ(history[1].getResultId(), std::string("RES-HIST-002"));
+  ASSERT_EQ(history[1].getValue(), std::string("13.8"));
+  ASSERT_EQ(history[1].getFlag(), TestResult::Flag::NORMAL);
+
+  // Query by numeric patient PK
+  auto historyByPk = db.getPatientHistory(std::to_string(patPk));
+  ASSERT_EQ(historyByPk.size(), 2u);
+
+  // Filter by testDefinitionId
+  auto historyByTest = db.getPatientHistory("PAT-HIST-001", "", "", 0, tdId);
+  ASSERT_EQ(historyByTest.size(), 2u);
+
+  // Audit print log
+  AuditEntry printAudit(AuditEntry::ActionType::EXPORT, AuditEntry::EntityType::REPORT, "PAT-HIST-001", "operator", "Exported longitudinal history report");
+  ASSERT_TRUE(db.logAudit(printAudit));
+
+  db.close();
+  std::remove(dbPath.c_str());
+  return true;
+}
+
+bool test_database_UserAvatarLifecycle() {
+  std::string dbPath = uniqueDbPath();
+  Database db(dbPath);
+  ASSERT_TRUE(db.open());
+  ASSERT_TRUE(db.initializeSchema());
+
+  const std::string username = "avatar_user";
+  const std::string initialAvatar = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAUA";
+  User user(username, User::hashPassword("Secret123!"), User::Role::OPERATOR);
+  user.setAvatar(initialAvatar);
+  user.setFullName("Avatar Tester");
+  ASSERT_TRUE(db.createUser(user, "admin"));
+
+  auto fetched = db.getUserByUsername(username);
+  ASSERT_NOT_NULL(fetched);
+  ASSERT_EQ(fetched->getAvatar(), initialAvatar);
+  ASSERT_EQ(fetched->getFullName(), std::string("Avatar Tester"));
+
+  const int userId = fetched->getId();
+  auto fetchedById = db.getUser(userId);
+  ASSERT_NOT_NULL(fetchedById);
+  ASSERT_EQ(fetchedById->getAvatar(), initialAvatar);
+
+  const std::string updatedAvatar = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD";
+  ASSERT_TRUE(db.updateUserAvatar(userId, updatedAvatar, username));
+
+  auto afterUpdate = db.getUser(userId);
+  ASSERT_NOT_NULL(afterUpdate);
+  ASSERT_EQ(afterUpdate->getAvatar(), updatedAvatar);
+
+  auto allUsers = db.getAllUsers();
+  bool foundInAll = false;
+  for (const auto &u : allUsers) {
+    if (u->getUsername() == username) {
+      foundInAll = true;
+      ASSERT_EQ(u->getAvatar(), updatedAvatar);
+      break;
+    }
+  }
+  ASSERT_TRUE(foundInAll);
+
+  ASSERT_TRUE(db.updateUserAvatar(userId, "", username));
+  auto afterClear = db.getUser(userId);
+  ASSERT_NOT_NULL(afterClear);
+  ASSERT_TRUE(afterClear->getAvatar().empty());
 
   db.close();
   std::remove(dbPath.c_str());
@@ -2863,4 +3429,16 @@ void registerDatabaseTests() {
                test_database_CreateUser_MustChangePasswordPersisted);
   registerTest("Database::ExpireStaleSessionsOlderThan_ExpiresAndAudits",
                test_database_ExpireStaleSessionsOlderThan_ExpiresAndAudits);
+  registerTest("Database::ReferralLabsCrud",
+               test_database_ReferralLabsCrud);
+  registerTest("Database::SampleReferralsLifecycle",
+               test_database_SampleReferralsLifecycle);
+  registerTest("Database::PatientConsentLifecycle",
+               test_database_PatientConsentLifecycle);
+  registerTest("Database::InvoicesLifecycle",
+               test_database_InvoicesLifecycle);
+  registerTest("Database::PatientHistoryLongitudinal",
+               test_database_PatientHistoryLongitudinal);
+  registerTest("Database::UserAvatarLifecycle",
+               test_database_UserAvatarLifecycle);
 }

@@ -1,6 +1,21 @@
 #pragma once
 
 #include "core/AuditEntry.h"
+#include "core/SpecimenType.h"
+#include "core/Analyzer.h"
+#include "core/Method.h"
+#include "core/Laboratory.h"
+#include "core/Unit.h"
+#include "core/UnitConversion.h"
+#include "core/ReferenceSource.h"
+#include "core/ReferenceInterval.h"
+#include "core/ReferenceIntervalCondition.h"
+#include "core/ReferenceIntervalVerification.h"
+#include "core/CriticalLimit.h"
+#include "core/DecisionLimit.h"
+#include "core/TherapeuticRange.h"
+#include "core/ResultOption.h"
+#include "core/CriticalNotification.h"
 #include "core/Order.h"
 #include "core/Patient.h"
 #include "core/Sample.h"
@@ -13,6 +28,12 @@
 #include "core/Invoice.h"
 #include "core/Payment.h"
 #include "core/InventoryItem.h"
+#include "core/ReferralLab.h"
+#include "core/SampleReferral.h"
+#include "core/PatientConsent.h"
+#include "core/ClinicalInterpretation.h"
+#include "core/ClinicalInterpretationVersion.h"
+#include "core/InterpretationTemplate.h"
 #include <ctime>
 #include <memory>
 #include <optional>
@@ -53,6 +74,7 @@ public:
     std::string status;
     std::string sampleId;
     std::string priority;
+    std::optional<int> patientId;
     std::optional<int> limit;
     std::optional<int> offset;
   };
@@ -141,12 +163,14 @@ public:
   // -----------------------------------------------------------------------
 
   [[nodiscard]] virtual bool initializeSchema() = 0;
+  virtual void ensureAdminAccount() {}
 
   // -----------------------------------------------------------------------
   // System health
   // -----------------------------------------------------------------------
 
   [[nodiscard]] virtual HealthStatus getHealthStatus() = 0;
+  [[nodiscard]] virtual std::string getDbPath() const { return ""; }
 
   // -----------------------------------------------------------------------
   // Patients
@@ -201,6 +225,9 @@ public:
   [[nodiscard]] virtual std::unique_ptr<core::Invoice> getInvoice(int id) = 0;
   [[nodiscard]] virtual std::vector<std::unique_ptr<core::Invoice>>
   getInvoicesByVisit(int visitId) = 0;
+  [[nodiscard]] virtual std::vector<std::unique_ptr<core::Invoice>>
+  getInvoices(const std::string &status = "", const std::string &query = "",
+              int limit = 100, int offset = 0) = 0;
   [[nodiscard]] virtual bool updateInvoice(const core::Invoice &invoice,
                                            const std::string &actor = "") = 0;
   [[nodiscard]] virtual bool createPayment(const core::Payment &payment,
@@ -415,6 +442,7 @@ public:
   isApiKeyValid(const std::string &key) = 0;
   virtual bool persistBlacklistedToken(const std::string &token,
                                        std::time_t expiresAt) = 0;
+  [[nodiscard]] virtual bool isTokenBlacklisted(const std::string &token) = 0;
   [[nodiscard]] virtual std::vector<std::pair<std::string, std::time_t>>
   loadActiveBlacklistedTokens() = 0;
   virtual void pruneExpiredBlacklistedTokens() = 0;
@@ -441,6 +469,9 @@ public:
   getAllUsers() = 0;
   [[nodiscard]] virtual bool updateUser(const core::User &user,
                                         const std::string &actor = "") = 0;
+  [[nodiscard]] virtual bool updateUserAvatar(int userId,
+                                              const std::string &avatar,
+                                              const std::string &actor = "") = 0;
   [[nodiscard]] virtual bool deleteUser(int id,
                                         const std::string &actor = "") = 0;
 
@@ -558,6 +589,173 @@ public:
 
   [[nodiscard]] virtual bool createBackup(const std::string &destPath) = 0;
   [[nodiscard]] virtual bool restoreBackup(const std::string &srcPath) = 0;
+  // -----------------------------------------------------------------------
+  // Master Reference Library
+  // -----------------------------------------------------------------------
+  [[nodiscard]] virtual bool createSpecimenType(const core::SpecimenType &item) = 0;
+  [[nodiscard]] virtual std::unique_ptr<core::SpecimenType> getSpecimenType(int id) = 0;
+  [[nodiscard]] virtual std::vector<std::unique_ptr<core::SpecimenType>> getAllSpecimenTypes() = 0;
+  [[nodiscard]] virtual bool updateSpecimenType(const core::SpecimenType &item) = 0;
+  [[nodiscard]] virtual bool deleteSpecimenType(int id) = 0;
+
+  [[nodiscard]] virtual bool createAnalyzer(const core::Analyzer &item) = 0;
+  [[nodiscard]] virtual std::unique_ptr<core::Analyzer> getAnalyzer(int id) = 0;
+  [[nodiscard]] virtual std::vector<std::unique_ptr<core::Analyzer>> getAllAnalyzers() = 0;
+  [[nodiscard]] virtual bool updateAnalyzer(const core::Analyzer &item) = 0;
+  [[nodiscard]] virtual bool deleteAnalyzer(int id) = 0;
+
+  [[nodiscard]] virtual bool createMethod(const core::Method &item) = 0;
+  [[nodiscard]] virtual std::unique_ptr<core::Method> getMethod(int id) = 0;
+  [[nodiscard]] virtual std::vector<std::unique_ptr<core::Method>> getAllMethods() = 0;
+  [[nodiscard]] virtual bool updateMethod(const core::Method &item) = 0;
+  [[nodiscard]] virtual bool deleteMethod(int id) = 0;
+
+  [[nodiscard]] virtual bool createLaboratory(const core::Laboratory &item) = 0;
+  [[nodiscard]] virtual std::unique_ptr<core::Laboratory> getLaboratory(int id) = 0;
+  [[nodiscard]] virtual std::vector<std::unique_ptr<core::Laboratory>> getAllLaboratorys() = 0;
+  [[nodiscard]] virtual bool updateLaboratory(const core::Laboratory &item) = 0;
+  [[nodiscard]] virtual bool deleteLaboratory(int id) = 0;
+
+  [[nodiscard]] virtual bool createUnit(const core::Unit &item) = 0;
+  [[nodiscard]] virtual std::unique_ptr<core::Unit> getUnit(int id) = 0;
+  [[nodiscard]] virtual std::vector<std::unique_ptr<core::Unit>> getAllUnits() = 0;
+  [[nodiscard]] virtual bool updateUnit(const core::Unit &item) = 0;
+  [[nodiscard]] virtual bool deleteUnit(int id) = 0;
+
+  [[nodiscard]] virtual bool createUnitConversion(const core::UnitConversion &item) = 0;
+  [[nodiscard]] virtual std::unique_ptr<core::UnitConversion> getUnitConversion(int id) = 0;
+  [[nodiscard]] virtual std::vector<std::unique_ptr<core::UnitConversion>> getAllUnitConversions() = 0;
+  [[nodiscard]] virtual bool updateUnitConversion(const core::UnitConversion &item) = 0;
+  [[nodiscard]] virtual bool deleteUnitConversion(int id) = 0;
+
+  [[nodiscard]] virtual bool createReferenceSource(const core::ReferenceSource &item) = 0;
+  [[nodiscard]] virtual std::unique_ptr<core::ReferenceSource> getReferenceSource(int id) = 0;
+  [[nodiscard]] virtual std::vector<std::unique_ptr<core::ReferenceSource>> getAllReferenceSources() = 0;
+  [[nodiscard]] virtual bool updateReferenceSource(const core::ReferenceSource &item) = 0;
+  [[nodiscard]] virtual bool deleteReferenceSource(int id) = 0;
+
+  [[nodiscard]] virtual bool createReferenceInterval(const core::ReferenceInterval &item) = 0;
+  [[nodiscard]] virtual std::unique_ptr<core::ReferenceInterval> getReferenceInterval(int id) = 0;
+  [[nodiscard]] virtual std::vector<std::unique_ptr<core::ReferenceInterval>> getAllReferenceIntervals() = 0;
+  [[nodiscard]] virtual bool updateReferenceInterval(const core::ReferenceInterval &item) = 0;
+  [[nodiscard]] virtual bool deleteReferenceInterval(int id) = 0;
+
+  [[nodiscard]] virtual bool createReferenceIntervalCondition(const core::ReferenceIntervalCondition &item) = 0;
+  [[nodiscard]] virtual std::unique_ptr<core::ReferenceIntervalCondition> getReferenceIntervalCondition(int id) = 0;
+  [[nodiscard]] virtual std::vector<std::unique_ptr<core::ReferenceIntervalCondition>> getConditionsForInterval(int intervalId) = 0;
+  [[nodiscard]] virtual bool updateReferenceIntervalCondition(const core::ReferenceIntervalCondition &item) = 0;
+  [[nodiscard]] virtual bool deleteReferenceIntervalCondition(int id) = 0;
+
+  [[nodiscard]] virtual bool createReferenceIntervalVerification(const core::ReferenceIntervalVerification &item) = 0;
+  [[nodiscard]] virtual std::unique_ptr<core::ReferenceIntervalVerification> getReferenceIntervalVerification(int id) = 0;
+  [[nodiscard]] virtual std::vector<std::unique_ptr<core::ReferenceIntervalVerification>> getVerificationsForInterval(int intervalId) = 0;
+  [[nodiscard]] virtual bool updateReferenceIntervalVerification(const core::ReferenceIntervalVerification &item) = 0;
+  [[nodiscard]] virtual bool deleteReferenceIntervalVerification(int id) = 0;
+
+  [[nodiscard]] virtual bool createCriticalLimit(const core::CriticalLimit &item) = 0;
+  [[nodiscard]] virtual std::unique_ptr<core::CriticalLimit> getCriticalLimit(int id) = 0;
+  [[nodiscard]] virtual std::vector<std::unique_ptr<core::CriticalLimit>> getAllCriticalLimits() = 0;
+  [[nodiscard]] virtual bool updateCriticalLimit(const core::CriticalLimit &item) = 0;
+  [[nodiscard]] virtual bool deleteCriticalLimit(int id) = 0;
+
+  [[nodiscard]] virtual bool createDecisionLimit(const core::DecisionLimit &item) = 0;
+  [[nodiscard]] virtual std::unique_ptr<core::DecisionLimit> getDecisionLimit(int id) = 0;
+  [[nodiscard]] virtual std::vector<std::unique_ptr<core::DecisionLimit>> getAllDecisionLimits() = 0;
+  [[nodiscard]] virtual bool updateDecisionLimit(const core::DecisionLimit &item) = 0;
+  [[nodiscard]] virtual bool deleteDecisionLimit(int id) = 0;
+
+  [[nodiscard]] virtual bool createTherapeuticRange(const core::TherapeuticRange &item) = 0;
+  [[nodiscard]] virtual std::unique_ptr<core::TherapeuticRange> getTherapeuticRange(int id) = 0;
+  [[nodiscard]] virtual std::vector<std::unique_ptr<core::TherapeuticRange>> getAllTherapeuticRanges() = 0;
+  [[nodiscard]] virtual bool updateTherapeuticRange(const core::TherapeuticRange &item) = 0;
+  [[nodiscard]] virtual bool deleteTherapeuticRange(int id) = 0;
+
+  [[nodiscard]] virtual bool createResultOption(const core::ResultOption &item) = 0;
+  [[nodiscard]] virtual std::unique_ptr<core::ResultOption> getResultOption(int id) = 0;
+  [[nodiscard]] virtual std::vector<std::unique_ptr<core::ResultOption>> getOptionsForTest(int testId) = 0;
+  [[nodiscard]] virtual bool updateResultOption(const core::ResultOption &item) = 0;
+  [[nodiscard]] virtual bool deleteResultOption(int id) = 0;
+
+  [[nodiscard]] virtual bool createCriticalNotification(const core::CriticalNotification &item) = 0;
+  [[nodiscard]] virtual std::unique_ptr<core::CriticalNotification> getCriticalNotification(int id) = 0;
+  [[nodiscard]] virtual std::vector<std::unique_ptr<core::CriticalNotification>> getNotificationsForResult(int resultId) = 0;
+  [[nodiscard]] virtual bool updateCriticalNotification(const core::CriticalNotification &item) = 0;
+  [[nodiscard]] virtual bool deleteCriticalNotification(int id) = 0;
+
+  // Patient History
+  [[nodiscard]] virtual std::vector<core::TestResult> getPatientHistory(
+      const std::string& patientId, 
+      const std::string& dateFrom = "", 
+      const std::string& dateTo = "", 
+      int departmentId = 0, 
+      int testDefinitionId = 0) = 0;
+
+  // Report Versioning
+  [[nodiscard]] virtual bool saveReportVersion(const core::Report& report) = 0;
+  [[nodiscard]] virtual std::vector<core::Report> getReportVersions(const std::string& entityId) = 0;
+
+  // -----------------------------------------------------------------------
+  // Lab-to-Lab (Referral Laboratories & Sample Send-outs)
+  // -----------------------------------------------------------------------
+  [[nodiscard]] virtual bool addReferralLab(const core::ReferralLab &lab, int &outId) = 0;
+  [[nodiscard]] virtual bool updateReferralLab(const core::ReferralLab &lab) = 0;
+  [[nodiscard]] virtual std::unique_ptr<core::ReferralLab> getReferralLab(int id) = 0;
+  [[nodiscard]] virtual std::vector<core::ReferralLab> getReferralLabs(bool onlyActive = false) = 0;
+  [[nodiscard]] virtual bool deleteReferralLab(int id) = 0;
+
+  [[nodiscard]] virtual bool addSampleReferral(const core::SampleReferral &referral, int &outId) = 0;
+  [[nodiscard]] virtual bool updateSampleReferral(const core::SampleReferral &referral) = 0;
+  [[nodiscard]] virtual bool updateSampleReferralStatus(int id, const std::string &status, const std::string &resultsData = "", const std::string &externalRefId = "") = 0;
+  [[nodiscard]] virtual std::unique_ptr<core::SampleReferral> getSampleReferral(int id) = 0;
+  [[nodiscard]] virtual std::vector<core::SampleReferral> getSampleReferrals(const std::string &status = "", const std::string &sampleId = "") = 0;
+  [[nodiscard]] virtual bool deleteSampleReferral(int id) = 0;
+
+  // Patient Consent Management (ISO 15189)
+  [[nodiscard]] virtual bool createPatientConsent(const core::PatientConsent &consent, int &outId) = 0;
+  [[nodiscard]] virtual bool updatePatientConsent(const core::PatientConsent &consent) = 0;
+  [[nodiscard]] virtual bool updatePatientConsentStatus(int id, const std::string &status, const std::string &notes = "") = 0;
+  [[nodiscard]] virtual std::unique_ptr<core::PatientConsent> getPatientConsent(int id) = 0;
+  [[nodiscard]] virtual std::vector<core::PatientConsent> getPatientConsents(const std::string &patientId) = 0;
+  [[nodiscard]] virtual bool deletePatientConsent(int id) = 0;
+
+  // -----------------------------------------------------------------------
+  // Clinical Interpretations & Diagnostic Comments (ISO 15189:2022)
+  // -----------------------------------------------------------------------
+  [[nodiscard]] virtual bool createClinicalInterpretation(
+      const core::ClinicalInterpretation &interp,
+      const core::ClinicalInterpretationVersion &initialDraft,
+      int &outId) = 0;
+
+  [[nodiscard]] virtual std::unique_ptr<core::ClinicalInterpretation> getClinicalInterpretation(int orderId) = 0;
+  [[nodiscard]] virtual std::unique_ptr<core::ClinicalInterpretation> getClinicalInterpretationById(const std::string &interpretationId) = 0;
+  [[nodiscard]] virtual std::vector<core::ClinicalInterpretationVersion> getClinicalInterpretationVersions(const std::string &interpretationId) = 0;
+
+  [[nodiscard]] virtual bool saveClinicalInterpretationDraft(
+      const std::string &interpretationId,
+      const core::ClinicalInterpretationVersion &draft,
+      const std::string &actor = "") = 0;
+
+  [[nodiscard]] virtual bool signClinicalInterpretation(
+      const std::string &interpretationId,
+      const std::string &signerUsername,
+      const std::string &signerName,
+      const std::string &signerTitle,
+      const std::string &actor = "") = 0;
+
+  [[nodiscard]] virtual bool amendClinicalInterpretation(
+      const std::string &interpretationId,
+      const core::ClinicalInterpretationVersion &amendedVersion,
+      const std::string &amendmentReason,
+      const std::string &signerUsername,
+      const std::string &signerName,
+      const std::string &signerTitle,
+      const std::string &actor = "") = 0;
+
+  [[nodiscard]] virtual bool addInterpretationTemplate(const core::InterpretationTemplate &tpl, int &outId) = 0;
+  [[nodiscard]] virtual bool updateInterpretationTemplate(const core::InterpretationTemplate &tpl) = 0;
+  [[nodiscard]] virtual std::unique_ptr<core::InterpretationTemplate> getInterpretationTemplate(int id) = 0;
+  [[nodiscard]] virtual std::unique_ptr<core::InterpretationTemplate> getInterpretationTemplateByCode(const std::string &code) = 0;
+  [[nodiscard]] virtual std::vector<core::InterpretationTemplate> getInterpretationTemplates(const std::string &discipline = "", bool onlyActive = false) = 0;
 };
 
 } // namespace db

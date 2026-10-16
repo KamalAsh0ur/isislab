@@ -22,7 +22,7 @@ std::string writeTempFile(const std::string& content) {
     // Use a fixed predictable path under /tmp to avoid dynamic allocation
     static int counter = 0;
     const std::string path =
-        "/tmp/opensylab_test_config_" + std::to_string(counter++) + ".conf";
+        "opensylab_test_config_" + std::to_string(counter++) + ".conf";
     std::ofstream f(path);
     f << content;
     return path;
@@ -50,7 +50,7 @@ bool test_config_Defaults() {
 
 bool test_config_NonExistentFileReturnsDefaults() {
     const AppConfig cfg =
-        Config::loadFromFile("/tmp/opensylab_DOES_NOT_EXIST_99999.conf");
+        Config::loadFromFile("opensylab_DOES_NOT_EXIST_99999.conf");
     ASSERT_EQ(cfg.apiPort, 8080);
     ASSERT_FALSE(cfg.forceHttps);
     return true;

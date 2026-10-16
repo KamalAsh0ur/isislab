@@ -43,6 +43,10 @@ std::string AuditEntry::actionToString(ActionType action) {
     return "EXPORT";
   case ActionType::ACCESS:
     return "ACCESS";
+  case ActionType::SIGN:
+    return "SIGN";
+  case ActionType::AMEND:
+    return "AMEND";
   default:
     return "UNKNOWN";
   }
@@ -60,6 +64,17 @@ AuditEntry::ActionType AuditEntry::stringToAction(const std::string &str) {
       {"Validiert", ActionType::VALIDATE},  {"VALIDATE", ActionType::VALIDATE},
       {"Exportiert", ActionType::EXPORT},   {"EXPORT", ActionType::EXPORT},
       {"Zugriff", ActionType::ACCESS},      {"ACCESS", ActionType::ACCESS},
+      {"SIGN", ActionType::SIGN},           {"Signiert", ActionType::SIGN},
+      {"AMEND", ActionType::AMEND},         {"Korrigiert", ActionType::AMEND},
+      {"PRINT", ActionType::EXPORT},
+      {"REPRINT", ActionType::EXPORT},
+      {"PDF_EXPORT", ActionType::EXPORT},
+      {"HISTORY_PRINT", ActionType::EXPORT},
+      {"HISTORY_EXPORT", ActionType::EXPORT},
+      {"PREVIEW", ActionType::ACCESS},
+      {"DISPATCH", ActionType::EXPORT},
+      {"WHATSAPP", ActionType::EXPORT},
+      {"EMAIL", ActionType::EXPORT},
   };
 
   auto it = actionMap.find(str);
@@ -89,6 +104,24 @@ std::string AuditEntry::entityToString(EntityType entity) {
     return "ROLE";
   case EntityType::SYSTEM:
     return "SYSTEM";
+  case EntityType::VISIT:
+    return "VISIT";
+  case EntityType::INVENTORY:
+    return "INVENTORY";
+  case EntityType::PATIENT:
+    return "PATIENT";
+  case EntityType::TEST_DEFINITION:
+    return "TEST_DEFINITION";
+  case EntityType::TEST_PROFILE:
+    return "TEST_PROFILE";
+  case EntityType::INVOICE:
+    return "INVOICE";
+  case EntityType::PAYMENT:
+    return "PAYMENT";
+  case EntityType::REPORT:
+    return "REPORT";
+  case EntityType::CLINICAL_INTERPRETATION:
+    return "CLINICAL_INTERPRETATION";
   default:
     return "UNKNOWN";
   }
@@ -102,6 +135,19 @@ AuditEntry::EntityType AuditEntry::stringToEntity(const std::string &str) {
       {"Benutzer", EntityType::USER},   {"USER", EntityType::USER},
       {"Rolle", EntityType::ROLE},      {"ROLE", EntityType::ROLE},
       {"System", EntityType::SYSTEM},   {"SYSTEM", EntityType::SYSTEM},
+      {"Visit", EntityType::VISIT},     {"VISIT", EntityType::VISIT},
+      {"Inventory", EntityType::INVENTORY}, {"INVENTORY", EntityType::INVENTORY},
+      {"Patient", EntityType::PATIENT}, {"PATIENT", EntityType::PATIENT},
+      {"TestDefinition", EntityType::TEST_DEFINITION}, {"TEST_DEFINITION", EntityType::TEST_DEFINITION},
+      {"TestProfile", EntityType::TEST_PROFILE}, {"TEST_PROFILE", EntityType::TEST_PROFILE},
+      {"Invoice", EntityType::INVOICE}, {"INVOICE", EntityType::INVOICE},
+      {"Payment", EntityType::PAYMENT}, {"PAYMENT", EntityType::PAYMENT},
+      {"Report", EntityType::REPORT}, {"REPORT", EntityType::REPORT},
+      {"HISTORY_REPORT", EntityType::REPORT},
+      {"LONGITUDINAL_REPORT", EntityType::REPORT},
+      {"CONSENT", EntityType::PATIENT},
+      {"CLINICAL_INTERPRETATION", EntityType::CLINICAL_INTERPRETATION},
+      {"ClinicalInterpretation", EntityType::CLINICAL_INTERPRETATION},
   };
 
   auto it = entityMap.find(str);
@@ -114,7 +160,11 @@ AuditEntry::EntityType AuditEntry::stringToEntity(const std::string &str) {
 
 std::string AuditEntry::getTimestampString() const {
   std::tm tm_buf{};
+#ifdef _WIN32
+  localtime_s(&tm_buf, &timestamp_);
+#else
   localtime_r(&timestamp_, &tm_buf);
+#endif
   std::ostringstream oss;
   oss << std::put_time(&tm_buf, "%Y-%m-%d %H:%M:%S");
   return oss.str();

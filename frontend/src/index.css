@@ -1,769 +1,225 @@
-/* --- OPENSYLAB SYSTEM CORE v0.6 --- */
-/* Theme: Neo-Clinical Industrial     */
-
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+Arabic:wght@400;500;600;700&display=swap');
+/* --- ISIS LAB SYSTEM CORE v2.0 --- */
+/* Theme: Medical Minimal Premium (Offline Windows Desktop Native) */
 
 @import "tailwindcss";
 
-/* --- Design tokens (Tailwind v4 @theme) ---------------------------------
- * Tailwind v4 ignores tailwind.config.js unless pulled in explicitly, so the
- * DESIGN.md "Sterile & Slate" palette is registered here as the single source
- * of truth. This is what makes utilities like bg-clinical-surface,
- * text-clinical-secondary and font-mono (JetBrains Mono) actually generate CSS. */
 @theme {
-  --color-clinical-bg: #F4F5F7;
+  --color-clinical-bg: #F8FAFC;
   --color-clinical-surface: #FFFFFF;
-  --color-clinical-text: #1A1C20;
-  --color-clinical-secondary: #5E6C84;
+  --color-clinical-text: #0F172A;
+  --color-clinical-secondary: #475569;
   --color-clinical-border: #E2E8F0;
-  --color-clinical-hover: #FAFBFC;
-  --color-clinical-blue: #0055FF;   /* System Blue — the one primary action colour */
-  --color-clinical-green: #10B981;
-  --color-clinical-biohazard: #CCFF00;
-  --color-clinical-critical: #FF3B30;
+  --color-clinical-hover: #F1F5F9;
+  --color-clinical-blue: #0284C7;
+  --color-clinical-green: #0F766E;
+  --color-clinical-biohazard: #D97706;
+  --color-clinical-critical: #E11D48;
+  --color-light-bg: #F8FAFC;
+  --color-dark-text: #0F172A;
 
-  --color-dark-bg: #0D0E12;
-  --color-dark-surface: #16181D;
-  --color-dark-text: #E0E0E0;
-
-  --font-sans: "Inter", "Noto Sans Arabic", system-ui, -apple-system, sans-serif;
-  --font-mono: "JetBrains Mono", "Roboto Mono", ui-monospace, monospace;
-  --font-arabic: "Noto Sans Arabic", "Tajawal", "Inter", system-ui, sans-serif;
-}
-
-/* Data font aligns digits in columns (DESIGN.md §3 "Data is King"). */
-.font-mono {
-  font-variant-numeric: tabular-nums;
+  --font-sans: "Segoe UI", -apple-system, BlinkMacSystemFont, "Tahoma", "Arial", "Noto Sans Arabic", sans-serif;
+  --font-mono: "Consolas", "Courier New", ui-monospace, monospace;
+  --font-data: "Segoe UI", "Tahoma", -apple-system, sans-serif;
 }
 
 :root {
-    /* Palette: Sterile & Slate */
-    --bg-body: #F4F5F7;       /* Clinical Grey */
-    --bg-surface: #FFFFFF;    /* Pure White */
-    --bg-sidebar: #1A1C20;    /* Anthrazit */
+  --bg-body: #F8FAFC;
+  --bg-surface: rgba(255, 255, 255, 0.7);
+  --bg-surface-solid: #FFFFFF;
+  --bg-sidebar: rgba(255, 255, 255, 0.85);
+  
+  --text-primary: #0F172A;
+  --text-secondary: #475569;
+  --text-muted: #94A3B8;
 
-    --text-primary: #111827;  /* High Contrast Black */
-    --text-secondary: #6B7280;/* Technical Grey */
-    --text-on-dark: #E5E7EB;
+  --border-subtle: rgba(226, 232, 240, 0.8);
+  --border-focus: #0EA5E9;
 
-    --border-subtle: #E5E7EB;
-    --border-focus: #0055FF;  /* System Blue */
-
-    /* Semantic Colors */
-    --status-blue-bg: #EFF6FF;
-    --status-blue-text: #1D4ED8;
-    --status-green-bg: #ECFDF5;
-    --status-green-text: #047857;
-    --status-alert-bg: #FEF2F2;
-    --status-alert-text: #B91C1C;
+  --status-blue-bg: #E0F2FE;
+  --status-blue-text: #0369A1;
+  --status-green-bg: #D1FAE5;
+  --status-green-text: #047857;
+  --status-alert-bg: #FFE4E6;
+  --status-alert-text: #BE123C;
+  --status-warning-bg: #FEF3C7;
+  --status-warning-text: #B45309;
 }
 
-/* --- 1. GLOBAL RESET & TYPOGRAPHY --- */
 body {
-    background-color: var(--bg-body);
-    color: var(--text-primary);
-    font-family: 'Inter', 'Noto Sans Arabic', -apple-system, BlinkMacSystemFont, sans-serif; /* KILL SERIFS */
-    margin: 0;
-    padding: 0;
-    -webkit-font-smoothing: antialiased;
-    line-height: 1.5;
+  background-color: var(--bg-body);
+  background-image: radial-gradient(circle at 100% 0%, rgba(14, 165, 233, 0.04) 0%, transparent 40%),
+                    radial-gradient(circle at 0% 100%, rgba(15, 118, 110, 0.04) 0%, transparent 40%);
+  color: var(--text-primary);
+  font-family: 'Segoe UI', Tahoma, -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+  margin: 0;
+  padding: 0;
+  -webkit-font-smoothing: antialiased;
+  line-height: 1.6;
 }
 
 h1, h2, h3, h4, h5 {
-    font-weight: 700;
-    letter-spacing: -0.02em; /* Tight tracking for headers */
-    color: #111827;
-    margin-bottom: 1rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--text-primary);
+  margin-bottom: 1rem;
 }
 
-/* --- 2. LAYOUT ARCHITECTURE --- */
-/* Erzeugt den "Bento Box" Look für Container */
-.container, main, section {
-    padding: 2rem;
-    max-width: 1600px; /* Kein Full-Width Stretch mehr */
-    margin: 0 auto;
+.font-mono {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
 }
 
-/* --- 3. DATA TABLES (THE HEART) --- */
+/* Glassmorphic Utilities - Hardware-Accelerated */
+.glass-panel {
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(226, 232, 240, 0.8);
+  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.04), 0 1px 2px 0 rgba(0, 0, 0, 0.02);
+  transform: translateZ(0);
+}
+
+.glass-sidebar {
+  background: rgba(255, 255, 255, 0.98);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border-right: 1px solid rgba(226, 232, 240, 0.8);
+  box-shadow: 1px 0 10px rgba(0, 0, 0, 0.02);
+  transform: translateZ(0);
+}
+
+.data-card {
+  background: var(--bg-surface-solid);
+  border-radius: 0.75rem;
+  border: 1px solid var(--border-subtle);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.data-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.04), 0 4px 6px -2px rgba(0, 0, 0, 0.02);
+}
+
+/* Base Styles for Global Table Elements to look modern and render at 60fps */
 table {
-    width: 100%;
-    border-collapse: collapse;
-    background: var(--bg-surface);
-    border-radius: 4px; /* Minimal Radius */
-    overflow: hidden;
-    border: 1px solid var(--border-subtle); /* Flat: borders, not shadows */
-    margin-bottom: 2rem;
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
 }
-
 thead {
-    background-color: #F9FAFB;
-    border-bottom: 2px solid var(--border-subtle);
+  background-color: #F8FAFC;
 }
-
 th {
-    text-align: left;
-    padding: 0.75rem 1.5rem;
-    font-size: 0.75rem;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    font-weight: 600;
-    color: var(--text-secondary);
+  text-align: left;
+  padding: 0.875rem 1.5rem;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-weight: 700;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 td {
-    padding: 1rem 1.5rem;
-    border-bottom: 1px solid var(--border-subtle);
-    font-size: 0.875rem;
-    color: var(--text-primary);
-    vertical-align: middle;
+  padding: 1rem 1.5rem;
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: 0.875rem;
+  color: var(--text-primary);
+  font-family: var(--font-data);
+  vertical-align: middle;
+  transition: background-color 0.2s ease;
 }
 
-/* DATA IS CODE: IDs und Werte in Monospace */
-td:first-child,
-td[data-type="id"],
-td[data-type="value"] {
-    font-family: 'JetBrains Mono', monospace;
-    font-weight: 500;
+tr:hover td {
+  background-color: rgba(241, 245, 249, 0.4);
+}
+
+td:first-child, td[data-type="id"], td[data-type="value"] {
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 500;
 }
 
 tr:last-child td {
-    border-bottom: none;
+  border-bottom: none;
 }
 
-tr:hover {
-    background-color: #F8FAFC; /* Subtiler Hover-Effekt */
-}
-
-/* Table Row Micro-Interaction: Instant Response */
-tbody tr {
-    transition: background-color 75ms ease-out;
-}
-
-/* --- 4. BADGES & STATUS (FIXING THE WIREFRAME LOOK) --- */
-/* Wendet dies auf deine Status-Spans an */
-.badge, span[class*="status"] {
-    display: inline-flex;
-    align-items: center;
-    padding: 0.25rem 0.75rem;
-    border-radius: 4px; /* Rechteckig > Rund */
-    font-size: 0.75rem;
-    font-weight: 600;
-    font-family: 'Inter', sans-serif;
-    text-transform: uppercase;
-    border: none !important; /* Killt die alten Outlines */
-}
-
-/* Specific Badge Colors - Du musst die Klassen im HTML evtl. anpassen */
-.status-registered, .badge-blue {
-    background-color: var(--status-blue-bg);
-    color: var(--status-blue-text);
-}
-
-.status-normal, .status-validated, .badge-green {
-    background-color: var(--status-green-bg);
-    color: var(--status-green-text);
-}
-
-.status-pending, .badge-yellow {
-    background-color: #FFFBEB;
-    color: #B45309;
-}
-
-/* --- 5. FORMS & INPUTS (MEDICAL EQUIPMENT FEEL) --- */
-input[type="text"],
-input[type="number"],
-select,
-textarea {
-    display: block;
-    width: 100%;
-    background-color: #fff;
-    border: 1px solid var(--border-subtle);
-    border-radius: 0px; /* Industrial Sharpness */
-    padding: 0.6rem;
-    font-family: 'JetBrains Mono', monospace; /* Eingaben sind Daten */
-    font-size: 0.9rem;
-    transition: all 0.2s ease;
-}
-
+/* Base Inputs */
 input:focus, select:focus, textarea:focus {
-    outline: none;
-    border-color: var(--border-focus);
-    box-shadow: 0 0 0 1px var(--border-focus); /* Hard Focus Ring */
+  outline: none;
+  border-color: var(--border-focus);
+  box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.15);
 }
 
-label {
-    display: block;
-    font-size: 0.8rem;
-    font-weight: 600;
-    color: var(--text-secondary);
-    margin-bottom: 0.4rem;
-    margin-top: 1rem;
+/* Sidebar Scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
 }
-
-/* --- 6. SIDEBAR FIX --- */
-/* Annahme: Deine Sidebar hat eine ID oder Klasse wie .sidebar oder nav */
-.sidebar, nav {
-    background-color: var(--bg-sidebar);
-    color: var(--text-on-dark);
-}
-
-/* Buttons (Actions) - COMMENTED OUT: Using Button component with Tailwind instead */
-/*
-button, .btn {
-    background-color: #fff;
-    border: 1px solid var(--border-subtle);
-    color: var(--text-primary);
-    padding: 0.5rem 1rem;
-    font-size: 0.85rem;
-    font-weight: 500;
-    cursor: pointer;
-    border-radius: 4px;
-    transition: all 0.1s;
-}
-
-button:hover, .btn:hover {
-    background-color: #F3F4F6;
-    border-color: #D1D5DB;
-}
-*/
-
-/* Primäre Buttons (Create New...) - COMMENTED OUT: Using Button component with Tailwind instead */
-/*
-button.primary, .btn-primary {
-    background-color: #111827;
-    color: #fff;
-    border: 1px solid #111827;
-}
-
-button.primary:hover {
-    background-color: #000;
-}
-*/
-
-/* =====================================================================
-   GOD MODE: TERMINAL INDUSTRIAL - DARK THEME
-   System Status: [OVERDRIVE]
-   "Dangerous Competence" Aesthetic
-   ===================================================================== */
-
-.dark {
-    /* 90% The Abyss: Techwear Navy & Anthrazit */
-    --bg-body: #030407;       /* Fast perfektes Schwarz */
-    --bg-surface: #0B0E14;    /* Tiefstes Industrial Navy */
-    --bg-sidebar: #05060A;    /* Der Abgrund */
-
-    /* Typography: High Contrast */
-    --text-primary: #F8FAFC;  /* Eisweiß */
-    --text-secondary: #64748B;/* Klinisches Grau */
-    --text-on-dark: #E5E7EB;
-
-    /* 10% The Raver: Aggressive Accents */
-    --accent-acid: #CCFF00;   /* Biohazard Neon Grün */
-    --accent-cyber: #00F0FF;  /* Kaltes Cyan */
-    --accent-alert: #FF0055;  /* Synthetisches Magenta/Rot */
-
-    --border-subtle: #1E293B; /* Harte, kalte Linien */
-    --border-focus: var(--accent-acid);
-
-    /* Status Colors Dark Mode */
-    --status-blue-bg: rgba(0, 240, 255, 0.1);
-    --status-blue-text: var(--accent-cyber);
-    --status-green-bg: rgba(204, 255, 0, 0.1);
-    --status-green-text: var(--accent-acid);
-    --status-alert-bg: rgba(255, 0, 85, 0.1);
-    --status-alert-text: var(--accent-alert);
-}
-
-/* 1. Global Overrides */
-.dark body {
-    background-color: var(--bg-body);
-    color: var(--text-primary);
-}
-
-.dark h1, .dark h2, .dark h3, .dark h4, .dark h5 {
-    color: var(--text-primary);
-    font-family: 'JetBrains Mono', monospace;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-}
-
-/* 2. Brutalistische Tabellen */
-.dark table {
-    background: var(--bg-surface);
-    border: 1px solid var(--border-subtle);
-    box-shadow: none; /* Wir brauchen keinen weichen Schatten im Terminal */
-}
-
-.dark thead {
-    background-color: #05060A;
-    border-bottom: 2px solid var(--border-subtle);
-}
-
-.dark th {
-    color: var(--text-secondary);
-    font-family: 'JetBrains Mono', monospace;
-    letter-spacing: 0.1em;
-}
-
-.dark tr:hover {
-    background-color: #11151E;
-}
-
-.dark td {
-    border-color: var(--border-subtle);
-    color: var(--text-primary);
-}
-
-/* 3. Primary Buttons: "Dangerous Competence" */
-.dark button[class*="bg-[#0055FF]"],
-.dark .btn-primary {
-    background-color: var(--accent-acid) !important;
-    color: #000000 !important;
-    border: none;
-    border-radius: 0px !important;
-    font-family: 'JetBrains Mono', monospace;
-    font-weight: 700;
-    text-transform: uppercase;
-    box-shadow: 0 0 0 rgba(204, 255, 0, 0);
-    transition: all 0.1s ease-in;
-}
-
-.dark button[class*="bg-[#0055FF]"]:hover,
-.dark .btn-primary:hover {
-    background-color: #D4FF33 !important;
-    box-shadow: 0 0 12px rgba(204, 255, 0, 0.4);
-    transform: translateY(-1px);
-}
-
-/* 4. Status Badges: HUD Style (Hollow Outlines) */
-.dark .badge,
-.dark span[class*="status"],
-.dark span[class*="bg-blue"],
-.dark span[class*="bg-green"],
-.dark span[class*="bg-yellow"],
-.dark span[class*="bg-red"],
-.dark span[class*="bg-orange"] {
-    background: transparent !important;
-    border-width: 1px !important;
-    border-style: solid !important;
-    border-radius: 0px !important;
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 0.65rem;
-    letter-spacing: 0.08em;
-}
-
-.dark span[class*="bg-green"],
-.dark .badge-success,
-.dark .status-validated,
-.dark .status-normal {
-    border-color: var(--accent-acid) !important;
-    color: var(--accent-acid) !important;
-}
-
-.dark span[class*="bg-blue"],
-.dark .badge-info,
-.dark .status-registered,
-.dark .status-entered,
-.dark .status-reviewed {
-    border-color: var(--accent-cyber) !important;
-    color: var(--accent-cyber) !important;
-    box-shadow: inset 0 0 5px rgba(0, 240, 255, 0.1);
-}
-
-.dark span[class*="bg-red"],
-.dark span[class*="bg-orange"],
-.dark .badge-danger,
-.dark .status-cancelled,
-.dark .status-critical,
-.dark .status-high,
-.dark .status-rejected {
-    border-color: var(--accent-alert) !important;
-    color: var(--accent-alert) !important;
-}
-
-.dark span[class*="bg-yellow"],
-.dark .status-pending {
-    border-color: #FFC107 !important;
-    color: #FFC107 !important;
-}
-
-/* 5. Eingabefelder: Terminal Prompt */
-.dark input,
-.dark select,
-.dark textarea {
-    background-color: var(--bg-sidebar);
-    border: 1px solid var(--border-subtle);
-    color: var(--accent-cyber);
-    border-radius: 0px;
-}
-
-.dark input:focus,
-.dark select:focus,
-.dark textarea:focus {
-    border-color: var(--accent-acid);
-    box-shadow: 0 0 8px rgba(204, 255, 0, 0.2);
-    outline: none;
-}
-
-.dark label {
-    color: var(--text-secondary);
-}
-
-/* 6. Cards */
-.dark .bg-white {
-    background-color: var(--bg-surface) !important;
-}
-
-.dark [class*="bg-gray-"] {
-    background-color: var(--bg-surface) !important;
-}
-
-.dark [class*="text-gray-900"] {
-    color: var(--text-primary) !important;
-}
-
-.dark [class*="text-gray-600"],
-.dark [class*="text-gray-700"] {
-    color: var(--text-secondary) !important;
-}
-
-.dark [class*="border-gray"] {
-    border-color: var(--border-subtle) !important;
-}
-
-/* 7. Sidebar Dark Override */
-.dark aside {
-    background-color: var(--bg-sidebar) !important;
-    border-color: #000 !important;
-}
-
-/* 8. Secondary Buttons */
-.dark button[class*="bg-white"] {
-    background-color: var(--bg-surface) !important;
-    color: var(--text-primary) !important;
-    border: 1px solid var(--border-subtle) !important;
-}
-
-.dark button[class*="bg-white"]:hover {
-    background-color: #11151E !important;
-    border-color: var(--accent-cyber) !important;
-}
-
-/* 9. Danger Buttons */
-.dark button[class*="bg-red"] {
-    background-color: var(--accent-alert) !important;
-    color: #000 !important;
-    border: none !important;
-}
-
-/* 10. Modals */
-.dark [class*="bg-black/50"],
-.dark [class*="bg-black/75"] {
-    background-color: rgba(3, 4, 7, 0.85) !important;
-}
-
-/* 11. Alert Boxes */
-.dark [class*="bg-red-50"] {
-    background-color: rgba(255, 0, 85, 0.1) !important;
-    border-color: var(--accent-alert) !important;
-}
-
-.dark [class*="text-red-"] {
-    color: var(--accent-alert) !important;
-}
-
-/* 12. Blue Text Override */
-.dark [class*="text-blue"] {
-    color: var(--accent-cyber) !important;
-}
-
-/* 13. Scrollbars */
-.dark ::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
-}
-
-.dark ::-webkit-scrollbar-track {
-    background: var(--bg-body);
-}
-
-.dark ::-webkit-scrollbar-thumb {
-    background: var(--border-subtle);
-    border-radius: 0px;
-}
-
-.dark ::-webkit-scrollbar-thumb:hover {
-    background: var(--accent-acid);
-}
-
-/* 14. Specific bg-[] color overrides */
-.dark [class*="bg-[#FAFBFC]"],
-.dark [class*="bg-[#F4F5F7]"],
-.dark [class*="bg-[#F8FAFC]"],
-.dark [class*="bg-[#E2E8F0]"] {
-    background-color: var(--bg-surface) !important;
-}
-
-.dark [class*="bg-[#1A1C20]"],
-.dark [class*="text-[#1A1C20]"] {
-    color: var(--text-primary) !important;
-}
-
-.dark [class*="text-[#5E6C84]"] {
-    color: var(--text-secondary) !important;
-}
-
-.dark [class*="border-[#E2E8F0]"] {
-    border-color: var(--border-subtle) !important;
-}
-
-/* 15. Dashboard specific - alternating rows */
-.dark tbody tr:nth-child(odd) {
-    background-color: var(--bg-surface) !important;
-}
-
-.dark tbody tr:nth-child(even) {
-    background-color: #0A0D12 !important;
-}
-
-.dark tbody tr:hover {
-    background-color: #11151E !important;
-}
-
-/* 16. Dashboard metric cards */
-.dark [class*="hover:border-[#0055FF]"]:hover {
-    border-color: var(--accent-acid) !important;
+::-webkit-scrollbar-track {
+  background: transparent;
 }
-
-/* 17. Fix any remaining bg colors with arbitrary values */
-.dark [style*="background-color"] {
-    background-color: var(--bg-surface) !important;
-}
-
-/* =====================================================================
-   GOD MODE: HIGH FIDELITY DETAILS
-   Easter Egg Enhancements
-   ===================================================================== */
-
-/* 1. Toxische Textauswahl (Highlighting) */
-.dark ::selection {
-    background-color: var(--accent-acid); /* Neon Grün */
-    color: #000000;
-    text-shadow: none;
-}
-
-/* 2. Industrial Scrollbars Enhanced (Webkit) */
-.dark ::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
-    background-color: #05060A; /* Der Abgrund */
-}
-
-.dark ::-webkit-scrollbar-thumb {
-    background-color: #1E293B; /* Kaltes Grau */
-    border-radius: 0px; /* Brutalismus: Keine runden Ecken */
-}
-
-.dark ::-webkit-scrollbar-thumb:hover {
-    background-color: var(--accent-cyber); /* Cyan Hover */
-}
-
-/* 3. Der CRT Glitch Trigger (wird vom JS aufgerufen) */
-@keyframes glitch {
-  0% { transform: translate(0) }
-  20% { transform: translate(-2px, 1px) }
-  40% { transform: translate(-1px, -1px) }
-  60% { transform: translate(2px, 1px) }
-  80% { transform: translate(1px, -1px) }
-  100% { transform: translate(0) }
-}
-
-/* 4. Neon Focus Glow für Inputs (Das 10% Raver Element) */
-.dark input:focus,
-.dark select:focus,
-.dark textarea:focus {
-    border-color: var(--accent-cyber);
-    background-color: #05060A;
-    color: var(--accent-acid); /* Getippter Text wird Neon-Grün */
-    /* Subtiler Glow-Effekt, wie ein alter Röhrenmonitor */
-    box-shadow: 0 0 10px rgba(0, 240, 255, 0.15), inset 0 0 5px rgba(0, 240, 255, 0.1);
-}
-
-/* 5. Daten-Tabellen Hover: Scanner Line */
-.dark tbody tr {
-    transition: background-color 0s; /* Instant Reaktion */
-}
-
-.dark tbody tr:hover {
-    background-color: #0B111A !important;
-    border-left: 2px solid var(--accent-acid); /* Härtester visueller Anker */
-}
-
-/* =====================================================================
-   OPENSYLAB ENGINE ANIMATIONS
-   Reactor Core Heartbeat
-   ===================================================================== */
-
-@keyframes reactor-ping {
-    0% {
-        /* Base State: Fast unsichtbares Glühen */
-        filter: drop-shadow(0 0 2px rgba(37, 99, 235, 0.1)) brightness(1);
-    }
-    5% {
-        /* Peak State (nach 0.5 Sekunden): Kurzes, hartes Aufleuchten (System Blue) */
-        filter: drop-shadow(0 0 12px rgba(37, 99, 235, 0.9)) brightness(1.2);
-    }
-    10% {
-        /* Return State (nach 1.0 Sekunden): Zurück zum Base State */
-        filter: drop-shadow(0 0 2px rgba(37, 99, 235, 0.1)) brightness(1);
-    }
-    100% {
-        /* Sleep State (Sekunde 1 bis 10): Nichts tun */
-        filter: drop-shadow(0 0 2px rgba(37, 99, 235, 0.1)) brightness(1);
-    }
-}
-
-.animate-reactor {
-    animation: reactor-ping 10s infinite cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-/* =====================================================================
-   CLINICAL TRANSITIONS
-   Medical-Grade UI Responsiveness
-   ===================================================================== */
-
-/* 1a. Modal HUD Snap-In (Create Overlays) */
-@keyframes hud-snap {
-    0% {
-        opacity: 0;
-        transform: scale(0.97) translateY(10px);
-    }
-    100% {
-        opacity: 1;
-        transform: scale(1) translateY(0);
-    }
-}
-
-.animate-snap-in {
-    /* 150ms - schneller als das Auge bewusst wahrnimmt, aber weich genug für das Gehirn */
-    animation: hud-snap 0.15s cubic-bezier(0.4, 0, 0.2, 1) forwards;
-}
-
-/* 1b. Modal Slide from Top (Edit Overlays) */
-@keyframes slide-from-top {
-    0% {
-        opacity: 0;
-        transform: translateY(-30px);
-    }
-    100% {
-        opacity: 1;
-        transform: translateY(0);
-    }
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.4);
+  border-radius: 4px;
 }
-
-.animate-slide-top {
-    /* 220ms - smooth glide from top */
-    animation: slide-from-top 0.22s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.7);
 }
 
-/* Modal Backdrop Fade */
-@keyframes backdrop-fade {
-    0% { opacity: 0; }
-    100% { opacity: 1; }
+/* Animations */
+@keyframes slide-up-fade {
+  0% { opacity: 0; transform: translateY(12px); }
+  100% { opacity: 1; transform: translateY(0); }
 }
-
-.animate-backdrop {
-    animation: backdrop-fade 0.2s ease-out forwards;
+.animate-slide-up {
+  animation: slide-up-fade 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-/* 2. Data Reveal (Page/Tab Transitions) */
-@keyframes data-reveal {
-    0% {
-        opacity: 0;
-        transform: translateY(4px);
-    }
-    100% {
-        opacity: 1;
-        transform: translateY(0);
-    }
+@keyframes row-reveal {
+  0% { opacity: 0; transform: translateY(8px); }
+  100% { opacity: 1; transform: translateY(0); }
 }
-
-.page-transition {
-    /* Leicht verzögert, damit der Header zuerst da ist */
-    animation: data-reveal 0.25s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+.animate-row {
+  animation: row-reveal 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
-
-/* ============================================================================
-   RTL (Arabic) SUPPORT — SRS §5
-   Applied when <html dir="rtl"> is set by LocaleContext.
-   Uses CSS logical properties where possible.
-   ============================================================================ */
 
-/* --- RTL: Arabic font takes priority --- */
+/* RTL Support */
 [dir="rtl"] body {
-    font-family: 'Noto Sans Arabic', 'Tajawal', 'Inter', system-ui, sans-serif;
-    letter-spacing: 0; /* Arabic doesn't use tight tracking */
+  font-family: 'Noto Sans Arabic', 'Outfit', sans-serif;
 }
-
-[dir="rtl"] h1, [dir="rtl"] h2, [dir="rtl"] h3, [dir="rtl"] h4, [dir="rtl"] h5 {
-    letter-spacing: 0;
+[dir="rtl"] th, [dir="rtl"] td {
+  text-align: right;
 }
-
-/* --- RTL: Tables --- */
-[dir="rtl"] th {
-    text-align: right;
+[dir="rtl"] th.text-left, [dir="rtl"] td.text-left {
+  text-align: right;
 }
-
-[dir="rtl"] td {
-    text-align: right;
+[dir="rtl"] th.text-right, [dir="rtl"] td.text-right {
+  text-align: left;
 }
-
-[dir="rtl"] th:last-child,
-[dir="rtl"] td:last-child {
-    text-align: left; /* Actions column stays LTR-aligned in RTL */
+[dir="rtl"] th:last-child, [dir="rtl"] td:last-child {
+  text-align: left;
 }
-
-/* --- RTL: Form inputs --- */
-[dir="rtl"] input[type="text"],
-[dir="rtl"] input[type="email"],
-[dir="rtl"] input[type="password"],
-[dir="rtl"] input[type="number"],
-[dir="rtl"] input[type="tel"],
-[dir="rtl"] textarea,
-[dir="rtl"] select {
-    text-align: right;
+[dir="rtl"] input[type="text"], [dir="rtl"] input[type="email"], [dir="rtl"] input[type="password"], [dir="rtl"] input[type="tel"], [dir="rtl"] textarea, [dir="rtl"] select {
+  text-align: right;
 }
-
-/* Numeric result values should always be LTR for readability */
-[dir="rtl"] input[type="number"],
-[dir="rtl"] .result-value,
-[dir="rtl"] .font-mono {
-    direction: ltr;
-    text-align: left;
+[dir="rtl"] input[type="number"], [dir="rtl"] .result-value, [dir="rtl"] .font-mono {
+  direction: ltr;
+  text-align: left;
 }
-
-/* --- RTL: Status badges mirror padding --- */
 [dir="rtl"] .status-badge {
-    direction: rtl;
+  direction: rtl;
 }
-
-/* --- RTL: Modal / dialog positioning --- */
 [dir="rtl"] .modal-actions {
-    flex-direction: row-reverse;
+  flex-direction: row-reverse;
 }
-
-/* --- RTL: Pagination controls --- */
 [dir="rtl"] .pagination {
-    direction: rtl;
+  direction: rtl;
 }
-
-/* --- RTL: Toast notifications --- */
 [dir="rtl"] .toast-container {
-    left: 1rem;
-    right: auto;
+  left: 1rem;
+  right: auto;
 }
-
 [dir="ltr"] .toast-container {
-    right: 1rem;
-    left: auto;
+  right: 1rem;
+  left: auto;
 }

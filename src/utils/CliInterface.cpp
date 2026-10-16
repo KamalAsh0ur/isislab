@@ -12,6 +12,8 @@
 #include <optional>
 #include <sstream>
 #include <vector>
+#include <thread>
+#include <chrono>
 #ifdef __unix__
 #include <sys/select.h>
 #include <unistd.h>
@@ -1231,9 +1233,11 @@ void CliInterface::handleStatistics() {
     const std::vector<std::string> resultOptions = {
         core::TestResult::statusToString(core::TestResult::Status::PENDING),
         core::TestResult::statusToString(core::TestResult::Status::ENTERED),
-        core::TestResult::statusToString(core::TestResult::Status::VALIDATED),
-        core::TestResult::statusToString(core::TestResult::Status::REJECTED),
-        core::TestResult::statusToString(core::TestResult::Status::REPEATED)};
+        core::TestResult::statusToString(core::TestResult::Status::TECHNICALLY_VALIDATED),
+        core::TestResult::statusToString(core::TestResult::Status::CLINICALLY_REVIEWED),
+        core::TestResult::statusToString(core::TestResult::Status::FINAL),
+        core::TestResult::statusToString(core::TestResult::Status::AMENDED),
+        core::TestResult::statusToString(core::TestResult::Status::CANCELLED)};
 
     if (!readStatusFilter("Ergebnis-Status:", resultOptions, resultStatus)) {
       return false;
@@ -1347,20 +1351,20 @@ void CliInterface::handleStatistics() {
                           core::TestResult::statusToString(
                               core::TestResult::Status::ENTERED))
               << "\n";
-    std::cout << "  Validiert:             "
+    std::cout << "  Final:                 "
               << countFor(resultStats.byStatus,
                           core::TestResult::statusToString(
-                              core::TestResult::Status::VALIDATED))
+                              core::TestResult::Status::FINAL))
               << "\n";
-    std::cout << "  Abgelehnt:             "
+    std::cout << "  Storniert:             "
               << countFor(resultStats.byStatus,
                           core::TestResult::statusToString(
-                              core::TestResult::Status::REJECTED))
+                              core::TestResult::Status::CANCELLED))
               << "\n";
-    std::cout << "  Wiederholung nötig:    "
+    std::cout << "  Korrigiert:            "
               << countFor(resultStats.byStatus,
                           core::TestResult::statusToString(
-                              core::TestResult::Status::REPEATED))
+                              core::TestResult::Status::AMENDED))
               << "\n";
 
     printSeparator();
@@ -2920,8 +2924,8 @@ void CliInterface::handleUpdateResult() {
     return;
   }
 
-  if (result->getStatus() == core::TestResult::Status::REJECTED ||
-      result->getStatus() == core::TestResult::Status::VALIDATED) {
+  if (result->getStatus() == core::TestResult::Status::CANCELLED ||
+      result->getStatus() == core::TestResult::Status::FINAL) {
     std::cout << "\n✗ Validierte und abgelehnte Ergebnisse koennen nicht mehr geaendert werden (Terminalzustand).\n";
     waitForEnter();
     return;
@@ -3020,13 +3024,13 @@ void CliInterface::handleValidateResult() {
 
   switch (choice) {
   case 1:
-    newStatus = core::TestResult::Status::VALIDATED;
+    newStatus = core::TestResult::Status::FINAL;
     break;
   case 2:
-    newStatus = core::TestResult::Status::REJECTED;
+    newStatus = core::TestResult::Status::CANCELLED;
     break;
   case 3:
-    newStatus = core::TestResult::Status::REPEATED;
+    newStatus = core::TestResult::Status::AMENDED;
     break;
   case 0:
     std::cout << "\nAbgebrochen.\n";
@@ -3040,7 +3044,7 @@ void CliInterface::handleValidateResult() {
 
   if (choice == 1) {
     if (database_->validateTestResult(result->getResultId(), actor)) {
-      result->setStatus(core::TestResult::Status::VALIDATED);
+      result->setStatus(core::TestResult::Status::FINAL);
       std::cout << "\n✓ Status erfolgreich geändert auf: "
                 << result->getStatusString() << "\n";
     } else {
@@ -3049,8 +3053,8 @@ void CliInterface::handleValidateResult() {
     }
   } else {
     // Enforce terminal-state: VALIDATED and REJECTED results cannot be re-transitioned
-    if (result->getStatus() == core::TestResult::Status::REJECTED ||
-        result->getStatus() == core::TestResult::Status::VALIDATED) {
+    if (result->getStatus() == core::TestResult::Status::CANCELLED ||
+        result->getStatus() == core::TestResult::Status::FINAL) {
       std::cout << "\n✗ Validierte und abgelehnte Ergebnisse koennen nicht mehr geaendert werden (Terminalzustand).\n";
       waitForEnter();
       return;

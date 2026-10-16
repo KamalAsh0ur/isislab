@@ -1,0 +1,345 @@
+openapi: 3.0.3
+info:
+  title: ISIS Lab LIMS API
+  version: 1.1.0
+  description: |
+    ISO 15189:2022 Compliant Laboratory Information Management System REST API.
+    Owner Company & Developer: ISIS Lab maintainers (https://github.com/KamalAsh0ur/isislab).
+servers:
+  - url: http://localhost:8080/api/v1
+    description: Local Development / Production Default
+paths:
+  /health:
+    get:
+      summary: System health check
+      responses:
+        '200':
+          description: System operational
+          content:
+            application/json:
+              example:
+                status: ok
+                service: opensylab-lims
+
+  /auth/login:
+    post:
+      summary: User login & JWT issuance
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username:
+                  type: string
+                password:
+                  type: string
+                mfa_code:
+                  type: string
+      responses:
+        '200':
+          description: Authentication successful
+        '401':
+          description: Invalid credentials
+        '403':
+          description: MFA required
+
+  /auth/logout:
+    post:
+      summary: Invalidate current session and blacklist JWT
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Session revoked
+
+  /samples/generate-barcode:
+    get:
+      summary: Generate collision-checked accession barcode
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Unique sample barcode identifier
+          content:
+            application/json:
+              example:
+                data:
+                  barcode: "SMP-20261014-A1B2"
+
+  /samples:
+    get:
+      summary: List samples with pagination and filters
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: q
+          in: query
+          schema:
+            type: string
+        - name: status
+          in: query
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            default: 0
+      responses:
+        '200':
+          description: List of samples
+    post:
+      summary: Accession new clinical specimen
+      security:
+        - BearerAuth: []
+      responses:
+        '201':
+          description: Specimen created
+
+  /samples/{id}:
+    get:
+      summary: Get specimen details by ID
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Specimen details
+    put:
+      summary: Update specimen status or details
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Specimen updated
+    delete:
+      summary: Soft-delete/archive specimen
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Specimen archived
+
+  /patients:
+    get:
+      summary: List patients from Master Patient Index
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: List of patients
+    post:
+      summary: Register new patient
+      security:
+        - BearerAuth: []
+      responses:
+        '201':
+          description: Patient registered
+
+  /patients/{id}:
+    get:
+      summary: Get patient details
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Patient profile
+
+  /patients/{id}/history:
+    get:
+      summary: Retrieve longitudinal history and historical results for patient
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: date_from
+          in: query
+          schema:
+            type: string
+        - name: date_to
+          in: query
+          schema:
+            type: string
+        - name: test_definition_id
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Chronological results and delta analytics
+
+  /patients/{id}/consents:
+    get:
+      summary: List ISO 15189 informed consents for patient
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: List of consent records
+    post:
+      summary: Record new informed consent declaration
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '201':
+          description: Consent recorded
+
+  /orders:
+    get:
+      summary: List clinical workorders
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: List of orders
+    post:
+      summary: Create clinical order
+      security:
+        - BearerAuth: []
+      responses:
+        '201':
+          description: Order created
+
+  /orders/{id}:
+    get:
+      summary: Get order details
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Order details
+
+  /orders/{id}/interpretation:
+    get:
+      summary: Get clinical diagnostic interpretation and version history
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Clinical interpretation and audit versions
+    post:
+      summary: Sign or amend clinical diagnostic interpretation
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Interpretation signed/amended
+
+  /clinical/templates:
+    get:
+      summary: List pre-configured macro diagnostic interpretation templates
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: List of diagnostic templates
+
+  /results:
+    get:
+      summary: List and search laboratory test results
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: List of test results
+    post:
+      summary: Enter test result
+      security:
+        - BearerAuth: []
+      responses:
+        '201':
+          description: Result recorded
+
+  /audit:
+    get:
+      summary: Query immutable audit trail (ISO 15189)
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Audit log entries
+    post:
+      summary: Record custom audit entry (client-side print/dispatch events)
+      security:
+        - BearerAuth: []
+      responses:
+        '201':
+          description: Audit entry appended
+
+  /audit/verify:
+    get:
+      summary: Cryptographically verify HMAC hash chain integrity of the audit log
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Verification report (chain valid or tampered)
+
+  /stats:
+    get:
+      summary: Retrieve real-time laboratory operational KPIs
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Summary statistics and distributions
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

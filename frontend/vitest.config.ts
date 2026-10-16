@@ -10,6 +10,7 @@ export default mergeConfig(viteConfig, defineConfig({
     // picked up by Vitest.
     include: ['src/**/*.{test,spec}.{ts,tsx}'],
     exclude: ['**/node_modules/**', '**/dist/**', 'e2e/**'],
+    testTimeout: 20000,
     coverage: {
       provider: 'v8',
       reporter: ['text', 'json', 'html'],

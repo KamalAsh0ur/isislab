@@ -1,5 +1,6 @@
 import { createContext, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import { t } from '../../i18n';
 
 export type ToastKind = 'success' | 'error' | 'info';
 
@@ -9,10 +10,11 @@ interface Toast {
   message: string;
 }
 
-interface ToastApi {
+export interface ToastApi {
   success: (message: string) => void;
   error: (message: string) => void;
   info: (message: string) => void;
+  showToast: (message: string, kind?: ToastKind) => void;
 }
 
 // eslint-disable-next-line react-refresh/only-export-components
@@ -28,7 +30,7 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
   const timers = useRef<Record<number, ReturnType<typeof setTimeout>>>({});
 
   const dismiss = useCallback((id: number) => {
-    setToasts((list) => list.filter((t) => t.id !== id));
+    setToasts((list) => list.filter((item) => item.id !== id));
     const timer = timers.current[id];
     if (timer) {
       clearTimeout(timer);
@@ -45,13 +47,12 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
     [dismiss]
   );
 
-  // push is stable (useCallback over the stable dismiss), so the api object is
-  // built once and never needs re-mutation during render.
   const api = useMemo<ToastApi>(
     () => ({
       success: (m) => push('success', m),
       error: (m) => push('error', m),
       info: (m) => push('info', m),
+      showToast: (m, kind = 'info') => push(kind, m),
     }),
     [push]
   );
@@ -64,9 +65,9 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
   }, []);
 
   const kindClass: Record<ToastKind, string> = {
-    success: 'border-l-[#10B981] text-clinical-text',
-    error: 'border-l-[#FF3B30] text-clinical-text',
-    info: 'border-l-[#0055FF] text-clinical-text',
+    success: 'border-l-emerald-500 text-slate-800',
+    error: 'border-l-rose-500 text-slate-800',
+    info: 'border-l-blue-500 text-slate-800',
   };
 
   return (
@@ -77,16 +78,16 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
         aria-live="polite"
         className="fixed bottom-4 right-4 z-[100] flex flex-col gap-2 w-80 max-w-[calc(100vw-2rem)]"
       >
-        {toasts.map((t) => (
+        {toasts.map((toastItem) => (
           <div
-            key={t.id}
-            className={`flex items-start justify-between gap-3 bg-white dark:bg-dark-surface border border-clinical-border dark:border-white/10 border-l-4 ${kindClass[t.kind]} dark:text-white rounded px-4 py-3 shadow-sm animate-snap-in`}
+            key={toastItem.id}
+            className={`flex items-start justify-between gap-3 bg-white border border-slate-200 border-l-4 ${kindClass[toastItem.kind]} rounded-xl px-4 py-3 shadow-lg`}
           >
-            <span className="text-sm">{t.message}</span>
+            <span className="text-sm font-medium">{toastItem.message}</span>
             <button
-              onClick={() => dismiss(t.id)}
-              aria-label="Dismiss notification"
-              className="text-lg leading-none text-clinical-secondary hover:text-clinical-text dark:hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0055FF] rounded"
+              onClick={() => dismiss(toastItem.id)}
+              aria-label={t('common.dismissNotification')}
+              className="text-lg leading-none text-slate-400 hover:text-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded"
             >
               ×
             </button>

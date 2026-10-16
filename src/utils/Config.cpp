@@ -126,6 +126,10 @@ AppConfig Config::loadFromFile(const std::string& path) {
             cfg.dbBackend = value;
         } else if (key == "db_connection_string") {
             cfg.dbConnectionString = value;
+        } else if (key == "data_dir") {
+            cfg.dataDir = value;
+        } else if (key == "backup_dir") {
+            cfg.backupDir = value;
         }
         // Unknown keys are intentionally ignored.
     }

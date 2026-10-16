@@ -47,9 +47,20 @@ public:
    * @return true bei Erfolg
    */
   [[nodiscard]] bool initializeSchema() override;
+  void ensureAdminAccount() override;
+
+  // Migration
+  struct Migration {
+    int version;
+    std::string description;
+    std::string sql;
+  };
+  [[nodiscard]] int getCurrentSchemaVersion();
+  static const std::vector<Migration> &getMigrations();
 
   // Systemstatus
   [[nodiscard]] HealthStatus getHealthStatus() override;
+  [[nodiscard]] std::string getDbPath() const override { return dbPath_; }
 
   // Patient-Operationen (CRUD)
   [[nodiscard]] bool createPatient(const core::Patient &patient,
@@ -92,6 +103,9 @@ public:
   [[nodiscard]] std::unique_ptr<core::Invoice> getInvoice(int id) override;
   [[nodiscard]] std::vector<std::unique_ptr<core::Invoice>>
   getInvoicesByVisit(int visitId) override;
+  [[nodiscard]] std::vector<std::unique_ptr<core::Invoice>>
+  getInvoices(const std::string &status = "", const std::string &query = "",
+              int limit = 100, int offset = 0) override;
   [[nodiscard]] bool updateInvoice(const core::Invoice &invoice,
                                    const std::string &actor = "") override;
 
@@ -243,6 +257,7 @@ public:
   isApiKeyValid(const std::string &key) override;
   bool persistBlacklistedToken(const std::string &token,
                                std::time_t expiresAt) override;
+  [[nodiscard]] bool isTokenBlacklisted(const std::string &token) override;
   [[nodiscard]] std::vector<std::pair<std::string, std::time_t>>
   loadActiveBlacklistedTokens() override;
   void pruneExpiredBlacklistedTokens() override;
@@ -287,6 +302,9 @@ public:
   [[nodiscard]] std::vector<std::unique_ptr<core::User>> getAllUsers() override;
   [[nodiscard]] bool updateUser(const core::User &user,
                                 const std::string &actor = "") override;
+  [[nodiscard]] bool updateUserAvatar(int userId,
+                                      const std::string &avatar,
+                                      const std::string &actor = "") override;
   [[nodiscard]] bool deleteUser(int id, const std::string &actor = "") override;
 
   // Rollen & Berechtigungen
@@ -398,21 +416,159 @@ private:
   std::string lastError_;
   std::string auditHmacKey_;
 
-  // Migration
-  struct Migration {
-    int version;
-    std::string description;
-    std::string sql;
-  };
-
   [[nodiscard]] bool applyMigration(const Migration &migration);
   [[nodiscard]] bool runMigrations();
-  [[nodiscard]] int getCurrentSchemaVersion();
-  static const std::vector<Migration> &getMigrations();
 
   // Hilfsfunktionen
   void setError(const std::string &error);
   [[nodiscard]] bool updateTestResultCore(const core::TestResult &result);
+
+public:
+  bool createSpecimenType(const core::SpecimenType &item) override;
+  std::unique_ptr<core::SpecimenType> getSpecimenType(int id) override;
+  std::vector<std::unique_ptr<core::SpecimenType>> getAllSpecimenTypes() override;
+  bool updateSpecimenType(const core::SpecimenType &item) override;
+  bool deleteSpecimenType(int id) override;
+  bool createAnalyzer(const core::Analyzer &item) override;
+  std::unique_ptr<core::Analyzer> getAnalyzer(int id) override;
+  std::vector<std::unique_ptr<core::Analyzer>> getAllAnalyzers() override;
+  bool updateAnalyzer(const core::Analyzer &item) override;
+  bool deleteAnalyzer(int id) override;
+  bool createMethod(const core::Method &item) override;
+  std::unique_ptr<core::Method> getMethod(int id) override;
+  std::vector<std::unique_ptr<core::Method>> getAllMethods() override;
+  bool updateMethod(const core::Method &item) override;
+  bool deleteMethod(int id) override;
+  bool createLaboratory(const core::Laboratory &item) override;
+  std::unique_ptr<core::Laboratory> getLaboratory(int id) override;
+  std::vector<std::unique_ptr<core::Laboratory>> getAllLaboratorys() override;
+  bool updateLaboratory(const core::Laboratory &item) override;
+  bool deleteLaboratory(int id) override;
+  bool createUnit(const core::Unit &item) override;
+  std::unique_ptr<core::Unit> getUnit(int id) override;
+  std::vector<std::unique_ptr<core::Unit>> getAllUnits() override;
+  bool updateUnit(const core::Unit &item) override;
+  bool deleteUnit(int id) override;
+  bool createUnitConversion(const core::UnitConversion &item) override;
+  std::unique_ptr<core::UnitConversion> getUnitConversion(int id) override;
+  std::vector<std::unique_ptr<core::UnitConversion>> getAllUnitConversions() override;
+  bool updateUnitConversion(const core::UnitConversion &item) override;
+  bool deleteUnitConversion(int id) override;
+  bool createReferenceSource(const core::ReferenceSource &item) override;
+  std::unique_ptr<core::ReferenceSource> getReferenceSource(int id) override;
+  std::vector<std::unique_ptr<core::ReferenceSource>> getAllReferenceSources() override;
+  bool updateReferenceSource(const core::ReferenceSource &item) override;
+  bool deleteReferenceSource(int id) override;
+  bool createReferenceInterval(const core::ReferenceInterval &item) override;
+  std::unique_ptr<core::ReferenceInterval> getReferenceInterval(int id) override;
+  std::vector<std::unique_ptr<core::ReferenceInterval>> getAllReferenceIntervals() override;
+  bool updateReferenceInterval(const core::ReferenceInterval &item) override;
+  bool deleteReferenceInterval(int id) override;
+  bool createReferenceIntervalCondition(const core::ReferenceIntervalCondition &item) override;
+  std::unique_ptr<core::ReferenceIntervalCondition> getReferenceIntervalCondition(int id) override;
+  std::vector<std::unique_ptr<core::ReferenceIntervalCondition>> getConditionsForInterval(int intervalId) override;
+  bool updateReferenceIntervalCondition(const core::ReferenceIntervalCondition &item) override;
+  bool deleteReferenceIntervalCondition(int id) override;
+  bool createReferenceIntervalVerification(const core::ReferenceIntervalVerification &item) override;
+  std::unique_ptr<core::ReferenceIntervalVerification> getReferenceIntervalVerification(int id) override;
+  std::vector<std::unique_ptr<core::ReferenceIntervalVerification>> getVerificationsForInterval(int intervalId) override;
+  bool updateReferenceIntervalVerification(const core::ReferenceIntervalVerification &item) override;
+  bool deleteReferenceIntervalVerification(int id) override;
+  bool createCriticalLimit(const core::CriticalLimit &item) override;
+  std::unique_ptr<core::CriticalLimit> getCriticalLimit(int id) override;
+  std::vector<std::unique_ptr<core::CriticalLimit>> getAllCriticalLimits() override;
+  bool updateCriticalLimit(const core::CriticalLimit &item) override;
+  bool deleteCriticalLimit(int id) override;
+  bool createDecisionLimit(const core::DecisionLimit &item) override;
+  std::unique_ptr<core::DecisionLimit> getDecisionLimit(int id) override;
+  std::vector<std::unique_ptr<core::DecisionLimit>> getAllDecisionLimits() override;
+  bool updateDecisionLimit(const core::DecisionLimit &item) override;
+  bool deleteDecisionLimit(int id) override;
+  bool createTherapeuticRange(const core::TherapeuticRange &item) override;
+  std::unique_ptr<core::TherapeuticRange> getTherapeuticRange(int id) override;
+  std::vector<std::unique_ptr<core::TherapeuticRange>> getAllTherapeuticRanges() override;
+  bool updateTherapeuticRange(const core::TherapeuticRange &item) override;
+  bool deleteTherapeuticRange(int id) override;
+  bool createResultOption(const core::ResultOption &item) override;
+  std::unique_ptr<core::ResultOption> getResultOption(int id) override;
+  std::vector<std::unique_ptr<core::ResultOption>> getOptionsForTest(int testId) override;
+  bool updateResultOption(const core::ResultOption &item) override;
+  bool deleteResultOption(int id) override;
+  bool createCriticalNotification(const core::CriticalNotification &item) override;
+  std::unique_ptr<core::CriticalNotification> getCriticalNotification(int id) override;
+  std::vector<std::unique_ptr<core::CriticalNotification>> getNotificationsForResult(int resultId) override;
+  bool updateCriticalNotification(const core::CriticalNotification &item) override;
+  bool deleteCriticalNotification(int id) override;
+  // Patient History
+  [[nodiscard]] std::vector<core::TestResult> getPatientHistory(
+      const std::string& patientId, 
+      const std::string& dateFrom = "", 
+      const std::string& dateTo = "", 
+      int departmentId = 0, 
+      int testDefinitionId = 0) override;
+
+  // Report Versioning
+  [[nodiscard]] bool saveReportVersion(const core::Report& report) override;
+  [[nodiscard]] std::vector<core::Report> getReportVersions(const std::string& entityId) override;
+
+  // Lab-to-Lab (Referral Laboratories & Sample Send-outs)
+  [[nodiscard]] bool addReferralLab(const core::ReferralLab &lab, int &outId) override;
+  [[nodiscard]] bool updateReferralLab(const core::ReferralLab &lab) override;
+  [[nodiscard]] std::unique_ptr<core::ReferralLab> getReferralLab(int id) override;
+  [[nodiscard]] std::vector<core::ReferralLab> getReferralLabs(bool onlyActive = false) override;
+  [[nodiscard]] bool deleteReferralLab(int id) override;
+
+  [[nodiscard]] bool addSampleReferral(const core::SampleReferral &referral, int &outId) override;
+  [[nodiscard]] bool updateSampleReferral(const core::SampleReferral &referral) override;
+  [[nodiscard]] bool updateSampleReferralStatus(int id, const std::string &status, const std::string &resultsData = "", const std::string &externalRefId = "") override;
+  [[nodiscard]] std::unique_ptr<core::SampleReferral> getSampleReferral(int id) override;
+  [[nodiscard]] std::vector<core::SampleReferral> getSampleReferrals(const std::string &status = "", const std::string &sampleId = "") override;
+  [[nodiscard]] bool deleteSampleReferral(int id) override;
+
+  // Patient Consent Management (ISO 15189)
+  [[nodiscard]] bool createPatientConsent(const core::PatientConsent &consent, int &outId) override;
+  [[nodiscard]] bool updatePatientConsent(const core::PatientConsent &consent) override;
+  [[nodiscard]] bool updatePatientConsentStatus(int id, const std::string &status, const std::string &notes = "") override;
+  [[nodiscard]] std::unique_ptr<core::PatientConsent> getPatientConsent(int id) override;
+  [[nodiscard]] std::vector<core::PatientConsent> getPatientConsents(const std::string &patientId) override;
+  [[nodiscard]] bool deletePatientConsent(int id) override;
+
+  // Clinical Interpretations & Diagnostic Comments (ISO 15189:2022)
+  [[nodiscard]] bool createClinicalInterpretation(
+      const core::ClinicalInterpretation &interp,
+      const core::ClinicalInterpretationVersion &initialDraft,
+      int &outId) override;
+
+  [[nodiscard]] std::unique_ptr<core::ClinicalInterpretation> getClinicalInterpretation(int orderId) override;
+  [[nodiscard]] std::unique_ptr<core::ClinicalInterpretation> getClinicalInterpretationById(const std::string &interpretationId) override;
+  [[nodiscard]] std::vector<core::ClinicalInterpretationVersion> getClinicalInterpretationVersions(const std::string &interpretationId) override;
+
+  [[nodiscard]] bool saveClinicalInterpretationDraft(
+      const std::string &interpretationId,
+      const core::ClinicalInterpretationVersion &draft,
+      const std::string &actor = "") override;
+
+  [[nodiscard]] bool signClinicalInterpretation(
+      const std::string &interpretationId,
+      const std::string &signerUsername,
+      const std::string &signerName,
+      const std::string &signerTitle,
+      const std::string &actor = "") override;
+
+  [[nodiscard]] bool amendClinicalInterpretation(
+      const std::string &interpretationId,
+      const core::ClinicalInterpretationVersion &amendedVersion,
+      const std::string &amendmentReason,
+      const std::string &signerUsername,
+      const std::string &signerName,
+      const std::string &signerTitle,
+      const std::string &actor = "") override;
+
+  [[nodiscard]] bool addInterpretationTemplate(const core::InterpretationTemplate &tpl, int &outId) override;
+  [[nodiscard]] bool updateInterpretationTemplate(const core::InterpretationTemplate &tpl) override;
+  [[nodiscard]] std::unique_ptr<core::InterpretationTemplate> getInterpretationTemplate(int id) override;
+  [[nodiscard]] std::unique_ptr<core::InterpretationTemplate> getInterpretationTemplateByCode(const std::string &code) override;
+  [[nodiscard]] std::vector<core::InterpretationTemplate> getInterpretationTemplates(const std::string &discipline = "", bool onlyActive = false) override;
 };
 
 } // namespace db

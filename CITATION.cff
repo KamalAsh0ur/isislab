@@ -8,9 +8,9 @@ abstract: >-
   backend with an embedded SQLite database and a React/TypeScript frontend.
 type: software
 authors:
-  - name: "AurevionSec"
-repository-code: "https://github.com/AurevionSec/openSylab"
-url: "https://github.com/AurevionSec/openSylab"
+  - name: "ISIS Lab maintainers"
+    website: "https://github.com/KamalAsh0ur/isislab"
+url: "https://github.com/KamalAsh0ur/isislab"
 license: MIT
 version: "1.0.0"
 date-released: "2026-07-05"

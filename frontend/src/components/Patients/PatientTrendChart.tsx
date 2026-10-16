@@ -7,7 +7,6 @@ import {
   CartesianGrid,
   Tooltip,
   ResponsiveContainer,
-  Legend
 } from 'recharts';
 import type { TestResult } from '../../types/result';
 import { formatDate } from '../../utils/formatters';
@@ -29,14 +28,14 @@ export const PatientTrendChart = ({ results, parameter }: PatientTrendChartProps
         rawDate: r.measured_date,
         unit: r.unit,
         refLow: r.reference_low,
-        refHigh: r.reference_high
+        refHigh: r.reference_high,
       }));
   }, [results, parameter]);
 
   if (chartData.length === 0) {
     return (
-      <div className="flex items-center justify-center h-64 bg-gray-50 rounded border border-dashed border-gray-300">
-        <p className="text-gray-500">No trend data available for {parameter}</p>
+      <div className="flex items-center justify-center h-64 bg-slate-50 rounded-xl border border-dashed border-slate-300">
+        <p className="text-slate-500 font-medium text-xs">No trend data available for {parameter}</p>
       </div>
     );
   }
@@ -47,61 +46,101 @@ export const PatientTrendChart = ({ results, parameter }: PatientTrendChartProps
   const refHigh = latestData.refHigh;
 
   return (
-    <div className="h-72 w-full mt-4">
-      <h4 className="text-sm font-semibold text-gray-700 mb-2">{parameter} Trend ({latestData.unit})</h4>
-      <ResponsiveContainer width="100%" height="100%">
-        <LineChart
-          data={chartData}
-          margin={{ top: 5, right: 30, left: 20, bottom: 5 }}
-        >
-          <CartesianGrid strokeDasharray="3 3" vertical={false} />
-          <XAxis 
-            dataKey="date" 
-            tick={{ fontSize: 12, fill: '#6B7280' }}
-            tickMargin={10}
-          />
-          <YAxis 
-            tick={{ fontSize: 12, fill: '#6B7280' }}
-            domain={['auto', 'auto']}
-          />
-          <Tooltip 
-            contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)' }}
-            labelStyle={{ fontWeight: 'bold', color: '#374151' }}
-          />
-          <Legend wrapperStyle={{ paddingTop: '10px' }} />
-          <Line
-            type="monotone"
-            dataKey="value"
-            name={parameter}
-            stroke="#3B82F6"
-            strokeWidth={2}
-            activeDot={{ r: 8 }}
-            dot={{ r: 4, strokeWidth: 2 }}
-          />
-          {refLow !== undefined && refHigh !== undefined && (
-            <>
+    <div className="w-full mt-4 bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs">
+      <div className="flex items-center justify-between mb-4">
+        <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-2">
+          <span className="w-2.5 h-2.5 rounded-full bg-sky-500 shadow-2xs"></span>
+          {parameter} Trend ({latestData.unit})
+        </h4>
+        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-50 text-sky-700 font-mono text-xs font-bold border border-sky-100">
+          {latestData.value} {latestData.unit}
+        </span>
+      </div>
+      <div className="h-60 w-full">
+        <ResponsiveContainer width="100%" height="100%">
+          <LineChart
+            data={chartData}
+            margin={{ top: 10, right: 25, left: 0, bottom: 5 }}
+          >
+            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#F1F5F9" />
+            <XAxis
+              dataKey="date"
+              tick={{ fontSize: 10, fill: '#64748B' }}
+              tickMargin={8}
+              axisLine={{ stroke: '#E2E8F0' }}
+              tickLine={false}
+            />
+            <YAxis
+              tick={{ fontSize: 10, fill: '#64748B' }}
+              domain={['auto', 'auto']}
+              axisLine={{ stroke: '#E2E8F0' }}
+              tickLine={false}
+            />
+            <Tooltip
+              contentStyle={{
+                borderRadius: '10px',
+                border: '1px solid #E2E8F0',
+                boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.08)',
+                backgroundColor: '#FFFFFF',
+                fontSize: '12px',
+              }}
+              labelStyle={{ fontWeight: 'bold', color: '#0F172A' }}
+            />
+            <Line
+              type="monotone"
+              dataKey="value"
+              name={parameter}
+              stroke="#0284C7"
+              strokeWidth={3}
+              activeDot={{ r: 7, fill: '#0284C7', stroke: '#FFFFFF', strokeWidth: 2 }}
+              dot={{ r: 4, fill: '#0284C7', strokeWidth: 2 }}
+            />
+            {refLow !== undefined && (
               <Line
                 type="step"
                 dataKey="refLow"
                 name="Ref Low"
-                stroke="#9CA3AF"
+                stroke="#F59E0B"
+                strokeWidth={1.5}
                 strokeDasharray="5 5"
                 dot={false}
                 activeDot={false}
               />
+            )}
+            {refHigh !== undefined && (
               <Line
                 type="step"
                 dataKey="refHigh"
                 name="Ref High"
-                stroke="#9CA3AF"
+                stroke="#EF4444"
+                strokeWidth={1.5}
                 strokeDasharray="5 5"
                 dot={false}
                 activeDot={false}
               />
-            </>
-          )}
-        </LineChart>
-      </ResponsiveContainer>
+            )}
+          </LineChart>
+        </ResponsiveContainer>
+      </div>
+      {/* Colorful Interactive Legend */}
+      <div className="flex flex-wrap items-center justify-center gap-3 pt-3.5 mt-3 border-t border-slate-100 text-xs font-medium">
+        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-50 border border-sky-200 text-sky-700 shadow-2xs">
+          <span className="w-2.5 h-2.5 rounded-full bg-sky-600 shadow-2xs"></span>
+          <span>{parameter} ({latestData.unit})</span>
+        </span>
+        {refLow !== undefined && (
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-700 shadow-2xs">
+            <span className="w-3.5 h-1 bg-amber-500 rounded-full"></span>
+            <span>Ref Min: {refLow}</span>
+          </span>
+        )}
+        {refHigh !== undefined && (
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-50 border border-rose-200 text-rose-700 shadow-2xs">
+            <span className="w-3.5 h-1 bg-rose-500 rounded-full"></span>
+            <span>Ref Max: {refHigh}</span>
+          </span>
+        )}
+      </div>
     </div>
   );
 };

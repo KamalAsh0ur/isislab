@@ -50,13 +50,27 @@ extern void registerUtilsTests();
 extern void registerConfigTests();
 extern void registerMigrationTests();
 extern void registerAuditChainTests();
+extern void registerReferenceEngineTests();
+extern void registerClinicalInterpretationTests();
+extern void registerDataDirectoryAndBackupTests();
 
 int main() {
+#ifdef _WIN32
+  _putenv("ISISLAB_JWT_SECRET=0123456789abcdef0123456789abcdef");
+  _putenv("ISISLAB_AUDIT_HMAC_KEY=0123456789abcdef0123456789abcdef");
+  _putenv("OPENSYLAB_JWT_SECRET=0123456789abcdef0123456789abcdef");
+  _putenv("OPENSYLAB_AUDIT_HMAC_KEY=0123456789abcdef0123456789abcdef");
+#else
+  setenv("ISISLAB_JWT_SECRET", "0123456789abcdef0123456789abcdef", 0);
+  setenv("ISISLAB_AUDIT_HMAC_KEY", "0123456789abcdef0123456789abcdef", 0);
+  setenv("OPENSYLAB_JWT_SECRET", "0123456789abcdef0123456789abcdef", 0);
+  setenv("OPENSYLAB_AUDIT_HMAC_KEY", "0123456789abcdef0123456789abcdef", 0);
+#endif
   std::cout << "\n";
   std::cout
       << "╔═══════════════════════════════════════════════════════════╗\n";
   std::cout
-      << "║          " OPENSYLAB_VERSION_STRING " - Unit Test Suite        ║\n";
+      << "║            ISIS Lab v1.1.0 - Unit Test Suite             ║\n";
   std::cout
       << "╚═══════════════════════════════════════════════════════════╝\n";
   std::cout << "\n";
@@ -76,6 +90,9 @@ int main() {
   registerConfigTests();
   registerMigrationTests();
   registerAuditChainTests();
+  registerReferenceEngineTests();
+  registerClinicalInterpretationTests();
+  registerDataDirectoryAndBackupTests();
 
   int passed = 0;
   int failed = 0;

@@ -41,6 +41,7 @@ export interface OrderFilter {
   status?: string;
   sample_id?: string;
   priority?: string;
+  patient_id?: number | string;
   limit?: number;
   offset?: number;
 }

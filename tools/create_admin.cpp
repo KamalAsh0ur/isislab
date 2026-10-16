@@ -10,7 +10,7 @@ int main() {
 
     // Open database
     sqlite3* db;
-    int rc = sqlite3_open("opensylab.db", &db);
+    int rc = sqlite3_open("isislab.db", &db);
     if (rc) {
         std::cerr << "Can't open database: " << sqlite3_errmsg(db) << std::endl;
         return 1;

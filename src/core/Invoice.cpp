@@ -1,4 +1,5 @@
 #include "core/Invoice.h"
+#include "core/Payment.h"
 #include <algorithm>
 #include <cctype>
 
@@ -38,6 +39,11 @@ void Invoice::calculateTotals() {
       status_ = Status::UNPAID;
     }
   }
+}
+
+void Invoice::addPayment(const Payment &payment) {
+  paid_ += payment.getAmount();
+  calculateTotals();
 }
 
 std::string Invoice::statusToString(Status status) {

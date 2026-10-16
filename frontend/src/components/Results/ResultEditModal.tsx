@@ -1,256 +1,262 @@
-import { useState, useEffect } from 'react';
-import type { FormEvent } from 'react';
-import { Input } from '../common/Input';
-import { Button } from '../common/Button';
-import { updateResult } from '../../services/results';
-import type { TestResult } from '../../types/result';
-import { RESULT_STATUSES, RESULT_FLAGS, RESULT_TRANSITIONS } from '../../utils/constants';
-import { computeFlag } from '../../utils/resultFlag';
+import { useTranslation } from'../../i18n';
+import { useState, useEffect } from'react';
+import type { FormEvent } from'react';
+import { Input } from'../common/Input';
+import { Button } from'../common/Button';
+import { updateResult } from'../../services/results';
+import type { TestResult } from'../../types/result';
+import { RESULT_STATUSES, RESULT_FLAGS, RESULT_TRANSITIONS } from'../../utils/constants';
+import { computeFlag } from'../../utils/resultFlag';
 
 interface ResultEditModalProps {
-  isOpen: boolean;
-  onClose: () => void;
-  result: TestResult | null;
-  onSuccess?: (result: TestResult) => void;
+ isOpen: boolean;
+ onClose: () => void;
+ result: TestResult | null;
+ onSuccess?: (result: TestResult) => void;
 }
 
 export const ResultEditModal = ({ isOpen, onClose, result, onSuccess }: ResultEditModalProps) => {
-  const [formData, setFormData] = useState({
-    result_id: '',
-    order_id: '',
-    test_definition_id: 0,
-    value: '',
-    unit: '',
-    reference_low: 0,
-    reference_high: 0,
-    reference_range: '',
-    flag: 'NORMAL' as TestResult['flag'],
-    status: 'PENDING' as TestResult['status'],
-    measured_by: '',
-    comment: '',
-    reviewed_by: '',
-    notes: '',
-    parameter: '',
-  });
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
-  const [flagManuallySet, setFlagManuallySet] = useState(false);
+ const { t } = useTranslation();
 
-  useEffect(() => {
-    if (!isOpen || !result) return;
-    setFormData({
-      result_id: result.result_id,
-      order_id: result.order_id,
-      test_definition_id: result.test_definition_id,
-      value: result.value,
-      unit: result.unit || '',
-      reference_low: result.reference_low || 0,
-      reference_high: result.reference_high || 0,
-      reference_range: result.reference_range || '',
-      flag: result.flag,
-      status: result.status,
-      measured_by: result.measured_by || '',
-      comment: result.comment || '',
-    });
-    setFlagManuallySet(false);
-  }, [isOpen, result]);
+ const [formData, setFormData] = useState({
+ result_id:'',
+ order_id:'',
+ test_definition_id: 0,
+ value:'',
+ unit:'',
+ reference_low: 0,
+ reference_high: 0,
+ reference_range:'',
+ flag:'NORMAL'as TestResult['flag'],
+ status:'PENDING'as TestResult['status'],
+ measured_by:'',
+ comment:'',
+ reviewed_by:'',
+ notes:'',
+ parameter:'',
+ });
+ const [loading, setLoading] = useState(false);
+ const [error, setError] = useState('');
+ const [flagManuallySet, setFlagManuallySet] = useState(false);
 
-  // Keep the flag consistent with the value/range on edit (unless the user has
-  // manually overridden it) — a corrected value must not keep a stale flag.
-  useEffect(() => {
-    if (!formData.value || flagManuallySet) return;
-    const autoFlag = computeFlag(
-      formData.value,
-      formData.reference_low.toString(),
-      formData.reference_high.toString()
-    );
-    setFormData((prev) =>
-      prev.flag === autoFlag ? prev : { ...prev, flag: autoFlag }
-    );
-  }, [formData.value, formData.reference_low, formData.reference_high, flagManuallySet]);
+ useEffect(() => {
+ if (!isOpen || !result) return;
+ setFormData({
+ result_id: result.result_id,
+ order_id: result.order_id,
+ test_definition_id: result.test_definition_id,
+ value: result.value,
+ unit: result.unit ||'',
+ reference_low: result.reference_low || 0,
+ reference_high: result.reference_high || 0,
+ reference_range: result.reference_range ||'',
+ flag: result.flag,
+ status: result.status,
+ measured_by: result.measured_by ||'',
+ comment: result.comment ||'',
+ reviewed_by: (result as any).reviewed_by || '',
+ notes: (result as any).notes || '',
+ parameter: (result as any).parameter || (result as any).test_parameter || '',
+ });
+ setFlagManuallySet(false);
+ }, [isOpen, result]);
 
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!result) return;
+ // Keep the flag consistent with the value/range on edit (unless the user has
+ // manually overridden it) — a corrected value must not keep a stale flag.
+ useEffect(() => {
+ if (!formData.value || flagManuallySet) return;
+ const autoFlag = computeFlag(
+ formData.value,
+ formData.reference_low.toString(),
+ formData.reference_high.toString()
+ );
+ setFormData((prev) =>
+ prev.flag === autoFlag ? prev : { ...prev, flag: autoFlag }
+ );
+ }, [formData.value, formData.reference_low, formData.reference_high, flagManuallySet]);
 
-    setError('');
-    setLoading(true);
+ const handleSubmit = async (e: FormEvent) => {
+ e.preventDefault();
+ if (!result) return;
 
-    try {
-      const updatedResult = await updateResult(result.result_id, formData);
+ setError('');
+ setLoading(true);
 
-      if (onSuccess) {
-        onSuccess(updatedResult);
-      }
+ try {
+ const updatedResult = await updateResult(result.result_id, formData);
 
-      onClose();
-    } catch (err: unknown) {
-      console.error('[ResultEdit] Error updating result:', err);
-      let errorMessage = 'Failed to update result. Please try again.';
+ if (onSuccess) {
+ onSuccess(updatedResult);
+ }
 
-      if (err && typeof err === 'object' && 'response' in err) {
-        const r = err as {response?: {data?: {error?: {message?: string}}}};
-        if (r.response?.data?.error?.message) errorMessage = r.response.data.error.message;
-      } else if (err instanceof Error) {
-        errorMessage = err.message;
-      }
+ onClose();
+ } catch (err: unknown) {
+ console.error('[ResultEdit] Error updating result:', err);
+ let errorMessage ='Failed to update result. Please try again.';
 
-      setError(errorMessage);
-    } finally {
-      setLoading(false);
-    }
-  };
+ if (err && typeof err ==='object'&&'response'in err) {
+ const r = err as {response?: {data?: {error?: {message?: string}}}};
+ if (r.response?.data?.error?.message) errorMessage = r.response.data.error.message;
+ } else if (err instanceof Error) {
+ errorMessage = err.message;
+ }
 
-  const handleChange = (field: keyof typeof formData, value: string | number) => {
-    if (field === 'flag') setFlagManuallySet(true);
-    setFormData((prev) => ({ ...prev, [field]: value }));
-  };
+ setError(errorMessage);
+ } finally {
+ setLoading(false);
+ }
+ };
 
-  if (!isOpen || !result) return null;
+ const handleChange = (field: keyof typeof formData, value: string | number) => {
+ if (field ==='flag') setFlagManuallySet(true);
+ setFormData((prev) => ({ ...prev, [field]: value }));
+ };
 
-  const terminalMessage = result.status === 'REJECTED'
-    ? 'Rejected results are in terminal state and cannot be modified.'
-    : 'Validated results cannot be edited directly.';
+ if (!isOpen || !result) return null;
 
-  if (result.status === 'VALIDATED' || result.status === 'REJECTED') {
-    return (
-      <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
-        <div className="bg-white rounded shadow-xl max-w-md w-full p-6">
-          <div className="flex justify-between items-center mb-4">
-            <h2 className="text-xl font-bold text-gray-900">Edit Test Result</h2>
-            <button onClick={onClose} className="text-gray-400 hover:text-gray-600">
-              <svg className="w-6 h-6" fill="none" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" viewBox="0 0 24 24" stroke="currentColor">
-                <path d="M6 18L18 6M6 6l12 12"></path>
-              </svg>
-            </button>
-          </div>
-          <p className="text-amber-700 bg-amber-50 border border-amber-200 rounded p-3 text-sm">
-            {terminalMessage}
-          </p>
-          <div className="mt-4 flex justify-end">
-            <button onClick={onClose} className="px-4 py-2 bg-gray-100 text-gray-700 rounded hover:bg-gray-200 text-sm font-medium">Close</button>
-          </div>
-        </div>
-      </div>
-    );
-  }
+ const terminalMessage = result.status ==='REJECTED'
+ ?'Rejected results are in terminal state and cannot be modified.'
+ :'Validated results cannot be edited directly.';
 
-  return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50 animate-backdrop">
-      <div className="bg-white rounded shadow-xl max-w-3xl w-full max-h-[90vh] overflow-y-auto">
-        <div className="p-6">
-          <div className="flex justify-between items-center mb-6">
-            <h2 className="text-2xl font-bold text-gray-900">Edit Test Result</h2>
-            <button
-              onClick={onClose}
-              className="text-gray-400 hover:text-gray-600 transition-colors"
-              aria-label="Close modal"
-            >
-              <svg className="w-6 h-6" fill="none" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" viewBox="0 0 24 24" stroke="currentColor">
-                <path d="M6 18L18 6M6 6l12 12"></path>
-              </svg>
-            </button>
-          </div>
+ if (result.status ==='VALIDATED'|| result.status ==='REJECTED') {
+ return (
+ <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+ <div className="bg-white rounded shadow-xl max-w-md w-full p-6">
+ <div className="flex justify-between items-center mb-4">
+ <h2 className="text-xl font-bold text-gray-900">{t('results.editResult')}</h2>
+ <button onClick={onClose} className="text-gray-400 hover:text-gray-600">
+ <svg className="w-6 h-6"fill="none"strokeLinecap="round"strokeLinejoin="round"strokeWidth="2"viewBox="0 0 24 24"stroke="currentColor">
+ <path d="M6 18L18 6M6 6l12 12"></path>
+ </svg>
+ </button>
+ </div>
+ <p className="text-amber-700 bg-amber-50 border border-amber-200 rounded p-3 text-sm">
+ {terminalMessage}
+ </p>
+ <div className="mt-4 flex justify-end">
+ <button onClick={onClose} className="px-4 py-2 bg-gray-100 text-gray-700 rounded hover:bg-gray-200 text-sm font-medium">{t('common.close')}</button>
+ </div>
+ </div>
+ </div>
+ );
+ }
 
-          <form onSubmit={handleSubmit} className="space-y-4">
-            {error && (
-              <div className="bg-red-50 border border-red-200 rounded p-4">
-                <p className="text-red-800 text-sm">{error}</p>
-              </div>
-            )}
+ return (
+ <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50 animate-backdrop">
+ <div className="bg-white rounded shadow-xl max-w-3xl w-full max-h-[90vh] overflow-y-auto">
+ <div className="p-6">
+ <div className="flex justify-between items-center mb-6">
+ <h2 className="text-2xl font-bold text-gray-900">{t('results.editResult')}</h2>
+ <button
+ onClick={onClose}
+ className="text-gray-400 hover:text-gray-600 transition-colors"
+ aria-label={t('orders.closeModal')}
+ >
+ <svg className="w-6 h-6"fill="none"strokeLinecap="round"strokeLinejoin="round"strokeWidth="2"viewBox="0 0 24 24"stroke="currentColor">
+ <path d="M6 18L18 6M6 6l12 12"></path>
+ </svg>
+ </button>
+ </div>
 
-            <div className="border-b border-gray-200 pb-4">
-              <h3 className="text-lg font-semibold text-gray-900 mb-3">Basic Information</h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <Input type="text" label="Result ID *" value={formData.result_id} onChange={(e) => handleChange('result_id', e.target.value)} required disabled />
-                <Input type="text" label="Order ID *" value={formData.order_id} onChange={(e) => handleChange('order_id', e.target.value)} required disabled />
-              </div>
-            </div>
+ <form onSubmit={handleSubmit} className="space-y-4">
+ {error && (
+ <div className="bg-red-50 border border-red-200 rounded p-4">
+ <p className="text-red-800 text-sm">{error}</p>
+ </div>
+ )}
 
-            <div className="border-b border-gray-200 pb-4">
-              <h3 className="text-lg font-semibold text-gray-900 mb-3">Test Parameters</h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <Input
-                  type="text"
-                  label="Test Definition ID"
-                  value={formData.test_definition_id.toString()}
-                  onChange={() => {}}
-                  disabled
-                />
-                <Input type="text" label="Value *" inputMode="decimal" value={formData.value} onChange={(e) => handleChange('value', e.target.value)} required />
-                <Input type="text" label="Unit" value={formData.unit} onChange={(e) => handleChange('unit', e.target.value)} />
-              </div>
-            </div>
+ <div className="border-b border-gray-200 pb-4">
+ <h3 className="text-lg font-semibold text-gray-900 mb-3">{t('results.basicInfo')}</h3>
+ <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+ <Input type="text"label={t('results.resultId')} value={formData.result_id} onChange={(e) => handleChange('result_id', e.target.value)} required disabled />
+ <Input type="text"label={t('orders.orderId')} value={formData.order_id} onChange={(e) => handleChange('order_id', e.target.value)} required disabled />
+ </div>
+ </div>
 
-            <div className="border-b border-gray-200 pb-4">
-              <h3 className="text-lg font-semibold text-gray-900 mb-3">Reference Range</h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <Input
-                  type="number"
-                  label="Min Value"
-                  value={formData.reference_low.toString()} inputMode="decimal"
-                  onChange={(e) => handleChange('reference_low', parseFloat(e.target.value) || 0)}
-                />
-                <Input
-                  type="number"
-                  label="Max Value"
-                  value={formData.reference_high.toString()} inputMode="decimal"
-                  onChange={(e) => handleChange('reference_high', parseFloat(e.target.value) || 0)}
-                />
-              </div>
-              <div className="mt-4">
-                <Input
-                  type="text"
-                  label="Reference Range (Text)"
-                  value={formData.reference_range}
-                  onChange={(e) => handleChange('reference_range', e.target.value)}
-                />
-              </div>
-            </div>
+ <div className="border-b border-gray-200 pb-4">
+ <h3 className="text-lg font-semibold text-gray-900 mb-3">{t('results.testParameters')}</h3>
+ <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+ <Input
+ type="text"
+ label={t('results.testDefinitionIdOpt')}
+ value={formData.test_definition_id.toString()}
+ onChange={() => {}}
+ disabled
+ />
+ <Input type="text"label={t('results.value')} inputMode="decimal"value={formData.value} onChange={(e) => handleChange('value', e.target.value)} required />
+ <Input type="text"label={t('results.unit')} value={formData.unit} onChange={(e) => handleChange('unit', e.target.value)} />
+ </div>
+ </div>
 
-            <div className="border-b border-gray-200 pb-4">
-              <h3 className="text-lg font-semibold text-gray-900 mb-3">Status & Flag</h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Flag *</label>
-                  <select value={formData.flag} onChange={(e) => handleChange('flag', e.target.value)} className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-[#0055FF] focus:border-transparent" required>
-                    {Object.entries(RESULT_FLAGS).map(([key, label]) => (<option key={key} value={key}>{label}</option>))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Status *</label>
-                  <select value={formData.status} onChange={(e) => handleChange('status', e.target.value)} className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-[#0055FF] focus:border-transparent" required>
-                    {(() => {
-                      const allowed = RESULT_TRANSITIONS[result.status] ?? Object.keys(RESULT_STATUSES);
-                      const opts = [result.status, ...allowed.filter(s => s !== result.status)];
-                      return opts.map(key => (
-                        <option key={key} value={key}>{RESULT_STATUSES[key as keyof typeof RESULT_STATUSES] ?? key}</option>
-                      ));
-                    })()}
-                  </select>
-                </div>
-              </div>
-            </div>
+ <div className="border-b border-gray-200 pb-4">
+ <h3 className="text-lg font-semibold text-gray-900 mb-3">{t('results.referenceRange')}</h3>
+ <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+ <Input
+ type="number"
+ label={t('results.minValue')}
+ value={formData.reference_low.toString()} inputMode="decimal"
+ onChange={(e) => handleChange('reference_low', parseFloat(e.target.value) || 0)}
+ />
+ <Input
+ type="number"
+ label={t('results.maxValue')}
+ value={formData.reference_high.toString()} inputMode="decimal"
+ onChange={(e) => handleChange('reference_high', parseFloat(e.target.value) || 0)}
+ />
+ </div>
+ <div className="mt-4">
+ <Input
+ type="text"
+ label={t('results.refRangeText')}
+ value={formData.reference_range}
+ onChange={(e) => handleChange('reference_range', e.target.value)}
+ />
+ </div>
+ </div>
 
-            <div className="border-b border-gray-200 pb-4">
-              <h3 className="text-lg font-semibold text-gray-900 mb-3">Review Information</h3>
-              <Input type="text" label="Reviewed By" value={formData.reviewed_by} onChange={(e) => handleChange('reviewed_by', e.target.value)} />
-            </div>
+ <div className="border-b border-gray-200 pb-4">
+ <h3 className="text-lg font-semibold text-gray-900 mb-3">{t('results.statusAndFlag')}</h3>
+ <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+ <div>
+ <label className="block text-sm font-medium text-gray-700 mb-1">Flag *</label>
+ <select value={formData.flag} onChange={(e) => handleChange('flag', e.target.value)} className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"required>
+ {Object.entries(RESULT_FLAGS).map(([key, label]) => (<option key={key} value={key}>{label}</option>))}
+ </select>
+ </div>
+ <div>
+ <label className="block text-sm font-medium text-gray-700 mb-1">Status *</label>
+ <select value={formData.status} onChange={(e) => handleChange('status', e.target.value)} className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"required>
+ {(() => {
+ const allowed = RESULT_TRANSITIONS[result.status] ?? Object.keys(RESULT_STATUSES);
+ const opts = [result.status, ...allowed.filter(s => s !== result.status)];
+ return opts.map(key => (
+ <option key={key} value={key}>{RESULT_STATUSES[key as keyof typeof RESULT_STATUSES] ?? key}</option>
+ ));
+ })()}
+ </select>
+ </div>
+ </div>
+ </div>
 
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Notes</label>
-              <textarea value={formData.notes} onChange={(e) => handleChange('notes', e.target.value)} placeholder="Enter additional notes (optional)" rows={4} className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-[#0055FF] focus:border-transparent resize-none" />
-            </div>
+ <div className="border-b border-gray-200 pb-4">
+ <h3 className="text-lg font-semibold text-gray-900 mb-3">{t('results.reviewInfo')}</h3>
+ <Input type="text"label={t('results.reviewedBy')} value={formData.reviewed_by} onChange={(e) => handleChange('reviewed_by', e.target.value)} />
+ </div>
 
-            <div className="flex justify-end gap-3 pt-4 border-t border-gray-200">
-              <Button type="button" variant="secondary" onClick={onClose} disabled={loading}>Cancel</Button>
-              <Button type="submit" variant="primary" disabled={loading || !formData.parameter || !formData.value}>{loading ? 'Updating...' : 'Update Result'}</Button>
-            </div>
-          </form>
-        </div>
-      </div>
-    </div>
-  );
+ <div>
+ <label className="block text-sm font-medium text-gray-700 mb-1">{t('orders.notes')}</label>
+ <textarea value={formData.notes} onChange={(e) => handleChange('notes', e.target.value)} placeholder={t('results.enterAddNotes')} rows={4} className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none"/>
+ </div>
+
+ <div className="flex justify-end gap-3 pt-4 border-t border-gray-200">
+ <Button type="button"variant="secondary"onClick={onClose} disabled={loading}>{t('common.cancel')}</Button>
+ <Button type="submit"variant="primary"disabled={loading || !formData.parameter || !formData.value}>{loading ?'Updating...':'Update Result'}</Button>
+ </div>
+ </form>
+ </div>
+ </div>
+ </div>
+ );
 };
 
 export default ResultEditModal;

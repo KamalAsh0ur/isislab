@@ -45,16 +45,16 @@ std::string TestResult::statusToString(Status status) {
     return "PENDING";
   case Status::ENTERED:
     return "ENTERED";
-  case Status::REVIEWED:
-    return "REVIEWED";
-  case Status::VALIDATED:
-    return "VALIDATED";
-  case Status::RELEASED:
-    return "RELEASED";
-  case Status::REJECTED:
-    return "REJECTED";
-  case Status::REPEATED:
-    return "REPEATED";
+  case Status::TECHNICALLY_VALIDATED:
+    return "TECHNICALLY_VALIDATED";
+  case Status::CLINICALLY_REVIEWED:
+    return "CLINICALLY_REVIEWED";
+  case Status::FINAL:
+    return "FINAL";
+  case Status::AMENDED:
+    return "AMENDED";
+  case Status::CANCELLED:
+    return "CANCELLED";
   default:
     return "UNKNOWN";
   }
@@ -62,13 +62,15 @@ std::string TestResult::statusToString(Status status) {
 
 TestResult::Status TestResult::stringToStatus(const std::string &statusStr) {
   static const std::unordered_map<std::string, Status> statusMap = {
-      {"Ausstehend", Status::PENDING},    {"PENDING", Status::PENDING},
-      {"Eingegeben", Status::ENTERED},    {"ENTERED", Status::ENTERED},
-      {"Überprüft", Status::REVIEWED},    {"REVIEWED", Status::REVIEWED},
-      {"Validiert", Status::VALIDATED},   {"VALIDATED", Status::VALIDATED},
-      {"Freigegeben", Status::RELEASED},  {"RELEASED", Status::RELEASED},
-      {"Abgelehnt", Status::REJECTED},    {"REJECTED", Status::REJECTED},
-      {"Wiederholung", Status::REPEATED}, {"REPEATED", Status::REPEATED},
+      {"PENDING", Status::PENDING},
+      {"ENTERED", Status::ENTERED},
+      {"TECHNICALLY_VALIDATED", Status::TECHNICALLY_VALIDATED},
+      {"VALIDATED", Status::TECHNICALLY_VALIDATED},
+      {"CLINICALLY_REVIEWED", Status::CLINICALLY_REVIEWED},
+      {"FINAL", Status::FINAL},
+      {"RELEASED", Status::FINAL},
+      {"AMENDED", Status::AMENDED},
+      {"CANCELLED", Status::CANCELLED},
   };
 
   auto it = statusMap.find(statusStr);

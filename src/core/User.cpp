@@ -16,13 +16,15 @@ namespace core {
 User::User()
     : id_(0), username_(""), passwordHash_(""), role_(Role::VIEWER),
       roleName_(roleToString(role_)), active_(true), lastLogin_(0),
-      createdDate_(std::time(nullptr)), fullName_(""), email_("") {}
+      createdDate_(std::time(nullptr)), fullName_(""), email_(""),
+      canSignClinicalReports_(false), clinicalTitle_(""), avatar_("") {}
 
 User::User(const std::string &username, const std::string &passwordHash,
            Role role)
     : id_(0), username_(username), passwordHash_(passwordHash), role_(role),
       roleName_(roleToString(role)), active_(true), lastLogin_(0),
-      createdDate_(std::time(nullptr)), fullName_(""), email_("") {}
+      createdDate_(std::time(nullptr)), fullName_(""), email_(""),
+      canSignClinicalReports_(false), clinicalTitle_(""), avatar_("") {}
 
 // Helper function: Base64 encoding for binary data
 static std::string base64Encode(const unsigned char* data, size_t len) {

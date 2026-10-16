@@ -1,29 +1,104 @@
 #include "api/ApiServer.h"
+#ifndef SHUT_RDWR
+#define SHUT_RDWR 2
+#endif
+
+#ifndef MSG_NOSIGNAL
+#define MSG_NOSIGNAL 0
+#endif
+
 #include "utils/Fhir.h"
 #include "utils/Hl7.h"
 #include "utils/Logger.h"
+#include "utils/BackupManager.h"
+#include "utils/DataDirectoryManager.h"
+#include "utils/Config.h"
+#include "core/ClinicalInterpretation.h"
+#include "core/ClinicalInterpretationVersion.h"
+#include "core/InterpretationTemplate.h"
+#include "core/LicenseManager.h"
 #include <algorithm>
+#ifdef _WIN32
+#include <winsock2.h>
+#include <ws2tcpip.h>
+#else
 #include <arpa/inet.h>
+#endif
+
+// Fix Windows macro conflicts with our enum values
+#ifdef DELETE
+#undef DELETE
+#endif
+
 #include <cctype>
 #include <cerrno>
 #include <cstring>
 #include <ctime>
 #include <fstream>
 #include <mutex>
+#include <random>
+#include <iomanip>
+#ifndef _WIN32
+#ifndef _WIN32
 #include <netinet/in.h>
+#endif
+#endif
 #include <nlohmann/json.hpp>
 #include <sstream>
+#ifndef _WIN32
+#ifndef _WIN32
 #include <sys/socket.h>
+#endif
+#endif
 #include <sys/stat.h>
 #include <sys/time.h>
 #include <thread>
+#ifndef _WIN32
+#ifndef _WIN32
 #include <unistd.h>
+#else
+#include <io.h>
+#endif
+#else
+#include <io.h>
+#endif
 #include <unordered_set>
 using json = nlohmann::json;
 
 namespace opensylab {
 namespace api {
+
+
 namespace {
+
+#ifdef _WIN32
+#ifndef SD_BOTH
+#define SD_BOTH 2
+#endif
+#endif
+
+void closeClientSocket(int fd) {
+  if (fd < 0) return;
+#ifdef _WIN32
+  shutdown(fd, SD_BOTH);
+  closesocket(fd);
+#else
+  shutdown(fd, SHUT_RDWR);
+  close(fd);
+#endif
+}
+
+void closeServerSocket(int &fd) {
+  if (fd >= 0) {
+#ifdef _WIN32
+    closesocket(fd);
+#else
+    shutdown(fd, SHUT_RDWR);
+    close(fd);
+#endif
+    fd = -1;
+  }
+}
 
 std::string toLower(std::string value) {
   std::transform(
@@ -182,6 +257,31 @@ bool parseIntValue(const std::string &value, int &out) {
   } catch (...) {
     return false;
   }
+}
+
+static std::string jsonEscape(const std::string& input) {
+    std::string output;
+    output.reserve(input.length());
+    for (char c : input) {
+        if (c == '"') {
+            output += "\\\"";
+        } else if (c == '\\') {
+            output += "\\\\";
+        } else if (c == '\b') {
+            output += "\\b";
+        } else if (c == '\f') {
+            output += "\\f";
+        } else if (c == '\n') {
+            output += "\\n";
+        } else if (c == '\r') {
+            output += "\\r";
+        } else if (c == '\t') {
+            output += "\\t";
+        } else {
+            output += c;
+        }
+    }
+    return output;
 }
 
 bool parseDoubleValue(const std::string &value, double &out) {
@@ -407,17 +507,33 @@ ApiRouter::ApiRouter(std::shared_ptr<db::IDatabase> database)
   // Initialize JWT authentication from environment variable
   auth::JwtAuth::JwtConfig jwtConfig;
 
-  // Load JWT secret from environment variable (REQUIRED).
-  const char *envSecret = std::getenv("OPENSYLAB_JWT_SECRET");
+  // Load JWT secret from environment variable (check ISISLAB_JWT_SECRET, fallback to OPENSYLAB_JWT_SECRET).
+  const char *envSecret = std::getenv("ISISLAB_JWT_SECRET");
+  if (envSecret == nullptr || std::strlen(envSecret) < 32) {
+    envSecret = std::getenv("OPENSYLAB_JWT_SECRET");
+  }
   if (envSecret == nullptr || std::strlen(envSecret) < 32) {
     throw std::runtime_error(
-        "OPENSYLAB_JWT_SECRET is not set or too short (min 32 chars). "
+        "ISISLAB_JWT_SECRET (or OPENSYLAB_JWT_SECRET) is not set or too short (min 32 chars). "
         "Set the environment variable before starting. "
         "Generate with: openssl rand -hex 32");
   }
   jwtConfig.secret = envSecret;
 
-  jwtConfig.expirationMinutes = 60;
+  const char *envExp = std::getenv("ISISLAB_JWT_EXPIRATION_MINUTES");
+  if (envExp == nullptr || std::strlen(envExp) == 0) {
+    envExp = std::getenv("OPENSYLAB_JWT_EXPIRATION_MINUTES");
+  }
+  int expMin = 480; // Default to 8-hour clinical shift
+  if (envExp != nullptr && std::strlen(envExp) > 0) {
+    try {
+      int parsed = std::stoi(envExp);
+      if (parsed > 0) {
+        expMin = parsed;
+      }
+    } catch (...) {}
+  }
+  jwtConfig.expirationMinutes = expMin;
   jwtConfig.issuer = "opensylab";
 
   jwtAuth_ = std::make_unique<auth::JwtAuth>(jwtConfig);
@@ -456,6 +572,10 @@ std::string ApiRouter::orderToJson(const core::Order &order) {
       {"order_id", order.getOrderId()},
       {"sample_id", order.getSampleId()},
       {"test_type", order.getTestType()},
+      {"test_definition_id", order.getTestDefinitionId()},
+      {"visit_id", order.getVisitId()},
+      {"patient_id", order.getPatientId()},
+      {"price", order.getPrice()},
       {"status", order.getStatusString()},
       {"priority", order.getPriorityString()},
       {"requested_date", static_cast<long long>(order.getRequestedDate())},
@@ -465,33 +585,6 @@ std::string ApiRouter::orderToJson(const core::Order &order) {
       .dump();
 }
 
-std::string ApiRouter::resultToJson(const core::TestResult &result,
-                                    const std::string &orderIdStr) {
-  return json{
-      {"id", result.getId()},
-      {"result_id", result.getResultId()},
-      {"order_id",
-       orderIdStr.empty() ? std::to_string(result.getOrderId()) : orderIdStr},
-      {"test_definition_id", result.getTestDefinitionId()},
-      {"test_parameter", result.getTestParameter()},
-      {"value", result.getValue()},
-      {"unit", result.getUnit()},
-      {"reference_range", result.getReferenceRange()},
-      {"reference_low", result.getReferenceLow()},
-      {"reference_high", result.getReferenceHigh()},
-      {"status", result.getStatusString()},
-      {"flag", result.getFlagString()},
-      {"measured_date", static_cast<long long>(result.getMeasuredDate())},
-      {"measured_by", result.getMeasuredBy()},
-      {"comment", result.getComment()},
-      {"reviewed_date", static_cast<long long>(result.getReviewedDate())},
-      {"reviewed_by", result.getReviewedBy()},
-      {"validated_date", static_cast<long long>(result.getValidatedDate())},
-      {"validated_by", result.getValidatedBy()},
-      {"released_date", static_cast<long long>(result.getReleasedDate())},
-      {"released_by", result.getReleasedBy()}}
-      .dump();
-}
 
 std::string userToJson(const core::User &user) {
   return json{{"id", user.getId()},
@@ -499,6 +592,9 @@ std::string userToJson(const core::User &user) {
               {"role", user.getRoleString()},
               {"active", user.isActive()},
               {"must_change_password", user.mustChangePassword()},
+              {"can_sign_clinical_reports", user.canSignClinicalReports()},
+              {"clinical_title", user.getClinicalTitle()},
+              {"avatar", user.getAvatar()},
               {"created_at", static_cast<long long>(user.getCreatedDate())},
               {"last_login", static_cast<long long>(user.getLastLogin())},
               {"full_name", user.getFullName()},
@@ -608,7 +704,11 @@ ApiResponse ApiRouter::handleLogin(const ApiRequest &request) {
        {{"id", user->getId()},
         {"username", user->getUsername()},
         {"role", user->getRoleString()},
-        {"must_change_password", user->mustChangePassword()}}},
+        {"must_change_password", user->mustChangePassword()},
+        {"full_name", user->getFullName()},
+        {"avatar", user->getAvatar()},
+        {"can_sign_clinical_reports", user->canSignClinicalReports()},
+        {"clinical_title", user->getClinicalTitle()}}},
       {"expiresIn", expiresIn}};
 
   return ApiResponse{200, response.dump(), "application/json"};
@@ -647,19 +747,31 @@ std::optional<auth::JwtAuth::TokenPayload> ApiRouter::extractAndValidateJwt(
     }
   }
 
+  if (database_ && database_->isTokenBlacklisted(token)) {
+    return std::nullopt; // durable token blacklist check
+  }
+
   // Validate JWT token
   return jwtAuth_->validateToken(token);
 }
 
 ApiResponse ApiRouter::handleHealth() const {
   return ApiResponse{
-      200, json{{"status", "ok"}, {"service", "opensylab-lims"}}.dump(),
+      200,
+      json{{"status", "ok"},
+           {"service", "isislab-lims"},
+           {"name", "ISIS Lab Diagnostic LIMS Engine"},
+           {"vendor", "ISIS Lab maintainers"},
+           {"website", "https://github.com/KamalAsh0ur/isislab"},
+           {"version", "1.1.0"}}
+          .dump(),
       "application/json"};
 }
 
 ApiResponse ApiRouter::handleOpenApiSpec() const {
   static constexpr const char *kSpecPaths[] = {
       "docs/openapi.yaml",
+      "/usr/share/isislab/openapi.yaml",
       "/usr/share/opensylab/openapi.yaml",
   };
   for (const char *specPath : kSpecPaths) {
@@ -1345,6 +1457,14 @@ ApiResponse ApiRouter::handleCreateUser(const RouteContext &ctx) const {
   if (activeIt != payload.end()) {
     newUser.setActive(activeIt->second == "true" || activeIt->second == "1");
   }
+  auto signIt = payload.find("can_sign_clinical_reports");
+  if (signIt != payload.end()) {
+    newUser.setCanSignClinicalReports(signIt->second == "true" || signIt->second == "1");
+  }
+  auto titleIt = payload.find("clinical_title");
+  if (titleIt != payload.end()) {
+    newUser.setClinicalTitle(titleIt->second);
+  }
 
   if (!database_->createUser(newUser, ctx.actor)) {
     return makeDbErrorResponse(database_->getLastError());
@@ -1450,6 +1570,22 @@ ApiResponse ApiRouter::handleUpdateUser(const RouteContext &ctx) const {
   if (activeIt != payload.end()) {
     updated.setActive(activeIt->second == "true" || activeIt->second == "1");
   }
+  auto signIt = payload.find("can_sign_clinical_reports");
+  if (signIt != payload.end()) {
+    updated.setCanSignClinicalReports(signIt->second == "true" || signIt->second == "1");
+  }
+  auto titleIt = payload.find("clinical_title");
+  if (titleIt != payload.end()) {
+    updated.setClinicalTitle(titleIt->second);
+  }
+  auto avatarIt = payload.find("avatar");
+  if (avatarIt != payload.end()) {
+    if (avatarIt->second.size() > 3 * 1024 * 1024) {
+      return makeError(400, "validation_error", "Avatar image too large",
+                       "Avatar data must be under 2MB.");
+    }
+    updated.setAvatar(avatarIt->second);
+  }
   auto passwordIt = payload.find("password");
   const bool passwordChanged =
       passwordIt != payload.end() && !passwordIt->second.empty();
@@ -1543,6 +1679,43 @@ ApiResponse ApiRouter::handleChangeOwnPassword(const RouteContext &ctx) const {
   }
 
   return ApiResponse{200, "{\"success\":true}", "application/json"};
+}
+
+ApiResponse ApiRouter::handleUpdateOwnAvatar(const RouteContext &ctx) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "JWT required",
+                     "Use JWT authentication to update avatar.");
+  }
+
+  const std::string body = trimLeadingNewlines(ctx.request.body);
+  json bodyJson;
+  try {
+    bodyJson = json::parse(body);
+  } catch (const std::exception &e) {
+    return makeError(400, "bad_request", "Invalid JSON", e.what());
+  }
+
+  if (!bodyJson.is_object() || !bodyJson.contains("avatar") || !bodyJson["avatar"].is_string()) {
+    return makeError(400, "validation_error", "Missing or invalid avatar field",
+                     "Request body must be a JSON object containing a string 'avatar'.");
+  }
+
+  const std::string avatarStr = bodyJson["avatar"].get<std::string>();
+  if (avatarStr.size() > 3 * 1024 * 1024) {
+    return makeError(400, "validation_error", "Avatar too large",
+                     "Avatar data exceeds the maximum allowed size (2MB).");
+  }
+
+  if (!database_->updateUserAvatar(ctx.jwtPayload->userId, avatarStr, ctx.actor)) {
+    return makeDbErrorResponse(database_->getLastError());
+  }
+
+  auto user = database_->getUser(ctx.jwtPayload->userId);
+  if (!user) {
+    return makeError(404, "not_found", "User not found", "User not found.");
+  }
+
+  return ApiResponse{200, "{\"data\":" + userToJson(*user) + "}", "application/json"};
 }
 
 ApiResponse ApiRouter::handleDeleteUser(const RouteContext &ctx) const {
@@ -1749,21 +1922,38 @@ ApiResponse ApiRouter::handleGetSample(const RouteContext &ctx) const {
                      "application/json"};
 }
 
-ApiResponse ApiRouter::handleGenerateBarcode(const RouteContext &ctx) const {
-  auto now = std::time(nullptr);
-  std::tm* tm_info = std::localtime(&now);
-  char buf[32];
-  std::strftime(buf, sizeof(buf), "SMPL-%y%m%d%H%M%S", tm_info);
-  
-  // Append 4 random hex digits to avoid collisions in same second
-  int random_part = std::rand() % 0x10000;
-  char full_buf[64];
-  std::snprintf(full_buf, sizeof(full_buf), "%s-%04X", buf, random_part);
-  
-  std::string barcode(full_buf);
-  
-  return ApiResponse{200, "{\"data\":{\"barcode\":\"" + barcode + "\"}}", "application/json"};
+ApiResponse ApiRouter::handleGenerateSampleBarcode(const RouteContext &ctx) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Unauthorized", "Please authenticate.");
+  }
+
+  std::time_t now = std::time(nullptr);
+  std::tm tm{};
+#ifdef _WIN32
+  gmtime_s(&tm, &now);
+#else
+  gmtime_r(&now, &tm);
+#endif
+  char dateBuf[16];
+  std::strftime(dateBuf, sizeof(dateBuf), "%Y%m%d", &tm);
+
+  std::random_device rd;
+  std::mt19937 gen(rd());
+  std::uniform_int_distribution<int> dist(1000, 9999);
+
+  std::string barcode;
+  for (int attempt = 0; attempt < 50; ++attempt) {
+    int rnd = dist(gen);
+    barcode = "SMP-" + std::string(dateBuf) + "-" + std::to_string(rnd);
+    auto existing = database_->getSampleByBarcode(barcode);
+    if (!existing) {
+      break;
+    }
+  }
+
+  return ApiResponse{200, json{{"data", {{"barcode", barcode}}}}.dump(), "application/json"};
 }
+
 
 ApiResponse ApiRouter::handleListOrders(const RouteContext &ctx) const {
   db::IDatabase::OrderFilter filter;
@@ -1793,6 +1983,13 @@ ApiResponse ApiRouter::handleListOrders(const RouteContext &ctx) const {
     }
     filter.priority = core::Order::priorityToString(
         core::Order::stringToPriority(priorityIt->second));
+  }
+  auto patientIt = ctx.query.find("patient_id");
+  if (patientIt != ctx.query.end()) {
+    int pid = 0;
+    if (parseIntValue(patientIt->second, pid) && pid > 0) {
+      filter.patientId = pid;
+    }
   }
   auto limitIt = ctx.query.find("limit");
   if (limitIt != ctx.query.end()) {
@@ -1876,8 +2073,16 @@ ApiResponse ApiRouter::handleGetOrder(const RouteContext &ctx) const {
     return makeError(400, "validation_error", "Missing order_id",
                      "Provide order_id in URL path.");
   }
-  auto order = database_->getOrderByOrderId(orderId);
-  if (database_->hasError()) {
+  std::unique_ptr<core::Order> order;
+  int numericId = 0;
+  if (parseIntValue(orderId, numericId) && numericId > 0) {
+    order = database_->getOrder(numericId);
+  }
+  if (!order) {
+    database_->clearError();
+    order = database_->getOrderByOrderId(orderId);
+  }
+  if (database_->hasError() && !order) {
     return makeDbErrorResponse(database_->getLastError());
   }
   if (!order) {
@@ -1970,14 +2175,23 @@ ApiResponse ApiRouter::handleListResults(const RouteContext &ctx) const {
   // Cap prevents unbounded table scans into RAM on large result sets.
   constexpr int kMemFilterFetchCap = 10000;
   bool hasMemFilter = !statusFilter.empty() || !flagFilter.empty();
+  std::optional<int> effectiveLimit = limit;
+  if (!effectiveLimit.has_value() && orderIt == ctx.query.end()) {
+    effectiveLimit = 100;
+  }
   std::optional<int> dbLimit =
-      hasMemFilter ? std::make_optional(kMemFilterFetchCap) : limit;
+      hasMemFilter ? std::make_optional(kMemFilterFetchCap) : effectiveLimit;
   std::optional<int> dbOffset = hasMemFilter ? std::make_optional(0) : offset;
   if (orderIt != ctx.query.end()) {
     int orderId = 0;
     if (!parseIntValue(orderIt->second, orderId) || orderId <= 0) {
-      return makeError(400, "validation_error", "Invalid order_id",
-                       "Provide numeric order_id.");
+      auto ord = database_->getOrderByOrderId(orderIt->second);
+      if (ord) {
+        orderId = ord->getId();
+      } else {
+        return makeError(400, "validation_error", "Invalid order_id",
+                         "Provide numeric order_id or valid order code.");
+      }
     }
     results = database_->getTestResultsByOrderId(orderId, dbLimit, dbOffset);
     resultsOrderIdFilter = orderId;
@@ -2076,42 +2290,6 @@ ApiResponse ApiRouter::handleListResults(const RouteContext &ctx) const {
   return ApiResponse{200, out, "application/json"};
 }
 
-ApiResponse ApiRouter::handleGetResult(const RouteContext &ctx) const {
-  const std::string resultId =
-      urlDecode(ctx.path.substr(std::string("/api/v1/results/").size()));
-  if (resultId.empty()) {
-    return makeError(400, "validation_error", "Missing result_id",
-                     "Provide result_id in URL path.");
-  }
-  auto result = database_->getTestResultByResultId(resultId);
-  if (database_->hasError()) {
-    return makeDbErrorResponse(database_->getLastError());
-  }
-  if (!result) {
-    return makeError(404, "not_found", "Result not found",
-                     "Verify the result_id.");
-  }
-
-  core::AuditEntry entry(core::AuditEntry::ActionType::ACCESS,
-                         core::AuditEntry::EntityType::RESULT, resultId,
-                         ctx.actor, "API READ /results/" + resultId);
-  if (!database_->logAudit(entry)) {
-    LOG_ERROR("[Audit] logAudit failed: {}", database_->getLastError());
-    return makeError(500, "internal_error", "Audit log failed",
-                     "Please contact the system administrator.");
-  }
-
-  {
-    std::string oidStr;
-    auto parentOrder = database_->getOrder(result->getOrderId());
-    if (parentOrder) {
-      oidStr = parentOrder->getOrderId();
-    }
-    return ApiResponse{200,
-                       "{\"data\":" + resultToJson(*result, oidStr) + "}",
-                       "application/json"};
-  }
-}
 
 ApiResponse ApiRouter::handleCreateSample(
     const RouteContext &ctx,
@@ -2302,188 +2480,6 @@ ApiResponse ApiRouter::handleCreateOrder(
                      "application/json"};
 }
 
-ApiResponse ApiRouter::handleCreateResult(
-    const RouteContext &ctx,
-    std::unordered_map<std::string, std::string> &payload) const {
-  if (payload.find("result_id") == payload.end() ||
-      payload["result_id"].empty()) {
-    return makeError(400, "validation_error", "Missing result_id",
-                     "Provide result_id in request body.");
-  }
-  if (payload.find("order_id") == payload.end() ||
-      payload["order_id"].empty()) {
-    return makeError(400, "validation_error", "Missing order_id",
-                     "Provide order_id in request body.");
-  }
-  if (payload.find("test_parameter") == payload.end() ||
-      payload["test_parameter"].empty()) {
-    return makeError(400, "validation_error", "Missing test_parameter",
-                     "Provide test_parameter in request body.");
-  }
-  if (payload.find("value") == payload.end() || payload["value"].empty()) {
-    return makeError(400, "validation_error", "Missing value",
-                     "Provide value in request body.");
-  }
-  if (payload.find("unit") == payload.end() || payload["unit"].empty()) {
-    return makeError(400, "validation_error", "Missing unit",
-                     "Provide unit in request body.");
-  }
-
-  int orderId = 0;
-  if (!parseIntValue(payload["order_id"], orderId) || orderId <= 0) {
-    return makeError(400, "validation_error", "Invalid order_id",
-                     "Provide numeric order_id.");
-  }
-  // Validate order exists and has active status (orderId is the numeric PK)
-  auto orderRef = database_->getOrder(orderId);
-  if (!orderRef) {
-    return makeError(422, "unprocessable_entity", "Order not found",
-                     "Provide the numeric order id (orders.id, not the "
-                     "order_id string).");
-  }
-  {
-    auto orderStatus = orderRef->getStatus();
-    if (orderStatus != core::Order::Status::IN_PROGRESS &&
-        orderStatus != core::Order::Status::COMPLETED) {
-      return makeError(
-          409, "conflict", "Order not active",
-          "Results can only be added to IN_PROGRESS or COMPLETED orders.");
-    }
-  }
-
-  // Validate required field lengths
-  std::string validationError;
-  if (!validateStringLength(payload["result_id"], 1, 64, validationError)) {
-    return makeError(400, "validation_error", "Invalid result_id",
-                     validationError);
-  }
-  if (!validateStringLength(payload["test_parameter"], 1, 255,
-                            validationError)) {
-    return makeError(400, "validation_error", "Invalid test_parameter",
-                     validationError);
-  }
-  if (!validateStringLength(payload["value"], 1, 255, validationError)) {
-    return makeError(400, "validation_error", "Invalid value",
-                     validationError);
-  }
-  if (!validateStringLength(payload["unit"], 1, 255, validationError)) {
-    return makeError(400, "validation_error", "Invalid unit",
-                     validationError);
-  }
-
-  core::TestResult result(payload["result_id"], orderId,
-                          payload["test_parameter"]);
-  result.setValue(payload["value"]);
-  result.setUnit(payload["unit"]);
-  auto refRangeIt = payload.find("reference_range");
-  if (refRangeIt != payload.end()) {
-    // Validate reference_range length if provided
-    if (!refRangeIt->second.empty() &&
-        !validateStringLength(refRangeIt->second, 1, 255, validationError)) {
-      return makeError(400, "validation_error", "Invalid reference_range",
-                       validationError);
-    }
-    result.setReferenceRange(refRangeIt->second);
-  }
-  auto refLowIt = payload.find("reference_low");
-  auto refHighIt = payload.find("reference_high");
-  double refLow = 0.0;
-  double refHigh = 0.0;
-  bool hasRefLow = false;
-  bool hasRefHigh = false;
-
-  if (refLowIt != payload.end() && !refLowIt->second.empty()) {
-    if (!parseDoubleValue(refLowIt->second, refLow)) {
-      return makeError(400, "validation_error", "Invalid reference_low",
-                       "Provide numeric reference_low.");
-    }
-    hasRefLow = true;
-    result.setReferenceLow(refLow);
-  }
-  if (refHighIt != payload.end() && !refHighIt->second.empty()) {
-    if (!parseDoubleValue(refHighIt->second, refHigh)) {
-      return makeError(400, "validation_error", "Invalid reference_high",
-                       "Provide numeric reference_high.");
-    }
-    hasRefHigh = true;
-    result.setReferenceHigh(refHigh);
-  }
-  // Validate that reference_high > reference_low when both are provided
-  if (hasRefLow && hasRefHigh && refHigh <= refLow) {
-    return makeError(400, "validation_error", "Invalid reference range",
-                     "reference_high must be greater than reference_low.");
-  }
-  auto statusIt = payload.find("status");
-  if (statusIt != payload.end() && !statusIt->second.empty()) {
-    try {
-      result.setStatus(core::TestResult::stringToStatus(statusIt->second));
-    } catch (const std::exception &e) {
-      return makeError(400, "validation_error", "Invalid status", e.what());
-    }
-  } else {
-    result.setStatus(core::TestResult::Status::ENTERED);
-  }
-  auto measuredIt = payload.find("measured_date");
-  if (measuredIt != payload.end() && !measuredIt->second.empty()) {
-    std::time_t ts{};
-    if (!parseTimeValue(measuredIt->second, ts)) {
-      return makeError(400, "validation_error", "Invalid measured_date",
-                       "Provide Unix timestamp for measured_date.");
-    }
-    result.setMeasuredDate(ts);
-  } else {
-    result.setMeasuredDate(std::time(nullptr));
-  }
-  auto measuredByIt = payload.find("measured_by");
-  if (measuredByIt != payload.end()) {
-    // Validate measured_by length if provided
-    if (!measuredByIt->second.empty() &&
-        !validateStringLength(measuredByIt->second, 1, 255, validationError)) {
-      return makeError(400, "validation_error", "Invalid measured_by",
-                       validationError);
-    }
-    result.setMeasuredBy(measuredByIt->second);
-  }
-  auto commentIt = payload.find("comment");
-  if (commentIt != payload.end()) {
-    // Validate comment length if provided
-    if (!commentIt->second.empty() &&
-        !validateStringLength(commentIt->second, 1, 5000, validationError)) {
-      return makeError(400, "validation_error", "Invalid comment",
-                       validationError);
-    }
-    result.setComment(commentIt->second);
-  }
-  auto flagIt = payload.find("flag");
-  if (flagIt != payload.end() && !flagIt->second.empty()) {
-    try {
-      result.setFlag(core::TestResult::stringToFlag(flagIt->second));
-    } catch (const std::exception &e) {
-      return makeError(400, "validation_error", "Invalid flag", e.what());
-    }
-  } else {
-    result.setFlag(result.evaluateFlag());
-  }
-
-  if (!database_->createTestResult(result, ctx.actor)) {
-    return makeDbErrorResponse(database_->getLastError());
-  }
-
-  auto created = database_->getTestResultByResultId(result.getResultId());
-  database_->clearError(); // Read-back failure is non-fatal; fall back to
-                           // in-memory object
-  const core::TestResult &responseResult = created ? *created : result;
-  {
-    std::string oidStr;
-    auto parentOrder = database_->getOrder(responseResult.getOrderId());
-    if (parentOrder) {
-      oidStr = parentOrder->getOrderId();
-    }
-    return ApiResponse{
-        201, "{\"data\":" + resultToJson(responseResult, oidStr) + "}",
-        "application/json"};
-  }
-}
 
 ApiResponse ApiRouter::handleUpdateSample(
     const RouteContext &ctx,
@@ -2635,8 +2631,16 @@ ApiResponse ApiRouter::handleUpdateOrder(
     return makeError(400, "validation_error", "Invalid order_id",
                      "order_id must not exceed 64 characters.");
   }
-  auto existing = database_->getOrderByOrderId(orderId);
-  if (database_->hasError()) {
+  std::unique_ptr<core::Order> existing;
+  int numericId = 0;
+  if (parseIntValue(orderId, numericId) && numericId > 0) {
+    existing = database_->getOrder(numericId);
+  }
+  if (!existing) {
+    database_->clearError();
+    existing = database_->getOrderByOrderId(orderId);
+  }
+  if (database_->hasError() && !existing) {
     return makeDbErrorResponse(database_->getLastError());
   }
   if (!existing) {
@@ -2783,238 +2787,6 @@ ApiResponse ApiRouter::handleUpdateOrder(
                      "application/json"};
 }
 
-ApiResponse ApiRouter::handleUpdateResult(
-    const RouteContext &ctx,
-    const std::unordered_map<std::string, std::string> &payload) const {
-  const std::string resultId =
-      urlDecode(ctx.path.substr(std::string("/api/v1/results/").size()));
-  if (resultId.empty()) {
-    return makeError(400, "validation_error", "Missing result_id",
-                     "Provide result_id in URL path.");
-  }
-  if (resultId.size() > 64) {
-    return makeError(400, "validation_error", "Invalid result_id",
-                     "result_id must not exceed 64 characters.");
-  }
-  auto existing = database_->getTestResultByResultId(resultId);
-  if (database_->hasError()) {
-    return makeDbErrorResponse(database_->getLastError());
-  }
-  if (!existing) {
-    return makeError(404, "not_found", "Result not found",
-                     "Verify the result_id.");
-  }
-
-  // Immutability guard: VALIDATED and REJECTED results cannot be edited
-  {
-    const auto s = existing->getStatus();
-    if (s == core::TestResult::Status::VALIDATED ||
-        s == core::TestResult::Status::REJECTED) {
-      return makeError(
-          409, "conflict", "Result is immutable",
-          "VALIDATED and REJECTED results cannot be edited (ISO 15189).");
-    }
-  }
-
-  auto idIt = payload.find("result_id");
-  if (idIt != payload.end() && idIt->second != resultId) {
-    return makeError(409, "conflict", "result_id mismatch",
-                     "result_id in body must match URL.");
-  }
-  auto paramIt = payload.find("test_parameter");
-  if (paramIt == payload.end() || paramIt->second.empty()) {
-    return makeError(400, "validation_error", "Missing test_parameter",
-                     "Provide test_parameter in request body.");
-  }
-  auto valueIt = payload.find("value");
-  if (valueIt == payload.end() || valueIt->second.empty()) {
-    return makeError(400, "validation_error", "Missing value",
-                     "Provide value in request body.");
-  }
-  auto unitIt = payload.find("unit");
-  if (unitIt == payload.end() || unitIt->second.empty()) {
-    return makeError(400, "validation_error", "Missing unit",
-                     "Provide unit in request body.");
-  }
-
-  // Validate required field lengths
-  std::string validationError;
-  if (!validateStringLength(paramIt->second, 1, 255, validationError)) {
-    return makeError(400, "validation_error", "Invalid test_parameter",
-                     validationError);
-  }
-  if (!validateStringLength(valueIt->second, 1, 255, validationError)) {
-    return makeError(400, "validation_error", "Invalid value",
-                     validationError);
-  }
-  if (!validateStringLength(unitIt->second, 1, 255, validationError)) {
-    return makeError(400, "validation_error", "Invalid unit",
-                     validationError);
-  }
-
-  core::TestResult updated = *existing;
-  updated.setResultId(resultId);
-  updated.setTestParameter(paramIt->second);
-  updated.setValue(valueIt->second);
-  updated.setUnit(unitIt->second);
-  auto orderIt = payload.find("order_id");
-  if (orderIt != payload.end() && !orderIt->second.empty()) {
-    int orderId = 0;
-    if (!parseIntValue(orderIt->second, orderId) || orderId <= 0) {
-      return makeError(400, "validation_error", "Invalid order_id",
-                       "Provide numeric order_id.");
-    }
-    if (!database_->getOrder(orderId)) {
-      return makeError(422, "validation_error", "Unknown order_id",
-                       "The provided order_id does not exist.");
-    }
-    updated.setOrderId(orderId);
-  }
-  auto refRangeIt = payload.find("reference_range");
-  if (refRangeIt != payload.end()) {
-    // Validate reference_range length if provided
-    if (!refRangeIt->second.empty() &&
-        !validateStringLength(refRangeIt->second, 1, 255, validationError)) {
-      return makeError(400, "validation_error", "Invalid reference_range",
-                       validationError);
-    }
-    updated.setReferenceRange(refRangeIt->second);
-  }
-  auto refLowIt = payload.find("reference_low");
-  auto refHighIt = payload.find("reference_high");
-  bool updatedRefLow = false;
-  bool updatedRefHigh = false;
-
-  if (refLowIt != payload.end() && !refLowIt->second.empty()) {
-    double refLow = 0.0;
-    if (!parseDoubleValue(refLowIt->second, refLow)) {
-      return makeError(400, "validation_error", "Invalid reference_low",
-                       "Provide numeric reference_low.");
-    }
-    updated.setReferenceLow(refLow);
-    updatedRefLow = true;
-  }
-  if (refHighIt != payload.end() && !refHighIt->second.empty()) {
-    double refHigh = 0.0;
-    if (!parseDoubleValue(refHighIt->second, refHigh)) {
-      return makeError(400, "validation_error", "Invalid reference_high",
-                       "Provide numeric reference_high.");
-    }
-    updated.setReferenceHigh(refHigh);
-    updatedRefHigh = true;
-  }
-  // Validate that reference_high > reference_low (check final state if
-  // either was updated)
-  if (updatedRefLow || updatedRefHigh) {
-    double finalRefLow = updated.getReferenceLow();
-    double finalRefHigh = updated.getReferenceHigh();
-    // Only validate if both have non-zero values
-    if (finalRefLow != 0.0 && finalRefHigh != 0.0 &&
-        finalRefHigh <= finalRefLow) {
-      return makeError(400, "validation_error", "Invalid reference range",
-                       "reference_high must be greater than reference_low.");
-    }
-  }
-  auto statusIt = payload.find("status");
-  if (statusIt != payload.end() && !statusIt->second.empty()) {
-    try {
-      const auto newStatus =
-          core::TestResult::stringToStatus(statusIt->second);
-      // Enforce terminal-state rule: REJECTED results cannot be
-      // re-validated
-      static const std::unordered_map<std::string, std::vector<std::string>>
-          kResultTrans = {
-              {"PENDING", {"ENTERED", "REJECTED"}},
-              {"ENTERED", {"VALIDATED", "REJECTED", "REPEATED"}},
-              {"VALIDATED", {}},
-              {"REPEATED", {"ENTERED", "VALIDATED", "REJECTED"}},
-              {"REJECTED", {}}, // terminal â€” no transitions allowed
-          };
-      const std::string cs = existing->getStatusString();
-      const std::string ns = core::TestResult::statusToString(newStatus);
-      const auto ti = kResultTrans.find(cs);
-      if (ti == kResultTrans.end()) {
-        return makeError(409, "conflict", "Unknown current status",
-                         "Status '" + cs +
-                             "' is not recognized; transition rejected.");
-      }
-      const auto &allowed = ti->second;
-      if (std::find(allowed.begin(), allowed.end(), ns) == allowed.end() &&
-          cs != ns) {
-        return makeError(409, "conflict", "Invalid status transition",
-                         "Transition from " + cs + " to " + ns +
-                             " is not allowed.");
-      }
-      // ISO 15189 Â§5.8: only ADMIN may release (VALIDATE) results â€”
-      // prevents a technician from self-validating their own measurements.
-      if (ns == "VALIDATED" && ctx.effectiveRole != "ADMIN") {
-        return makeError(
-            403, "forbidden", "Insufficient permissions",
-            "Only ADMIN role may validate (release) test results.");
-      }
-      updated.setStatus(newStatus);
-    } catch (const std::exception &e) {
-      return makeError(400, "validation_error", "Invalid status", e.what());
-    }
-  }
-  auto measuredIt = payload.find("measured_date");
-  if (measuredIt != payload.end() && !measuredIt->second.empty()) {
-    std::time_t ts{};
-    if (!parseTimeValue(measuredIt->second, ts)) {
-      return makeError(400, "validation_error", "Invalid measured_date",
-                       "Provide Unix timestamp for measured_date.");
-    }
-    updated.setMeasuredDate(ts);
-  }
-  auto measuredByIt = payload.find("measured_by");
-  if (measuredByIt != payload.end()) {
-    // Validate measured_by length if provided
-    if (!measuredByIt->second.empty() &&
-        !validateStringLength(measuredByIt->second, 1, 255, validationError)) {
-      return makeError(400, "validation_error", "Invalid measured_by",
-                       validationError);
-    }
-    updated.setMeasuredBy(measuredByIt->second);
-  }
-  auto commentIt = payload.find("comment");
-  if (commentIt != payload.end()) {
-    // Validate comment length if provided
-    if (!commentIt->second.empty() &&
-        !validateStringLength(commentIt->second, 1, 5000, validationError)) {
-      return makeError(400, "validation_error", "Invalid comment",
-                       validationError);
-    }
-    updated.setComment(commentIt->second);
-  }
-  auto flagIt = payload.find("flag");
-  if (flagIt != payload.end() && !flagIt->second.empty()) {
-    try {
-      updated.setFlag(core::TestResult::stringToFlag(flagIt->second));
-    } catch (const std::exception &e) {
-      return makeError(400, "validation_error", "Invalid flag", e.what());
-    }
-  } else {
-    updated.setFlag(updated.evaluateFlag());
-  }
-
-  if (!database_->updateTestResult(updated, ctx.actor)) {
-    return makeDbErrorResponse(database_->getLastError());
-  }
-  auto refreshedResult =
-      database_->getTestResultByResultId(updated.getResultId());
-  const core::TestResult &rspResult =
-      refreshedResult ? *refreshedResult : updated;
-  {
-    std::string oidStr;
-    auto parentOrder = database_->getOrder(rspResult.getOrderId());
-    if (parentOrder) {
-      oidStr = parentOrder->getOrderId();
-    }
-    return ApiResponse{200,
-                       "{\"data\":" + resultToJson(rspResult, oidStr) + "}",
-                       "application/json"};
-  }
-}
 
 ApiResponse ApiRouter::handleDeleteSample(const RouteContext &ctx) const {
   const std::string sampleId =
@@ -3089,8 +2861,16 @@ ApiResponse ApiRouter::handleDeleteOrder(const RouteContext &ctx) const {
     return makeError(400, "validation_error", "Invalid order_id",
                      "order_id must not exceed 64 characters.");
   }
-  auto existing = database_->getOrderByOrderId(orderId);
-  if (database_->hasError()) {
+  std::unique_ptr<core::Order> existing;
+  int numericId = 0;
+  if (parseIntValue(orderId, numericId) && numericId > 0) {
+    existing = database_->getOrder(numericId);
+  }
+  if (!existing) {
+    database_->clearError();
+    existing = database_->getOrderByOrderId(orderId);
+  }
+  if (database_->hasError() && !existing) {
     return makeDbErrorResponse(database_->getLastError());
   }
   if (!existing) {
@@ -3118,8 +2898,8 @@ ApiResponse ApiRouter::handleDeleteOrder(const RouteContext &ctx) const {
     auto results = database_->getTestResultsByOrderId(existing->getId());
     for (const auto &res : results) {
       const auto rs = res->getStatus();
-      if (rs != core::TestResult::Status::VALIDATED &&
-          rs != core::TestResult::Status::REJECTED) {
+      if (rs != core::TestResult::Status::TECHNICALLY_VALIDATED &&
+          rs != core::TestResult::Status::CANCELLED) {
         return makeError(409, "conflict", "Order has active results",
                          "Result " + res->getResultId() +
                              " must be completed or rejected before "
@@ -3134,45 +2914,6 @@ ApiResponse ApiRouter::handleDeleteOrder(const RouteContext &ctx) const {
   return ApiResponse{204, "", "application/json"};
 }
 
-ApiResponse ApiRouter::handleDeleteResult(const RouteContext &ctx) const {
-  const std::string resultId =
-      urlDecode(ctx.path.substr(std::string("/api/v1/results/").size()));
-  if (resultId.empty()) {
-    return makeError(400, "validation_error", "Missing result_id",
-                     "Provide result_id in URL path.");
-  }
-  if (resultId.size() > 64) {
-    return makeError(400, "validation_error", "Invalid result_id",
-                     "result_id must not exceed 64 characters.");
-  }
-  auto existing = database_->getTestResultByResultId(resultId);
-  if (database_->hasError()) {
-    return makeDbErrorResponse(database_->getLastError());
-  }
-  if (!existing) {
-    return makeError(404, "not_found", "Result not found",
-                     "Verify the result_id.");
-  }
-
-  {
-    const auto s = existing->getStatus();
-    if (s == core::TestResult::Status::REJECTED) {
-      // REJECTED = already soft-deleted; return 204 to make DELETE
-      // idempotent
-      return ApiResponse{204, "", "application/json"};
-    }
-    if (s == core::TestResult::Status::VALIDATED) {
-      return makeError(409, "conflict", "Result cannot be deleted",
-                       "VALIDATED results are immutable (ISO 15189).");
-    }
-  }
-
-  if (!database_->deleteTestResult(existing->getId(), ctx.actor)) {
-    return makeDbErrorResponse(database_->getLastError());
-  }
-
-  return ApiResponse{204, "", "application/json"};
-}
 
 ApiResponse ApiRouter::handleRequest(const ApiRequest &request) {
   if (!database_) {
@@ -3192,6 +2933,21 @@ ApiResponse ApiRouter::handleRequest(const ApiRequest &request) {
   const size_t qpos = path.find('?');
   if (qpos != std::string::npos) {
     path = path.substr(0, qpos);
+  }
+
+  // Route: GET / or /api or /api/v1 (root API greeting)
+  if (method == "get" && (path == "/" || path == "/api" || path == "/api/v1")) {
+    return ApiResponse{
+        200,
+        json{{"status", "ok"},
+             {"service", "isislab-lims"},
+             {"name", "ISIS Lab Diagnostic LIMS Engine"},
+             {"vendor", "ISIS Lab maintainers"},
+             {"website", "https://github.com/KamalAsh0ur/isislab"},
+             {"version", "1.1.0"},
+             {"copyright", "Copyright (C) 2026 ISIS Lab maintainers. All rights reserved in ISIS Lab-owned original materials and modifications, subject to applicable third-party licenses."}}
+            .dump(),
+        "application/json"};
   }
 
   // Route: GET /api/v1/health (unauthenticated)
@@ -3369,9 +3125,9 @@ ApiResponse ApiRouter::handleRequest(const ApiRequest &request) {
                          isGet,          isPost,  isPut,  isDelete};
 
   // RBAC: VIEWER role cannot write lab data (applies to POST, PUT, DELETE)
-  // Exceptions: own password change, MFA enrollment, MFA disable
+  // Exceptions: own password change, own avatar update, MFA enrollment, MFA disable
   if (!isGet && (effectiveRole == "VIEWER" || effectiveRole == "CUSTOM") &&
-      !(isPut && path == "/api/v1/users/me/password") &&
+      !(isPut && (path == "/api/v1/users/me/password" || path == "/api/v1/users/me/avatar")) &&
       !(isPost && path == "/api/v1/auth/mfa/enroll") &&
       !(isPost && path == "/api/v1/auth/mfa/verify-enrollment") &&
       !(isDelete && path == "/api/v1/auth/mfa")) {
@@ -3380,13 +3136,15 @@ ApiResponse ApiRouter::handleRequest(const ApiRequest &request) {
         "VIEWER and CUSTOM roles cannot create, update, or delete records.");
   }
 
-  // must_change_password enforcement: block all mutation paths until password
+  // must_change_password enforcement: block non-password-change API paths until password
   // is changed
-  if (jwtPayload.has_value() && !isGet &&
+  if (jwtPayload.has_value() &&
       !(isPut && path == "/api/v1/users/me/password") &&
       !(isPost && path == "/api/v1/auth/mfa/enroll") &&
       !(isPost && path == "/api/v1/auth/mfa/verify-enrollment") &&
-      !(isDelete && path == "/api/v1/auth/mfa")) {
+      !(isDelete && path == "/api/v1/auth/mfa") &&
+      !(isPost && path == "/api/v1/auth/logout") &&
+      !(isGet && (path == "/api/v1/auth/me" || path == "/api/v1/users/me"))) {
     auto currentUser = database_->getUser(jwtPayload->userId);
     // Fail closed: if the account can't be loaded (deleted mid-session / DB
     // error), do not let the mutating request through.
@@ -3420,53 +3178,88 @@ ApiResponse ApiRouter::handleRequest(const ApiRequest &request) {
     return handleMfaDisable(ctx);
   }
 
+  std::unordered_map<std::string, std::string> payload;
+  const bool isResultActionPost = isPost && path.rfind("/api/v1/results/", 0) == 0 &&
+      (path.find("/review") != std::string::npos ||
+       path.find("/validate") != std::string::npos ||
+       path.find("/release") != std::string::npos ||
+       path.find("/cancel") != std::string::npos ||
+       path.find("/submit") != std::string::npos ||
+       path.find("/clinically-review") != std::string::npos ||
+       path.find("/technically-validate") != std::string::npos ||
+       path.find("/finalize") != std::string::npos);
+
   if ((isPost || isPut) && path.rfind("/api/v1/users", 0) != 0 &&
       path != "/api/v1/hl7/import" && path != "/api/v1/fhir/import") {
-    // Enforce Content-Type: application/json for all JSON-body endpoints
-    {
-      const auto ctIt = request.headers.find("content-type");
-      if (ctIt == request.headers.end() ||
-          ctIt->second.find("application/json") == std::string::npos) {
-        return makeError(415, "unsupported_media_type",
-                         "Content-Type must be application/json",
-                         "Set the Content-Type header to application/json.");
+    if (!isResultActionPost) {
+      // Enforce Content-Type: application/json for all JSON-body endpoints
+      {
+        const auto ctIt = request.headers.find("content-type");
+        if (ctIt == request.headers.end() ||
+            ctIt->second.find("application/json") == std::string::npos) {
+          return makeError(415, "unsupported_media_type",
+                           "Content-Type must be application/json",
+                           "Set the Content-Type header to application/json.");
+        }
+      }
+
+      const std::string body = trimLeadingNewlines(request.body);
+      if (body.empty()) {
+        return makeError(400, "validation_error", "Missing request body",
+                         "Provide JSON payload in request body.");
+      }
+
+      json jsonPayload;
+      try {
+        jsonPayload = json::parse(body);
+      } catch (const json::exception &) {
+        return makeError(400, "validation_error", "Invalid JSON payload",
+                         "Request body is not valid JSON.");
+      }
+      if (!jsonPayload.is_object()) {
+        return makeError(400, "validation_error", "Invalid JSON payload",
+                         "Expected a JSON object.");
+      }
+      // Build a string map from the JSON object so the downstream field-access
+      // code continues to work without modification. Numbers and booleans are
+      // converted to their string representations; null / absent keys are
+      // omitted.
+      for (auto it = jsonPayload.begin(); it != jsonPayload.end(); ++it) {
+        if (it.value().is_null())
+          continue;
+        std::string val;
+        if (it.value().is_string()) {
+          val = it.value().get<std::string>();
+        } else {
+          val = it.value().dump();
+        }
+        payload[it.key()] = val;
+      }
+    } else {
+      const std::string body = trimLeadingNewlines(request.body);
+      if (!body.empty()) {
+        try {
+          json jsonPayload = json::parse(body);
+          if (jsonPayload.is_object()) {
+            for (auto it = jsonPayload.begin(); it != jsonPayload.end(); ++it) {
+              if (it.value().is_null()) continue;
+              payload[it.key()] = it.value().is_string() ? it.value().get<std::string>() : it.value().dump();
+            }
+          }
+        } catch (...) {}
       }
     }
 
-    const std::string body = trimLeadingNewlines(request.body);
-    if (body.empty()) {
-      return makeError(400, "validation_error", "Missing request body",
-                       "Provide JSON payload in request body.");
+    
+    if (path.rfind("/api/v1/patients/", 0) == 0 && path.find("/consents") != std::string::npos && isPost) {
+      return handleCreatePatientConsent(ctx, payload);
     }
-
-    json jsonPayload;
-    try {
-      jsonPayload = json::parse(body);
-    } catch (const json::exception &) {
-      return makeError(400, "validation_error", "Invalid JSON payload",
-                       "Request body is not valid JSON.");
+    if (path.rfind("/api/v1/consents/", 0) == 0 && isPut) {
+      return handleUpdatePatientConsent(ctx, payload);
     }
-    if (!jsonPayload.is_object()) {
-      return makeError(400, "validation_error", "Invalid JSON payload",
-                       "Expected a JSON object.");
+    if (path == "/api/v1/audit" && isPost) {
+      return handleLogPrintAudit(ctx, payload);
     }
-    // Build a string map from the JSON object so the downstream field-access
-    // code continues to work without modification. Numbers and booleans are
-    // converted to their string representations; null / absent keys are
-    // omitted.
-    std::unordered_map<std::string, std::string> payload;
-    for (auto it = jsonPayload.begin(); it != jsonPayload.end(); ++it) {
-      if (it.value().is_null())
-        continue;
-      std::string val;
-      if (it.value().is_string()) {
-        val = it.value().get<std::string>();
-      } else {
-        val = it.value().dump();
-      }
-      payload[it.key()] = val;
-    }
-
     
     if (path == "/api/v1/reports" && isPost) {
       return handleCreateReport(ctx, payload);
@@ -3475,7 +3268,7 @@ ApiResponse ApiRouter::handleRequest(const ApiRequest &request) {
     if (path == "/api/v1/inventory" && isPost) {
       return handleCreateInventory(ctx, payload);
     }
-    if (path.starts_with("/api/v1/inventory/") && isPut) {
+    if (path.rfind("/api/v1/inventory/", 0) == 0 && isPut) {
       return handleUpdateInventory(ctx, payload);
     }
 if (path == "/api/v1/system/restore" && isPost) {
@@ -3552,10 +3345,64 @@ if (path == "/api/v1/samples" && isPost) {
     if (isPut && path.rfind("/api/v1/invoices/", 0) == 0) {
       return handleUpdateInvoice(ctx, payload);
     }
+
+    // Referral Labs (POST & PUT)
+    if (isPost && path == "/api/v1/referral-labs") {
+      return handleCreateReferralLab(ctx, payload);
+    }
+    if (isPut && path.rfind("/api/v1/referral-labs/", 0) == 0) {
+      return handleUpdateReferralLab(ctx, payload);
+    }
+
+    // Sample Referrals (POST & PUT)
+    if (isPost && path == "/api/v1/sample-referrals") {
+      return handleCreateSampleReferral(ctx, payload);
+    }
+    if (isPost && path.rfind("/api/v1/sample-referrals/", 0) == 0 && path.find("/status") != std::string::npos) {
+      return handleUpdateSampleReferralStatus(ctx, payload);
+    }
+    if (isPut && path.rfind("/api/v1/sample-referrals/", 0) == 0) {
+      return handleUpdateSampleReferral(ctx, payload);
+    }
+
+    // Clinical Interpretations for Orders (POST draft / sign / amendments)
+    if (isPost && path.rfind("/api/v1/orders/", 0) == 0 && path.find("/interpretation/draft") != std::string::npos) {
+      return handleSaveInterpretationDraft(ctx, payload);
+    }
+    if (isPost && path.rfind("/api/v1/orders/", 0) == 0 && path.find("/interpretation/sign") != std::string::npos) {
+      return handleSignInterpretation(ctx, payload);
+    }
+    if (isPost && path.rfind("/api/v1/orders/", 0) == 0 && path.find("/interpretation/amendments") != std::string::npos) {
+      return handleAmendInterpretation(ctx, payload);
+    }
+
+    // Clinical Templates (POST & PUT)
+    if (isPost && path == "/api/v1/clinical/templates") {
+      return handleCreateInterpretationTemplate(ctx, payload);
+    }
+    if (isPut && path.rfind("/api/v1/clinical/templates/", 0) == 0) {
+      return handleUpdateInterpretationTemplate(ctx, payload);
+    }
   }
 
   // DELETE endpoints
   if (isDelete) {
+    if (path.rfind("/api/v1/consents/", 0) == 0) {
+      return handleDeletePatientConsent(ctx);
+    }
+
+    if (path.rfind("/api/v1/clinical/templates/", 0) == 0) {
+      return handleDeleteInterpretationTemplate(ctx);
+    }
+
+    if (path.rfind("/api/v1/referral-labs/", 0) == 0) {
+      return handleDeleteReferralLab(ctx);
+    }
+
+    if (path.rfind("/api/v1/sample-referrals/", 0) == 0) {
+      return handleDeleteSampleReferral(ctx);
+    }
+
     if (path.rfind("/api/v1/samples/", 0) == 0) {
       return handleDeleteSample(ctx);
     }
@@ -3568,7 +3415,11 @@ if (path == "/api/v1/samples" && isPost) {
       return handleDeleteResult(ctx);
     }
 
-    // Don't return 404 here for /api/v1/users/ â€” that handler comes after this
+    if (path.rfind("/api/v1/system/backups/", 0) == 0) {
+      return handleDeleteBackup(ctx);
+    }
+
+    // Don't return 404 here for /api/v1/users/ — that handler comes after this
     // block
     if (path.rfind("/api/v1/users/", 0) != 0) {
       return makeError(404, "not_found", "Endpoint not found",
@@ -3576,7 +3427,7 @@ if (path == "/api/v1/samples" && isPost) {
     }
   }
 
-  // Allow user management and HL7/FHIR import endpoints to proceed â€”
+  // Allow user management and HL7/FHIR import endpoints to proceed —
   // they are handled later in the routing logic
   if (!isGet &&
       !(path.rfind("/api/v1/users", 0) == 0 && (isPost || isPut || isDelete)) &&
@@ -3584,68 +3435,138 @@ if (path == "/api/v1/samples" && isPost) {
       !(path.rfind("/api/v1/visits", 0) == 0 && (isPost || isPut)) &&
       !(path.rfind("/api/v1/catalog", 0) == 0 && (isPost || isPut)) &&
       !(path.rfind("/api/v1/invoices", 0) == 0 && (isPost || isPut)) &&
+      !(path.rfind("/api/v1/referral-labs", 0) == 0 && (isPost || isPut || isDelete)) &&
+      !(path.rfind("/api/v1/sample-referrals", 0) == 0 && (isPost || isPut || isDelete)) &&
+      !(path.rfind("/api/v1/consents", 0) == 0 && (isPost || isPut || isDelete)) &&
+      !(path.rfind("/api/v1/clinical", 0) == 0 && (isPost || isPut || isDelete)) &&
+      !(path.rfind("/api/v1/results", 0) == 0 && (isPost || isPut || isDelete)) &&
+      !(path.rfind("/api/v1/critical-notifications", 0) == 0 && (isPost || isPut)) &&
+      !(path.rfind("/api/v1/orders", 0) == 0 && (isPost || isPut || isDelete)) &&
+      !(path.rfind("/api/v1/samples", 0) == 0 && (isPost || isPut || isDelete)) &&
+      !(path.rfind("/api/v1/inventory", 0) == 0 && (isPost || isPut || isDelete)) &&
+      !(path.rfind("/api/v1/reports", 0) == 0 && (isPost || isPut || isDelete)) &&
+      !(path.rfind("/api/v1/system", 0) == 0 && (isPost || isGet)) &&
+      !(path.rfind("/api/v1/backup", 0) == 0 && isPost) &&
       path != "/api/v1/hl7/import" && path != "/api/v1/fhir/import") {
     return makeError(405, "validation_error", "Method not allowed",
                      "Use POST/PUT/DELETE for write endpoints.");
   }
 
-  
+  // Referral Labs & Sample Referrals GET
+  if (path == "/api/v1/referral-labs" && isGet) {
+    return handleListReferralLabs(ctx);
+  }
+  if (path.rfind("/api/v1/referral-labs/", 0) == 0 && isGet) {
+    return handleGetReferralLab(ctx);
+  }
+
+  if (path == "/api/v1/sample-referrals" && isGet) {
+    return handleListSampleReferrals(ctx);
+  }
+  if (path.rfind("/api/v1/sample-referrals/", 0) == 0 && isGet) {
+    return handleGetSampleReferral(ctx);
+  }
+
+  // Patient Consents GET
+  if (path.rfind("/api/v1/patients/", 0) == 0 && path.find("/consents") != std::string::npos && isGet) {
+    return handleListPatientConsents(ctx);
+  }
+  if (path.rfind("/api/v1/consents/", 0) == 0 && isGet) {
+    return handleGetPatientConsent(ctx);
+  }
+
+  // Clinical Interpretations GET
+  if (path.rfind("/api/v1/orders/", 0) == 0 && path.find("/interpretation") != std::string::npos && isGet) {
+    return handleGetOrderInterpretation(ctx);
+  }
+
+  // Clinical Templates GET
+  if (path == "/api/v1/clinical/templates" && isGet) {
+    return handleListInterpretationTemplates(ctx);
+  }
+  if (path.rfind("/api/v1/clinical/templates/", 0) == 0 && isGet) {
+    return handleGetInterpretationTemplate(ctx);
+  }
+
+  if (path.rfind("/api/v1/reports/", 0) == 0 && path.find("/versions") != std::string::npos && isGet) {
+    return handleGetReportVersions(ctx);
+  }
   if (path == "/api/v1/reports") {
     return handleListReports(ctx);
   }
-  if (path.starts_with("/api/v1/reports/")) {
+  if (path.rfind("/api/v1/reports/", 0) == 0) {
     return handleGetReport(ctx);
   }
-  if (path.starts_with("/api/v1/entities/") && path.ends_with("/reports")) {
+  if (path.rfind("/api/v1/entities/", 0) == 0 && path.length() >= 8 && path.substr(path.length() - 8) == "/reports") {
     return handleListReportsByEntity(ctx);
   }
   
   if (path == "/api/v1/inventory" && isGet) {
     return handleListInventory(ctx);
   }
-  if (path.starts_with("/api/v1/inventory/") && isDelete) {
+  if (path.rfind("/api/v1/inventory/", 0) == 0 && isDelete) {
     return handleDeleteInventory(ctx);
   }
-if (path == "/api/v1/system/backup") {
+  // System Data Directory & Independent Architecture
+  if (path == "/api/v1/system/data-dir" && isGet) {
+    return handleGetDataDirInfo(ctx);
+  }
+  if (path == "/api/v1/system/integrity" && isGet) {
+    return handleCheckIntegrity(ctx);
+  }
+  if ((path == "/api/v1/system/backups" || path == "/api/v1/backup/list") && isGet) {
+    return handleListBackups(ctx);
+  }
+  if ((path == "/api/v1/system/backup/verify" || path == "/api/v1/backup/verify") && isPost) {
+    return handleVerifyBackup(ctx);
+  }
+  if (path.rfind("/api/v1/system/backups/", 0) == 0 && isDelete) {
+    return handleDeleteBackup(ctx);
+  }
+  if (path == "/api/v1/system/backup" || path == "/api/v1/backup") {
     return handleSystemBackup(ctx);
   }
-if (path == "/api/v1/samples") {
+  if ((path == "/api/v1/system/restore" || path == "/api/v1/backup/restore") && isPost) {
+    return handleSystemRestore(ctx);
+  }
+  if (path == "/api/v1/backup/legacy/inspect" && isPost) {
+    return handleLegacyBackupInspect(ctx);
+  }
+  if (path == "/api/v1/backup/legacy/restore" && isPost) {
+    return handleLegacyBackupRestore(ctx);
+  }
+  if (path == "/api/v1/samples/generate-barcode" && isGet) {
+    return handleGenerateSampleBarcode(ctx);
+  }
+  if (path == "/api/v1/samples" && isGet) {
     return handleListSamples(ctx);
   }
 
-  if (path == "/api/v1/samples/generate-barcode") {
-    return handleGenerateBarcode(ctx);
-  }
-
-  if (path.rfind("/api/v1/samples/", 0) == 0) {
+  if (path.rfind("/api/v1/samples/", 0) == 0 && isGet) {
     return handleGetSample(ctx);
   }
 
-  if (path == "/api/v1/orders") {
+  if (path == "/api/v1/orders" && isGet) {
     return handleListOrders(ctx);
   }
 
-  if (path.rfind("/api/v1/orders/", 0) == 0) {
+  if (path.rfind("/api/v1/orders/", 0) == 0 && isGet) {
     return handleGetOrder(ctx);
   }
 
-  if (path == "/api/v1/results") {
-    return handleListResults(ctx);
-  }
-
-  if (path.rfind("/api/v1/results/", 0) == 0) {
-    return handleGetResult(ctx);
-  }
-
-  if (path == "/api/v1/patients") {
+  if (path == "/api/v1/patients" && isGet) {
     return handleListPatients(ctx);
   }
 
-  if (path.rfind("/api/v1/patients/", 0) == 0) {
+  if (path.rfind("/api/v1/patients/", 0) == 0 && path.find("/history") != std::string::npos && isGet) {
+    return handleGetPatientHistory(ctx);
+  }
+
+  if (path.rfind("/api/v1/patients/", 0) == 0 && isGet) {
     return handleGetPatient(ctx);
   }
 
-  if (path == "/api/v1/visits") {
+  if (path == "/api/v1/visits" && isGet) {
     return handleListVisits(ctx);
   }
 
@@ -3673,6 +3594,10 @@ if (path == "/api/v1/samples") {
     return handleListInvoicesByVisit(ctx);
   }
 
+  if (path == "/api/v1/invoices" && isGet) {
+    return handleListInvoices(ctx);
+  }
+
   if (path.rfind("/api/v1/invoices/", 0) == 0) {
     return handleGetInvoice(ctx);
   }
@@ -3687,28 +3612,34 @@ if (path == "/api/v1/samples") {
     return handleCreateResult(ctx, payload);
   }
 
-  // POST /api/v1/results/:id/review
-  if (isPost && path.rfind("/api/v1/results/", 0) == 0 &&
-      path.find("/review") != std::string::npos) {
-    return handleReviewResult(ctx);
+  // Result Lifecycle APIs
+  if (isPost && path.rfind("/api/v1/results/", 0) == 0) {
+    if (path.find("/submit") != std::string::npos) {
+      return handleSubmitResult(ctx);
+    }
+    if (path.find("/technically-validate") != std::string::npos || path.find("/validate") != std::string::npos) {
+      return handleTechnicallyValidateResult(ctx);
+    }
+    if (path.find("/clinically-review") != std::string::npos || path.find("/review") != std::string::npos) {
+      return handleClinicallyReviewResult(ctx);
+    }
+    if (path.find("/finalize") != std::string::npos || path.find("/release") != std::string::npos) {
+      return handleFinalizeResult(ctx);
+    }
+    if (path.find("/amend") != std::string::npos || path.find("/correct") != std::string::npos) {
+      return handleAmendResult(ctx, payload);
+    }
+    if (path.find("/cancel") != std::string::npos) {
+      return handleCancelResult(ctx);
+    }
   }
 
-  // POST /api/v1/results/:id/validate
-  if (isPost && path.rfind("/api/v1/results/", 0) == 0 &&
-      path.find("/validate") != std::string::npos) {
-    return handleValidateResult(ctx);
+  // Critical Workflow APIs
+  if (isPost && path == "/api/v1/critical-notifications") {
+    return handleCreateCriticalNotification(ctx, payload);
   }
-
-  // POST /api/v1/results/:id/release
-  if (isPost && path.rfind("/api/v1/results/", 0) == 0 &&
-      path.find("/release") != std::string::npos) {
-    return handleReleaseResult(ctx);
-  }
-
-  // POST /api/v1/results/:id/correct
-  if (isPost && path.rfind("/api/v1/results/", 0) == 0 &&
-      path.find("/correct") != std::string::npos) {
-    return handleCorrectResult(ctx, payload);
+  if (isPost && path.rfind("/api/v1/critical-notifications/", 0) == 0 && path.find("/acknowledge") != std::string::npos) {
+    return handleAcknowledgeCriticalNotification(ctx, payload);
   }
 
   // GET /api/v1/results/:id
@@ -3745,7 +3676,7 @@ if (path == "/api/v1/samples") {
   if (isPut && path.rfind("/api/v1/users/", 0) == 0) {
     const std::string userIdStr =
         path.substr(std::string("/api/v1/users/").size());
-    if (!userIdStr.empty() && userIdStr != "me" && userIdStr != "me/password") {
+    if (!userIdStr.empty() && userIdStr != "me" && userIdStr != "me/password" && userIdStr != "me/avatar") {
       return handleUpdateUser(ctx);
     }
   }
@@ -3753,6 +3684,11 @@ if (path == "/api/v1/samples") {
   // PUT /api/v1/users/me/password - Change own password
   if (path == "/api/v1/users/me/password" && isPut) {
     return handleChangeOwnPassword(ctx);
+  }
+
+  // PUT /api/v1/users/me/avatar - Update own avatar
+  if (path == "/api/v1/users/me/avatar" && isPut) {
+    return handleUpdateOwnAvatar(ctx);
   }
 
   // DELETE /api/v1/users/:id - Delete user (admin only)
@@ -3800,6 +3736,14 @@ if (path == "/api/v1/samples") {
     return handleFhirExport(ctx);
   }
 
+  // License Management Endpoints
+  if (method == "get" && path == "/api/v1/system/license") {
+    return handleGetLicense(ctx);
+  }
+  if (method == "post" && path == "/api/v1/system/license/activate") {
+    return handleActivateLicense(ctx, request.body);
+  }
+
   return makeError(404, "not_found", "Endpoint not found",
                    "Check the requested path.");
 }
@@ -3820,22 +3764,21 @@ ApiServer::ApiServer(std::shared_ptr<db::IDatabase> database, int port)
       corsOrigin_.end());
 
   // JWT-Secret-Validierung
-  const char *jwtSecret = std::getenv("OPENSYLAB_JWT_SECRET");
+  const char *jwtSecret = std::getenv("ISISLAB_JWT_SECRET");
+  if (!jwtSecret || !*jwtSecret) {
+    jwtSecret = std::getenv("OPENSYLAB_JWT_SECRET");
+  }
   if (!jwtSecret || std::string(jwtSecret).find("dev") != std::string::npos ||
       std::string(jwtSecret).find("change") != std::string::npos ||
       std::string(jwtSecret).length() < 32) {
     LOG_WARN("[SECURITY WARNING] Unsicheres oder fehlendes JWT-Secret. "
-             "Setze OPENSYLAB_JWT_SECRET (min. 32 Zeichen) fuer Produktion!");
+             "Setze ISISLAB_JWT_SECRET (min. 32 Zeichen) fuer Produktion!");
   }
 }
 
 ApiServer::~ApiServer() {
   running_ = false;
-  if (serverFd_ >= 0) {
-    shutdown(serverFd_, SHUT_RDWR);
-    close(serverFd_);
-    serverFd_ = -1;
-  }
+  closeServerSocket(serverFd_);
 }
 
 bool ApiServer::isRateLimited(const std::string &ip) {
@@ -3875,7 +3818,7 @@ bool ApiServer::bindAndListen() {
   }
 
   int opt = 1;
-  setsockopt(serverFd_, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt));
+  setsockopt(serverFd_, SOL_SOCKET, SO_REUSEADDR, (const char*)&opt, sizeof(opt));
 
   sockaddr_in addr{};
   addr.sin_family = AF_INET;
@@ -3883,14 +3826,12 @@ bool ApiServer::bindAndListen() {
   addr.sin_port = htons(static_cast<uint16_t>(port_));
 
   if (bind(serverFd_, reinterpret_cast<sockaddr *>(&addr), sizeof(addr)) < 0) {
-    close(serverFd_);
-    serverFd_ = -1;
+    closeServerSocket(serverFd_);
     return false;
   }
 
-  if (listen(serverFd_, 10) < 0) {
-    close(serverFd_);
-    serverFd_ = -1;
+  if (listen(serverFd_, 128) < 0) {
+    closeServerSocket(serverFd_);
     return false;
   }
 
@@ -3902,10 +3843,7 @@ bool ApiServer::run() {
     return false;
   }
   if (!bindAndListen()) {
-    if (serverFd_ >= 0) {
-      close(serverFd_);
-      serverFd_ = -1;
-    }
+    closeServerSocket(serverFd_);
     return false;
   }
 
@@ -3916,12 +3854,7 @@ bool ApiServer::run() {
 
 void ApiServer::stop() {
   running_ = false;
-  if (serverFd_ >= 0) {
-    // shutdown() unblocks the accept() call in serveLoop() without data loss
-    shutdown(serverFd_, SHUT_RDWR);
-    close(serverFd_);
-    serverFd_ = -1;
-  }
+  closeServerSocket(serverFd_);
 }
 
 bool ApiServer::enableTls(const std::string &certPath,
@@ -3979,7 +3912,7 @@ void ApiServer::serveLoop() {
 
     // Atomically reserve a connection slot. fetch_add returns the value BEFORE
     // the increment, so prev >= kMaxThreads means we are over the limit and
-    // must undo the reservation immediately â€” no TOCTOU window.
+    // must undo the reservation immediately — no TOCTOU window.
     const int prev = activeConnections_.fetch_add(1, std::memory_order_seq_cst);
     if (prev >= kMaxThreads) {
       activeConnections_.fetch_sub(1, std::memory_order_seq_cst);
@@ -3988,15 +3921,25 @@ void ApiServer::serveLoop() {
                                "Content-Length: 0\r\n"
                                "Connection: close\r\n\r\n";
       send(clientFd, busy.c_str(), busy.size(), MSG_NOSIGNAL);
-      close(clientFd);
+      closeClientSocket(clientFd);
       continue;
     }
 
-    struct timeval tv{30, 0};
+    // Disable Nagle's algorithm for sub-millisecond local latency
+    int nodelay = 1;
+    setsockopt(clientFd, IPPROTO_TCP, TCP_NODELAY, (const char*)&nodelay, sizeof(nodelay));
+
+#ifdef _WIN32
+    DWORD timeout = 5000;
+    if (setsockopt(clientFd, SOL_SOCKET, SO_RCVTIMEO, (const char*)&timeout, sizeof(timeout)) < 0 ||
+        setsockopt(clientFd, SOL_SOCKET, SO_SNDTIMEO, (const char*)&timeout, sizeof(timeout)) < 0) {
+#else
+    struct timeval tv{5, 0};
     if (setsockopt(clientFd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv)) < 0 ||
         setsockopt(clientFd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv)) < 0) {
+#endif
       activeConnections_.fetch_sub(1, std::memory_order_seq_cst);
-      close(clientFd);
+      closeClientSocket(clientFd);
       continue;
     }
 
@@ -4006,7 +3949,7 @@ void ApiServer::serveLoop() {
       } catch (...) {
         // Never propagate exceptions out of a detached thread
       }
-      close(clientFd);
+      closeClientSocket(clientFd);
       activeConnections_.fetch_sub(1, std::memory_order_seq_cst);
     }).detach();
   }
@@ -4432,8 +4375,8 @@ void ApiServer::handleClientPlain(int clientFd) {
 
 ApiResponse ApiRouter::handleListPatients(const RouteContext &ctx) const {
   std::string query;
-  auto qIt = ctx.queryParams.find("q");
-  if (qIt != ctx.queryParams.end()) {
+  auto qIt = ctx.query.find("q");
+  if (qIt != ctx.query.end()) {
     query = qIt->second;
   }
   
@@ -4565,8 +4508,8 @@ ApiResponse ApiRouter::handleUpdatePatient(
 
 ApiResponse ApiRouter::handleListVisits(const RouteContext &ctx) const {
   std::string patientIdStr;
-  auto it = ctx.queryParams.find("patient_id");
-  if (it != ctx.queryParams.end()) {
+  auto it = ctx.query.find("patient_id");
+  if (it != ctx.query.end()) {
       patientIdStr = it->second;
   }
   
@@ -4579,8 +4522,18 @@ ApiResponse ApiRouter::handleListVisits(const RouteContext &ctx) const {
           return makeError(400, "validation_error", "Invalid patient_id query param", "");
       }
   } else {
-      // In a real app we'd probably have a recent visits query or date range default
+      int limitVal = 100;
+      auto limitIt = ctx.query.find("limit");
+      if (limitIt != ctx.query.end()) {
+          try {
+              int parsed = std::stoi(limitIt->second);
+              if (parsed > 0 && parsed <= 500) limitVal = parsed;
+          } catch(...) {}
+      }
       visits = database_->getVisitsByDateRange(0, std::time(nullptr) + 86400 * 365);
+      if (static_cast<int>(visits.size()) > limitVal) {
+          visits.resize(static_cast<size_t>(limitVal));
+      }
   }
   
   std::string jsonStr = "{\"data\":[";
@@ -4858,37 +4811,64 @@ ApiResponse ApiRouter::handleUpdateTestProfile(
 ApiResponse ApiRouter::handleCreateInvoice(
     const RouteContext &ctx,
     std::unordered_map<std::string, std::string> &payload) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Unauthorized", "Please authenticate.");
+  }
   try {
     core::Invoice inv;
-    inv.setInvoiceNumber(payload["invoice_number"]);
-    inv.setVisitId(std::stoi(payload["visit_id"]));
+    std::string invoiceNum = payload.count("invoice_number") ? payload["invoice_number"] : "";
+    if (invoiceNum.empty()) {
+      const auto now = std::time(nullptr);
+      const auto *tm = std::localtime(&now);
+      char buf[32];
+      std::snprintf(buf, sizeof(buf), "INV-%04d%02d%02d-%04d",
+                    tm ? tm->tm_year + 1900 : 2026, tm ? tm->tm_mon + 1 : 1, tm ? tm->tm_mday : 1,
+                    static_cast<int>(std::rand() % 9000 + 1000));
+      invoiceNum = buf;
+    }
+    inv.setInvoiceNumber(invoiceNum);
+    inv.setVisitId(payload.count("visit_id") && !payload["visit_id"].empty() ? std::stoi(payload["visit_id"]) : 0);
+    if (payload.count("patient_id")) inv.setPatientId(payload["patient_id"]);
+    if (payload.count("patient_name")) inv.setPatientName(payload["patient_name"]);
+    if (payload.count("notes")) inv.setNotes(payload["notes"]);
     inv.setSubtotal(std::stod(payload.count("subtotal") ? payload["subtotal"] : "0.0"));
     inv.setDiscountType(core::Invoice::stringToDiscountType(payload.count("discount_type") ? payload["discount_type"] : "NONE"));
     inv.setDiscountValue(std::stod(payload.count("discount_value") ? payload["discount_value"] : "0.0"));
-    inv.setNetTotal(std::stod(payload.count("net_total") ? payload["net_total"] : "0.0"));
     inv.setPaid(std::stod(payload.count("paid") ? payload["paid"] : "0.0"));
-    inv.setBalance(std::stod(payload.count("balance") ? payload["balance"] : "0.0"));
     inv.setStatus(core::Invoice::stringToStatus(payload.count("status") ? payload["status"] : "DRAFT"));
+    inv.calculateTotals();
 
     if (database_->createInvoice(inv, ctx.actor)) {
-      return {201, R"({"message": "Invoice created"})"};
+      nlohmann::json res;
+      res["message"] = "Invoice created";
+      res["invoice_number"] = inv.getInvoiceNumber();
+      res["status"] = inv.getStatusString();
+      res["net_total"] = inv.getNetTotal();
+      res["balance"] = inv.getBalance();
+      return ApiResponse{201, res.dump(), "application/json"};
     }
   } catch (const std::exception &e) {
-    return makeError(400, "invalid_data", "Invalid data format");
+    return makeError(400, "invalid_data", "Invalid data format", e.what());
   }
-  return makeError(500, "server_error", "Failed to create invoice");
+  return makeError(500, "server_error", "Failed to create invoice", "");
 }
 
 ApiResponse ApiRouter::handleGetInvoice(const RouteContext &ctx) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Unauthorized", "Please authenticate.");
+  }
   try {
     const std::string idStr = ctx.path.substr(std::string("/api/v1/invoices/").size());
     auto inv = database_->getInvoice(std::stoi(idStr));
-    if (!inv) return makeError(404, "not_found", "Invoice not found");
+    if (!inv) return makeError(404, "not_found", "Invoice not found", "");
 
     nlohmann::json j;
     j["id"] = inv->getId();
     j["invoice_number"] = inv->getInvoiceNumber();
     j["visit_id"] = inv->getVisitId();
+    j["patient_id"] = inv->getPatientId();
+    j["patient_name"] = inv->getPatientName();
+    j["notes"] = inv->getNotes();
     j["subtotal"] = inv->getSubtotal();
     j["discount_type"] = inv->getDiscountTypeString();
     j["discount_value"] = inv->getDiscountValue();
@@ -4899,29 +4879,72 @@ ApiResponse ApiRouter::handleGetInvoice(const RouteContext &ctx) const {
     j["created_at"] = inv->getCreatedAt();
     
     nlohmann::json payments = nlohmann::json::array();
-    for (const auto& p : inv->getPayments()) {
+    for (const auto& p : database_->getPaymentsByInvoice(inv->getId())) {
         nlohmann::json pj;
-        pj["id"] = p.getId();
-        pj["amount"] = p.getAmount();
-        pj["method"] = p.getMethodString();
-        pj["reference"] = p.getReference();
-        pj["created_at"] = p.getCreatedAt();
+        pj["id"] = p->getId();
+        pj["invoice_id"] = p->getInvoiceId();
+        pj["amount"] = p->getAmount();
+        pj["method"] = p->getMethodString();
+        pj["reference"] = p->getReference();
+        pj["created_by"] = p->getCreatedBy();
+        pj["created_at"] = p->getCreatedAt();
         payments.push_back(pj);
     }
     j["payments"] = payments;
 
-    return {200, j.dump()};
+    return ApiResponse{200, j.dump(), "application/json"};
   } catch (const std::exception &e) {
-    return makeError(400, "invalid_id", "Invalid invoice ID");
+    return makeError(400, "invalid_id", "Invalid invoice ID", "");
   }
 }
 
+ApiResponse ApiRouter::handleListInvoices(const RouteContext &ctx) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Unauthorized", "Please authenticate.");
+  }
+  std::string status = ctx.query.count("status") ? ctx.query.at("status") : "";
+  std::string query = ctx.query.count("query") ? ctx.query.at("query") : (ctx.query.count("search") ? ctx.query.at("search") : "");
+  int limit = 100;
+  int offset = 0;
+  if (ctx.query.count("limit")) {
+    try { limit = std::stoi(ctx.query.at("limit")); } catch (...) {}
+  }
+  if (ctx.query.count("offset")) {
+    try { offset = std::stoi(ctx.query.at("offset")); } catch (...) {}
+  }
+
+  auto invoices = database_->getInvoices(status, query, limit, offset);
+  nlohmann::json arr = nlohmann::json::array();
+  for (const auto &inv : invoices) {
+    nlohmann::json j;
+    j["id"] = inv->getId();
+    j["invoice_number"] = inv->getInvoiceNumber();
+    j["visit_id"] = inv->getVisitId();
+    j["patient_id"] = inv->getPatientId();
+    j["patient_name"] = inv->getPatientName();
+    j["notes"] = inv->getNotes();
+    j["subtotal"] = inv->getSubtotal();
+    j["discount_type"] = inv->getDiscountTypeString();
+    j["discount_value"] = inv->getDiscountValue();
+    j["net_total"] = inv->getNetTotal();
+    j["paid"] = inv->getPaid();
+    j["balance"] = inv->getBalance();
+    j["status"] = inv->getStatusString();
+    j["created_at"] = inv->getCreatedAt();
+    arr.push_back(j);
+  }
+  return ApiResponse{200, nlohmann::json{{"data", arr}, {"total", invoices.size()}}.dump(), "application/json"};
+}
+
 ApiResponse ApiRouter::handleListInvoicesByVisit(const RouteContext &ctx) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Unauthorized", "Please authenticate.");
+  }
   try {
     // /api/v1/visits/(\d+)/invoices
     auto start = std::string("/api/v1/visits/").size();
     auto end = ctx.path.find("/invoices");
-    if (end == std::string::npos) return makeError(400, "invalid_path", "Invalid path");
+    if (end == std::string::npos) return makeError(400, "invalid_path", "Invalid path", "");
     
     const std::string idStr = ctx.path.substr(start, end - start);
     auto invoices = database_->getInvoicesByVisit(std::stoi(idStr));
@@ -4932,6 +4955,9 @@ ApiResponse ApiRouter::handleListInvoicesByVisit(const RouteContext &ctx) const 
       j["id"] = inv->getId();
       j["invoice_number"] = inv->getInvoiceNumber();
       j["visit_id"] = inv->getVisitId();
+      j["patient_id"] = inv->getPatientId();
+      j["patient_name"] = inv->getPatientName();
+      j["notes"] = inv->getNotes();
       j["subtotal"] = inv->getSubtotal();
       j["discount_type"] = inv->getDiscountTypeString();
       j["discount_value"] = inv->getDiscountValue();
@@ -4942,43 +4968,50 @@ ApiResponse ApiRouter::handleListInvoicesByVisit(const RouteContext &ctx) const 
       j["created_at"] = inv->getCreatedAt();
       arr.push_back(j);
     }
-    return {200, arr.dump()};
+    return ApiResponse{200, arr.dump(), "application/json"};
   } catch (const std::exception &) {
-    return makeError(400, "invalid_id", "Invalid visit ID");
+    return makeError(400, "invalid_id", "Invalid visit ID", "");
   }
 }
 
 ApiResponse ApiRouter::handleUpdateInvoice(
     const RouteContext &ctx,
     const std::unordered_map<std::string, std::string> &payload) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Unauthorized", "Please authenticate.");
+  }
   try {
     const std::string idStr = ctx.path.substr(std::string("/api/v1/invoices/").size());
     auto inv = database_->getInvoice(std::stoi(idStr));
-    if (!inv) return makeError(404, "not_found", "Invoice not found");
+    if (!inv) return makeError(404, "not_found", "Invoice not found", "");
 
     if (payload.count("status")) inv->setStatus(core::Invoice::stringToStatus(payload.at("status")));
     if (payload.count("discount_type")) inv->setDiscountType(core::Invoice::stringToDiscountType(payload.at("discount_type")));
     if (payload.count("discount_value")) inv->setDiscountValue(std::stod(payload.at("discount_value")));
+    if (payload.count("notes")) inv->setNotes(payload.at("notes"));
     
     inv->calculateTotals();
 
     if (database_->updateInvoice(*inv, ctx.actor)) {
-      return {200, R"({"message": "Invoice updated"})"};
+      return ApiResponse{200, R"({"message": "Invoice updated"})", "application/json"};
     }
   } catch (const std::exception &) {
-    return makeError(400, "invalid_data", "Invalid update format");
+    return makeError(400, "invalid_data", "Invalid update format", "");
   }
-  return makeError(500, "server_error", "Failed to update invoice");
+  return makeError(500, "server_error", "Failed to update invoice", "");
 }
 
 ApiResponse ApiRouter::handleCreatePayment(
     const RouteContext &ctx,
     std::unordered_map<std::string, std::string> &payload) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Unauthorized", "Please authenticate.");
+  }
   try {
     // /api/v1/invoices/(\d+)/payments
     auto start = std::string("/api/v1/invoices/").size();
     auto end = ctx.path.find("/payments");
-    if (end == std::string::npos) return makeError(400, "invalid_path", "Invalid path");
+    if (end == std::string::npos) return makeError(400, "invalid_path", "Invalid path", "");
     
     const std::string idStr = ctx.path.substr(start, end - start);
     int invoiceId = std::stoi(idStr);
@@ -4988,215 +5021,24 @@ ApiResponse ApiRouter::handleCreatePayment(
     payment.setAmount(std::stod(payload.count("amount") ? payload["amount"] : "0.0"));
     payment.setMethod(core::Payment::stringToMethod(payload.count("method") ? payload["method"] : "CASH"));
     payment.setReference(payload.count("reference") ? payload["reference"] : "");
+    if (payload.count("notes")) payment.setNotes(payload["notes"]);
+    if (payload.count("created_by")) payment.setCreatedBy(payload["created_by"]);
 
     if (database_->createPayment(payment, ctx.actor)) {
-      return {201, R"({"message": "Payment created"})"};
+      auto updatedInv = database_->getInvoice(invoiceId);
+      nlohmann::json res;
+      res["message"] = "Payment created";
+      if (updatedInv) {
+        res["paid"] = updatedInv->getPaid();
+        res["balance"] = updatedInv->getBalance();
+        res["status"] = updatedInv->getStatusString();
+      }
+      return ApiResponse{201, res.dump(), "application/json"};
     }
   } catch (const std::exception &) {
-    return makeError(400, "invalid_data", "Invalid payment data");
+    return makeError(400, "invalid_data", "Invalid payment data", "");
   }
-  return makeError(500, "server_error", "Failed to create payment");
-}
-
-std::string ApiRouter::resultToJson(const core::TestResult &result, const std::string &orderIdStr) {
-  json j;
-  j["id"] = result.getId();
-  j["result_id"] = result.getResultId();
-  j["order_id"] = orderIdStr.empty() ? std::to_string(result.getOrderId()) : orderIdStr;
-  j["test_definition_id"] = result.getTestDefinitionId();
-  j["test_parameter"] = result.getTestParameter();
-  j["value"] = result.getValue();
-  j["unit"] = result.getUnit();
-  j["reference_range"] = result.getReferenceRange();
-  j["reference_low"] = result.getReferenceLow();
-  j["reference_high"] = result.getReferenceHigh();
-  j["status"] = result.getStatusString();
-  j["flag"] = result.getFlagString();
-  j["measured_date"] = result.getMeasuredDate();
-  j["measured_by"] = result.getMeasuredBy();
-  j["comment"] = result.getComment();
-  j["reviewed_date"] = static_cast<long long>(result.getReviewedDate());
-  j["reviewed_by"] = result.getReviewedBy();
-  j["validated_date"] = static_cast<long long>(result.getValidatedDate());
-  j["validated_by"] = result.getValidatedBy();
-  j["released_date"] = static_cast<long long>(result.getReleasedDate());
-  j["released_by"] = result.getReleasedBy();
-  return j.dump();
-}
-
-ApiResponse ApiRouter::handleGetResult(const RouteContext &ctx) const {
-  const std::string resultId = urlDecode(ctx.path.substr(std::string("/api/v1/results/").size()));
-  if (resultId.empty()) {
-    return makeError(400, "validation_error", "Missing result_id", "Provide result_id in URL path.");
-  }
-  auto result = database_->getTestResultByResultId(resultId);
-  if (database_->hasError()) {
-    return makeDbErrorResponse(database_->getLastError());
-  }
-  if (!result) {
-    return makeError(404, "not_found", "Result not found", "Verify the result_id.");
-  }
-  
-  std::string orderIdStr = "";
-  auto ord = database_->getOrder(result->getOrderId());
-  if (ord) {
-      orderIdStr = ord->getOrderId();
-  }
-
-  core::AuditEntry entry(core::AuditEntry::ActionType::ACCESS,
-                         core::AuditEntry::EntityType::RESULT, resultId, ctx.actor,
-                         "API READ /results/" + resultId);
-  if (!database_->logAudit(entry)) {
-    LOG_ERROR("[Audit] logAudit failed: {}", database_->getLastError());
-    return makeError(500, "internal_error", "Audit log failed",
-                     "Please contact the system administrator.");
-  }
-
-  return ApiResponse{200, "{\"data\":" + resultToJson(*result, orderIdStr) + "}", "application/json"};
-}
-
-ApiResponse ApiRouter::handleCreateResult(const RouteContext &ctx, std::unordered_map<std::string, std::string> &payload) const {
-  auto orderIdIt = payload.find("order_id");
-  auto testDefIt = payload.find("test_definition_id");
-  
-  if (orderIdIt == payload.end() || orderIdIt->second.empty()) {
-      return makeError(400, "validation_error", "Missing order_id", "order_id is required.");
-  }
-  if (testDefIt == payload.end() || testDefIt->second.empty()) {
-      return makeError(400, "validation_error", "Missing test_definition_id", "test_definition_id is required.");
-  }
-  
-  int orderId = 0, testDefId = 0;
-  if (!parseIntValue(orderIdIt->second, orderId)) {
-      return makeError(400, "validation_error", "Invalid order_id", "Must be numeric.");
-  }
-  if (!parseIntValue(testDefIt->second, testDefId)) {
-      return makeError(400, "validation_error", "Invalid test_definition_id", "Must be numeric.");
-  }
-
-  core::TestResult result;
-  // Generate random result ID (RES-YYYYMMDDHHMMSS-XXXX)
-  char buf[32];
-  std::time_t now = std::time(nullptr);
-  std::strftime(buf, sizeof(buf), "RES-%Y%m%d%H%M%S-", std::localtime(&now));
-  
-  unsigned char randBytes[2];
-  RAND_bytes(randBytes, sizeof(randBytes));
-  char hexBuf[5];
-  snprintf(hexBuf, sizeof(hexBuf), "%02X%02X", randBytes[0], randBytes[1]);
-  result.setResultId(std::string(buf) + hexBuf);
-  
-  result.setOrderId(orderId);
-  result.setTestDefinitionId(testDefId);
-  result.setStatus(core::TestResult::Status::PENDING);
-  
-  if (auto it = payload.find("value"); it != payload.end()) result.setValue(it->second);
-  if (auto it = payload.find("unit"); it != payload.end()) result.setUnit(it->second);
-  if (auto it = payload.find("reference_range"); it != payload.end()) result.setReferenceRange(it->second);
-  
-  if (auto it = payload.find("reference_low"); it != payload.end() && !it->second.empty()) {
-      double d = 0;
-      if (parseDoubleValue(it->second, d)) result.setReferenceLow(d);
-  }
-  if (auto it = payload.find("reference_high"); it != payload.end() && !it->second.empty()) {
-      double d = 0;
-      if (parseDoubleValue(it->second, d)) result.setReferenceHigh(d);
-  }
-  if (auto it = payload.find("status"); it != payload.end() && !it->second.empty()) {
-      result.setStatus(core::TestResult::stringToStatus(it->second));
-  }
-  if (auto it = payload.find("measured_date"); it != payload.end() && !it->second.empty()) {
-      std::time_t t = 0;
-      if (parseTimeValue(it->second, t)) result.setMeasuredDate(t);
-  } else {
-      result.setMeasuredDate(now);
-  }
-  
-  result.setMeasuredBy(ctx.actor);
-  if (auto it = payload.find("comment"); it != payload.end()) result.setComment(it->second);
-  
-  // Calculate flag based on value and reference bounds
-  result.setFlag(result.evaluateFlag());
-
-  if (!database_->createTestResult(result, ctx.actor)) {
-    return makeDbErrorResponse(database_->getLastError());
-  }
-  
-  auto saved = database_->getTestResultByResultId(result.getResultId());
-  if (!saved) {
-      return makeError(500, "internal_error", "Failed to retrieve saved result", "");
-  }
-  
-  std::string orderIdStr = "";
-  auto ord = database_->getOrder(saved->getOrderId());
-  if (ord) orderIdStr = ord->getOrderId();
-
-  return ApiResponse{201, "{\"data\":" + resultToJson(*saved, orderIdStr) + "}", "application/json"};
-}
-
-ApiResponse ApiRouter::handleUpdateResult(const RouteContext &ctx, const std::unordered_map<std::string, std::string> &payload) const {
-  const std::string resultId = urlDecode(ctx.path.substr(std::string("/api/v1/results/").size()));
-  if (resultId.empty()) {
-    return makeError(400, "validation_error", "Missing result_id", "Provide result_id in URL path.");
-  }
-  auto result = database_->getTestResultByResultId(resultId);
-  if (database_->hasError()) {
-    return makeDbErrorResponse(database_->getLastError());
-  }
-  if (!result) {
-    return makeError(404, "not_found", "Result not found", "Verify the result_id.");
-  }
-  
-  // Update fields
-  if (auto it = payload.find("value"); it != payload.end()) result->setValue(it->second);
-  if (auto it = payload.find("unit"); it != payload.end()) result->setUnit(it->second);
-  if (auto it = payload.find("reference_range"); it != payload.end()) result->setReferenceRange(it->second);
-  if (auto it = payload.find("reference_low"); it != payload.end() && !it->second.empty()) {
-      double d = 0;
-      if (parseDoubleValue(it->second, d)) result->setReferenceLow(d);
-  }
-  if (auto it = payload.find("reference_high"); it != payload.end() && !it->second.empty()) {
-      double d = 0;
-      if (parseDoubleValue(it->second, d)) result->setReferenceHigh(d);
-  }
-  if (auto it = payload.find("status"); it != payload.end() && !it->second.empty()) {
-      result->setStatus(core::TestResult::stringToStatus(it->second));
-  }
-  if (auto it = payload.find("comment"); it != payload.end()) result->setComment(it->second);
-  
-  // Always recalculate flag based on current value
-  result->setFlag(result->evaluateFlag());
-
-  if (!database_->updateTestResult(*result, ctx.actor)) {
-    return makeDbErrorResponse(database_->getLastError());
-  }
-  
-  auto updated = database_->getTestResultByResultId(resultId);
-  std::string orderIdStr = "";
-  auto ord = database_->getOrder(updated->getOrderId());
-  if (ord) orderIdStr = ord->getOrderId();
-
-  return ApiResponse{200, "{\"data\":" + resultToJson(*updated, orderIdStr) + "}", "application/json"};
-}
-
-ApiResponse ApiRouter::handleDeleteResult(const RouteContext &ctx) const {
-  const std::string resultId = urlDecode(ctx.path.substr(std::string("/api/v1/results/").size()));
-  if (resultId.empty()) {
-    return makeError(400, "validation_error", "Missing result_id", "Provide result_id in URL path.");
-  }
-  auto result = database_->getTestResultByResultId(resultId);
-  if (database_->hasError()) {
-    return makeDbErrorResponse(database_->getLastError());
-  }
-  if (!result) {
-    return makeError(404, "not_found", "Result not found", "Verify the result_id.");
-  }
-
-  if (!database_->deleteTestResult(result->getId(), ctx.actor)) {
-    return makeDbErrorResponse(database_->getLastError());
-  }
-
-  return ApiResponse{200, "{\"success\":true}", "application/json"};
+  return makeError(500, "server_error", "Failed to create payment", "");
 }
 
 // ---------------------------------------------------------------------------
@@ -5204,22 +5046,13 @@ ApiResponse ApiRouter::handleDeleteResult(const RouteContext &ctx) const {
 //   ENTERED → REVIEWED → VALIDATED → RELEASED
 // ---------------------------------------------------------------------------
 
-static std::string extractResultIdFromLifecyclePath(const std::string &path) {
-  // Path: /api/v1/results/{id}/{action}
-  const std::string prefix = "/api/v1/results/";
-  auto rest = path.substr(prefix.size());
-  auto slashPos = rest.find('/');
-  if (slashPos == std::string::npos) return "";
-  return rest.substr(0, slashPos);
-}
-
-ApiResponse ApiRouter::handleReviewResult(const RouteContext &ctx) const {
-  const std::string resultId = extractResultIdFromLifecyclePath(ctx.path);
+ApiResponse ApiRouter::handleGetResult(const RouteContext &ctx) const {
+  const std::string resultId =
+      urlDecode(ctx.path.substr(std::string("/api/v1/results/").size()));
   if (resultId.empty()) {
     return makeError(400, "validation_error", "Missing result_id",
                      "Provide result_id in URL path.");
   }
-
   auto result = database_->getTestResultByResultId(resultId);
   if (database_->hasError()) {
     return makeDbErrorResponse(database_->getLastError());
@@ -5229,539 +5062,2694 @@ ApiResponse ApiRouter::handleReviewResult(const RouteContext &ctx) const {
                      "Verify the result_id.");
   }
 
-  // State machine: only ENTERED results can be reviewed
-  if (result->getStatus() != core::TestResult::Status::ENTERED) {
-    return makeError(409, "conflict", "Invalid state transition",
-                     "Only ENTERED results can be reviewed. Current status: " +
-                         result->getStatusString());
+  core::AuditEntry entry(core::AuditEntry::ActionType::ACCESS,
+                         core::AuditEntry::EntityType::RESULT, resultId,
+                         ctx.actor, "API READ /results/" + resultId);
+  if (!database_->logAudit(entry)) {
+    LOG_ERROR("[Audit] logAudit failed: {}", database_->getLastError());
+    return makeError(500, "internal_error", "Audit log failed",
+                     "Please contact the system administrator.");
   }
 
-  result->setStatus(core::TestResult::Status::REVIEWED);
-  result->setReviewedBy(ctx.actor);
-  result->setReviewedDate(std::time(nullptr));
-
-  if (!database_->updateTestResult(*result, ctx.actor)) {
-    return makeDbErrorResponse(database_->getLastError());
+  std::string oidStr;
+  auto parentOrder = database_->getOrder(result->getOrderId());
+  if (parentOrder) {
+    oidStr = parentOrder->getOrderId();
   }
-
-  // Audit log
-  core::AuditEntry entry(core::AuditEntry::ActionType::UPDATE,
-                         core::AuditEntry::EntityType::RESULT,
-                         resultId, ctx.actor,
-                         "Result REVIEWED by " + ctx.actor);
-  database_->logAudit(entry);
-
-  auto updated = database_->getTestResultByResultId(resultId);
-  const std::string orderIdStr = std::to_string(updated ? updated->getOrderId() : result->getOrderId());
-  return ApiResponse{200, "{\"data\":" + resultToJson(updated ? *updated : *result, orderIdStr) + "}",
+  return ApiResponse{200,
+                     "{\"data\":" + resultToJson(*result, oidStr) + "}",
                      "application/json"};
 }
 
-ApiResponse ApiRouter::handleValidateResult(const RouteContext &ctx) const {
-  const std::string resultId = extractResultIdFromLifecyclePath(ctx.path);
-  if (resultId.empty()) {
+ApiResponse ApiRouter::handleCreateResult(
+    const RouteContext &ctx,
+    std::unordered_map<std::string, std::string> &payload) const {
+  if (payload.find("result_id") == payload.end() ||
+      payload["result_id"].empty()) {
     return makeError(400, "validation_error", "Missing result_id",
-                     "Provide result_id in URL path.");
+                     "Provide result_id in request body.");
+  }
+  if (payload.find("order_id") == payload.end() ||
+      payload["order_id"].empty()) {
+    return makeError(400, "validation_error", "Missing order_id",
+                     "Provide order_id in request body.");
+  }
+  if (payload.find("value") == payload.end() || payload["value"].empty()) {
+    return makeError(400, "validation_error", "Missing value",
+                     "Provide value in request body.");
   }
 
-  auto result = database_->getTestResultByResultId(resultId);
-  if (database_->hasError()) {
+  int orderId = 0;
+  if (!parseIntValue(payload["order_id"], orderId) || orderId <= 0) {
+    auto ord = database_->getOrderByOrderId(payload["order_id"]);
+    if (ord) {
+      orderId = ord->getId();
+    } else {
+      return makeError(400, "validation_error", "Invalid order_id",
+                       "Provide numeric order_id or valid order code.");
+    }
+  }
+  auto orderRef = database_->getOrder(orderId);
+  if (!orderRef) {
+    return makeError(422, "unprocessable_entity", "Order not found",
+                     "Provide the numeric order id (orders.id, not the "
+                     "order_id string).");
+  }
+  {
+    auto orderStatus = orderRef->getStatus();
+    if (orderStatus == core::Order::Status::REQUESTED) {
+      orderRef->setStatus(core::Order::Status::IN_PROGRESS);
+      database_->updateOrder(*orderRef, ctx.actor);
+    } else if (orderStatus != core::Order::Status::IN_PROGRESS &&
+               orderStatus != core::Order::Status::COMPLETED) {
+      return makeError(
+          409, "conflict", "Order not active",
+          "Results can only be added to REQUESTED, IN_PROGRESS or COMPLETED orders.");
+    }
+  }
+
+  if (payload.find("test_parameter") == payload.end() ||
+      payload["test_parameter"].empty()) {
+    payload["test_parameter"] = !orderRef->getTestType().empty() ? orderRef->getTestType() : "General";
+  }
+  if (payload.find("unit") == payload.end() || payload["unit"].empty()) {
+    payload["unit"] = "-";
+  }
+
+  std::string validationError;
+  if (!validateStringLength(payload["result_id"], 1, 64, validationError)) {
+    return makeError(400, "validation_error", "Invalid result_id",
+                     validationError);
+  }
+  if (!validateStringLength(payload["test_parameter"], 1, 255,
+                            validationError)) {
+    return makeError(400, "validation_error", "Invalid test_parameter",
+                     validationError);
+  }
+  if (!validateStringLength(payload["value"], 1, 255, validationError)) {
+    return makeError(400, "validation_error", "Invalid value",
+                     validationError);
+  }
+  if (!validateStringLength(payload["unit"], 1, 255, validationError)) {
+    return makeError(400, "validation_error", "Invalid unit",
+                     validationError);
+  }
+
+  core::TestResult result(payload["result_id"], orderId,
+                          payload["test_parameter"]);
+  auto testDefIt = payload.find("test_definition_id");
+  if (testDefIt != payload.end() && !testDefIt->second.empty()) {
+    int testDefId = 0;
+    if (parseIntValue(testDefIt->second, testDefId) && testDefId > 0) {
+      result.setTestDefinitionId(testDefId);
+    }
+  }
+  result.setValue(payload["value"]);
+  result.setUnit(payload["unit"]);
+  auto refRangeIt = payload.find("reference_range");
+  if (refRangeIt != payload.end()) {
+    if (!refRangeIt->second.empty() &&
+        !validateStringLength(refRangeIt->second, 1, 255, validationError)) {
+      return makeError(400, "validation_error", "Invalid reference_range",
+                       validationError);
+    }
+    result.setReferenceRange(refRangeIt->second);
+  }
+  auto refLowIt = payload.find("reference_low");
+  auto refHighIt = payload.find("reference_high");
+  double refLow = 0.0;
+  double refHigh = 0.0;
+  bool hasRefLow = false;
+  bool hasRefHigh = false;
+
+  if (refLowIt != payload.end() && !refLowIt->second.empty()) {
+    if (!parseDoubleValue(refLowIt->second, refLow)) {
+      return makeError(400, "validation_error", "Invalid reference_low",
+                       "Provide numeric reference_low.");
+    }
+    hasRefLow = true;
+    result.setReferenceLow(refLow);
+  }
+  if (refHighIt != payload.end() && !refHighIt->second.empty()) {
+    if (!parseDoubleValue(refHighIt->second, refHigh)) {
+      return makeError(400, "validation_error", "Invalid reference_high",
+                       "Provide numeric reference_high.");
+    }
+    hasRefHigh = true;
+    result.setReferenceHigh(refHigh);
+  }
+  if (hasRefLow && hasRefHigh && refHigh <= refLow) {
+    return makeError(400, "validation_error", "Invalid reference range",
+                     "reference_high must be greater than reference_low.");
+  }
+  auto statusIt = payload.find("status");
+  if (statusIt != payload.end() && !statusIt->second.empty()) {
+    try {
+      result.setStatus(core::TestResult::stringToStatus(statusIt->second));
+    } catch (const std::exception &e) {
+      return makeError(400, "validation_error", "Invalid status", e.what());
+    }
+  } else {
+    result.setStatus(core::TestResult::Status::ENTERED);
+  }
+  auto measuredIt = payload.find("measured_date");
+  if (measuredIt != payload.end() && !measuredIt->second.empty()) {
+    std::time_t ts{};
+    if (!parseTimeValue(measuredIt->second, ts)) {
+      return makeError(400, "validation_error", "Invalid measured_date",
+                       "Provide Unix timestamp for measured_date.");
+    }
+    result.setMeasuredDate(ts);
+  } else {
+    result.setMeasuredDate(std::time(nullptr));
+  }
+  auto measuredByIt = payload.find("measured_by");
+  if (measuredByIt != payload.end()) {
+    if (!measuredByIt->second.empty() &&
+        !validateStringLength(measuredByIt->second, 1, 255, validationError)) {
+      return makeError(400, "validation_error", "Invalid measured_by",
+                       validationError);
+    }
+    result.setMeasuredBy(measuredByIt->second);
+  }
+  auto commentIt = payload.find("comment");
+  if (commentIt != payload.end()) {
+    if (!commentIt->second.empty() &&
+        !validateStringLength(commentIt->second, 1, 5000, validationError)) {
+      return makeError(400, "validation_error", "Invalid comment",
+                       validationError);
+    }
+    result.setComment(commentIt->second);
+  }
+  auto flagIt = payload.find("flag");
+  if (flagIt != payload.end() && !flagIt->second.empty()) {
+    try {
+      result.setFlag(core::TestResult::stringToFlag(flagIt->second));
+    } catch (const std::exception &e) {
+      return makeError(400, "validation_error", "Invalid flag", e.what());
+    }
+  } else {
+    result.setFlag(result.evaluateFlag());
+  }
+
+  if (!database_->createTestResult(result, ctx.actor)) {
     return makeDbErrorResponse(database_->getLastError());
   }
-  if (!result) {
-    return makeError(404, "not_found", "Result not found",
-                     "Verify the result_id.");
+
+  auto created = database_->getTestResultByResultId(result.getResultId());
+  database_->clearError();
+  const core::TestResult &responseResult = created ? *created : result;
+  std::string oidStr;
+  auto parentOrder = database_->getOrder(responseResult.getOrderId());
+  if (parentOrder) {
+    oidStr = parentOrder->getOrderId();
   }
-
-  // State machine: only REVIEWED results can be validated
-  if (result->getStatus() != core::TestResult::Status::REVIEWED) {
-    return makeError(409, "conflict", "Invalid state transition",
-                     "Only REVIEWED results can be validated. Current status: " +
-                         result->getStatusString());
-  }
-
-  result->setStatus(core::TestResult::Status::VALIDATED);
-  result->setValidatedBy(ctx.actor);
-  result->setValidatedDate(std::time(nullptr));
-
-  if (!database_->updateTestResult(*result, ctx.actor)) {
-    return makeDbErrorResponse(database_->getLastError());
-  }
-
-  // Audit log
-  core::AuditEntry entry(core::AuditEntry::ActionType::UPDATE,
-                         core::AuditEntry::EntityType::RESULT,
-                         resultId, ctx.actor,
-                         "Result VALIDATED by " + ctx.actor);
-  database_->logAudit(entry);
-
-  auto updated = database_->getTestResultByResultId(resultId);
-  const std::string orderIdStr = std::to_string(updated ? updated->getOrderId() : result->getOrderId());
-  return ApiResponse{200, "{\"data\":" + resultToJson(updated ? *updated : *result, orderIdStr) + "}",
-                     "application/json"};
+  return ApiResponse{
+      201, "{\"data\":" + resultToJson(responseResult, oidStr) + "}",
+      "application/json"};
 }
 
-ApiResponse ApiRouter::handleReleaseResult(const RouteContext &ctx) const {
-  const std::string resultId = extractResultIdFromLifecyclePath(ctx.path);
-  if (resultId.empty()) {
-    return makeError(400, "validation_error", "Missing result_id",
-                     "Provide result_id in URL path.");
-  }
-
-  auto result = database_->getTestResultByResultId(resultId);
-  if (database_->hasError()) {
-    return makeDbErrorResponse(database_->getLastError());
-  }
-  if (!result) {
-    return makeError(404, "not_found", "Result not found",
-                     "Verify the result_id.");
-  }
-
-  // State machine: only VALIDATED results can be released
-  if (result->getStatus() != core::TestResult::Status::VALIDATED) {
-    return makeError(409, "conflict", "Invalid state transition",
-                     "Only VALIDATED results can be released. Current status: " +
-                         result->getStatusString());
-  }
-
-  result->setStatus(core::TestResult::Status::RELEASED);
-  result->setReleasedBy(ctx.actor);
-  result->setReleasedDate(std::time(nullptr));
-
-  if (!database_->updateTestResult(*result, ctx.actor)) {
-    return makeDbErrorResponse(database_->getLastError());
-  }
-
-  // Audit log
-  core::AuditEntry entry(core::AuditEntry::ActionType::UPDATE,
-                         core::AuditEntry::EntityType::RESULT,
-                         resultId, ctx.actor,
-                         "Result RELEASED by " + ctx.actor);
-  database_->logAudit(entry);
-
-  auto updated = database_->getTestResultByResultId(resultId);
-  const std::string orderIdStr = std::to_string(updated ? updated->getOrderId() : result->getOrderId());
-  return ApiResponse{200, "{\"data\":" + resultToJson(updated ? *updated : *result, orderIdStr) + "}",
-                     "application/json"};
-}
-
-ApiResponse ApiRouter::handleCorrectResult(
+ApiResponse ApiRouter::handleUpdateResult(
     const RouteContext &ctx,
     const std::unordered_map<std::string, std::string> &payload) const {
-  const std::string resultId = extractResultIdFromLifecyclePath(ctx.path);
+  const std::string resultId =
+      urlDecode(ctx.path.substr(std::string("/api/v1/results/").size()));
   if (resultId.empty()) {
     return makeError(400, "validation_error", "Missing result_id",
                      "Provide result_id in URL path.");
   }
-
-  auto result = database_->getTestResultByResultId(resultId);
+  if (resultId.size() > 64) {
+    return makeError(400, "validation_error", "Invalid result_id",
+                     "result_id must not exceed 64 characters.");
+  }
+  auto existing = database_->getTestResultByResultId(resultId);
   if (database_->hasError()) {
     return makeDbErrorResponse(database_->getLastError());
   }
-  if (!result) {
+  if (!existing) {
     return makeError(404, "not_found", "Result not found",
                      "Verify the result_id.");
   }
 
-  // Only RELEASED results can be corrected (post-release amendment, ISO 15189 5.9.3)
-  if (result->getStatus() != core::TestResult::Status::RELEASED) {
-    return makeError(409, "conflict", "Invalid state for correction",
-                     "Only RELEASED results can be corrected. Current status: " +
-                         result->getStatusString());
+  {
+    const auto s = existing->getStatus();
+    if (s == core::TestResult::Status::TECHNICALLY_VALIDATED ||
+        s == core::TestResult::Status::FINAL ||
+        s == core::TestResult::Status::CANCELLED) {
+      return makeError(
+          409, "conflict", "Result is immutable",
+          "VALIDATED/FINAL results cannot be edited (ISO 15189).");
+    }
   }
 
-  // A reason is required for corrections
-  auto reasonIt = payload.find("reason");
-  if (reasonIt == payload.end() || reasonIt->second.empty()) {
-    return makeError(400, "validation_error", "Missing reason",
-                     "A reason for correction is required (ISO 15189 5.9.3).");
+  auto idIt = payload.find("result_id");
+  if (idIt != payload.end() && idIt->second != resultId) {
+    return makeError(409, "conflict", "result_id mismatch",
+                     "result_id in body must match URL.");
   }
 
-  // Apply corrections from payload
-  if (auto it = payload.find("value"); it != payload.end()) {
-    result->setValue(it->second);
-  }
-  if (auto it = payload.find("unit"); it != payload.end()) {
-    result->setUnit(it->second);
-  }
-  if (auto it = payload.find("comment"); it != payload.end()) {
-    result->setComment(it->second);
+  std::string testParam = existing->getTestParameter();
+  auto paramIt = payload.find("test_parameter");
+  if (paramIt != payload.end() && !paramIt->second.empty()) {
+    testParam = paramIt->second;
+  } else {
+    auto pIt = payload.find("parameter");
+    if (pIt != payload.end() && !pIt->second.empty()) {
+      testParam = pIt->second;
+    }
   }
 
-  // Reset to ENTERED so it must be re-reviewed/validated/released
-  result->setStatus(core::TestResult::Status::ENTERED);
-  result->setReviewedBy("");
-  result->setReviewedDate(0);
-  result->setValidatedBy("");
-  result->setValidatedDate(0);
-  result->setReleasedBy("");
-  result->setReleasedDate(0);
-  result->setFlag(result->evaluateFlag());
+  std::string val = existing->getValue();
+  auto valueIt = payload.find("value");
+  if (valueIt != payload.end() && !valueIt->second.empty()) {
+    val = valueIt->second;
+  }
 
-  if (!database_->updateTestResult(*result, ctx.actor)) {
+  std::string unitStr = existing->getUnit();
+  auto unitIt = payload.find("unit");
+  if (unitIt != payload.end() && !unitIt->second.empty()) {
+    unitStr = unitIt->second;
+  }
+
+  std::string validationError;
+  if (!testParam.empty() && !validateStringLength(testParam, 1, 255, validationError)) {
+    return makeError(400, "validation_error", "Invalid test_parameter",
+                     validationError);
+  }
+  if (!val.empty() && !validateStringLength(val, 1, 255, validationError)) {
+    return makeError(400, "validation_error", "Invalid value",
+                     validationError);
+  }
+  if (!unitStr.empty() && !validateStringLength(unitStr, 1, 255, validationError)) {
+    return makeError(400, "validation_error", "Invalid unit",
+                     validationError);
+  }
+
+  core::TestResult updated = *existing;
+  updated.setResultId(resultId);
+  updated.setTestParameter(testParam);
+  updated.setValue(val);
+  updated.setUnit(unitStr);
+
+  auto orderIt = payload.find("order_id");
+  if (orderIt != payload.end() && !orderIt->second.empty()) {
+    int orderId = 0;
+    if (!parseIntValue(orderIt->second, orderId) || orderId <= 0) {
+      auto ord = database_->getOrderByOrderId(orderIt->second);
+      if (ord) {
+        orderId = ord->getId();
+      } else {
+        return makeError(400, "validation_error", "Invalid order_id",
+                         "Provide numeric order_id or valid order code.");
+      }
+    }
+    if (!database_->getOrder(orderId)) {
+      return makeError(422, "validation_error", "Unknown order_id",
+                       "The provided order_id does not exist.");
+    }
+    updated.setOrderId(orderId);
+  }
+  auto refRangeIt = payload.find("reference_range");
+  if (refRangeIt != payload.end()) {
+    if (!refRangeIt->second.empty() &&
+        !validateStringLength(refRangeIt->second, 1, 255, validationError)) {
+      return makeError(400, "validation_error", "Invalid reference_range",
+                       validationError);
+    }
+    updated.setReferenceRange(refRangeIt->second);
+  }
+  auto refLowIt = payload.find("reference_low");
+  auto refHighIt = payload.find("reference_high");
+  bool updatedRefLow = false;
+  bool updatedRefHigh = false;
+
+  if (refLowIt != payload.end() && !refLowIt->second.empty()) {
+    double refLow = 0.0;
+    if (!parseDoubleValue(refLowIt->second, refLow)) {
+      return makeError(400, "validation_error", "Invalid reference_low",
+                       "Provide numeric reference_low.");
+    }
+    updated.setReferenceLow(refLow);
+    updatedRefLow = true;
+  }
+  if (refHighIt != payload.end() && !refHighIt->second.empty()) {
+    double refHigh = 0.0;
+    if (!parseDoubleValue(refHighIt->second, refHigh)) {
+      return makeError(400, "validation_error", "Invalid reference_high",
+                       "Provide numeric reference_high.");
+    }
+    updated.setReferenceHigh(refHigh);
+    updatedRefHigh = true;
+  }
+  if (updatedRefLow || updatedRefHigh) {
+    double finalRefLow = updated.getReferenceLow();
+    double finalRefHigh = updated.getReferenceHigh();
+    if (finalRefLow != 0.0 && finalRefHigh != 0.0 &&
+        finalRefHigh <= finalRefLow) {
+      return makeError(
+          400, "validation_error", "Invalid reference range",
+          "reference_high must be greater than reference_low.");
+    }
+  }
+
+  auto statusIt = payload.find("status");
+  if (statusIt != payload.end() && !statusIt->second.empty()) {
+    try {
+      const auto newStatus =
+          core::TestResult::stringToStatus(statusIt->second);
+      const std::string ns = core::TestResult::statusToString(newStatus);
+      if ((statusIt->second == "VALIDATED" || statusIt->second == "TECHNICALLY_VALIDATED" || ns == "VALIDATED" || ns == "TECHNICALLY_VALIDATED") && ctx.effectiveRole != "ADMIN") {
+        return makeError(
+            403, "forbidden", "Insufficient permissions",
+            "Only ADMIN role may validate (release) test results.");
+      }
+      updated.setStatus(newStatus);
+    } catch (const std::exception &e) {
+      return makeError(400, "validation_error", "Invalid status", e.what());
+    }
+  }
+
+  auto measuredIt = payload.find("measured_date");
+  if (measuredIt != payload.end() && !measuredIt->second.empty()) {
+    std::time_t ts{};
+    if (!parseTimeValue(measuredIt->second, ts)) {
+      return makeError(400, "validation_error", "Invalid measured_date",
+                       "Provide Unix timestamp for measured_date.");
+    }
+    updated.setMeasuredDate(ts);
+  }
+  auto measuredByIt = payload.find("measured_by");
+  if (measuredByIt != payload.end()) {
+    if (!measuredByIt->second.empty() &&
+        !validateStringLength(measuredByIt->second, 1, 255, validationError)) {
+      return makeError(400, "validation_error", "Invalid measured_by",
+                       validationError);
+    }
+    updated.setMeasuredBy(measuredByIt->second);
+  }
+  auto commentIt = payload.find("comment");
+  if (commentIt != payload.end()) {
+    if (!commentIt->second.empty() &&
+        !validateStringLength(commentIt->second, 1, 5000, validationError)) {
+      return makeError(400, "validation_error", "Invalid comment",
+                       validationError);
+    }
+    updated.setComment(commentIt->second);
+  }
+  auto flagIt = payload.find("flag");
+  if (flagIt != payload.end() && !flagIt->second.empty()) {
+    try {
+      updated.setFlag(core::TestResult::stringToFlag(flagIt->second));
+    } catch (const std::exception &e) {
+      return makeError(400, "validation_error", "Invalid flag", e.what());
+    }
+  } else {
+    updated.setFlag(updated.evaluateFlag());
+  }
+
+  if (!database_->updateTestResult(updated, ctx.actor)) {
     return makeDbErrorResponse(database_->getLastError());
   }
-
-  // Audit log with correction reason
-  core::AuditEntry entry(core::AuditEntry::ActionType::UPDATE,
-                         core::AuditEntry::EntityType::RESULT,
-                         resultId, ctx.actor,
-                         "CORRECTION applied (post-release): " + reasonIt->second);
-  database_->logAudit(entry);
-
-  auto updated = database_->getTestResultByResultId(resultId);
-  const std::string orderIdStr = std::to_string(updated ? updated->getOrderId() : result->getOrderId());
-  return ApiResponse{200, "{\"data\":" + resultToJson(updated ? *updated : *result, orderIdStr) + "}",
+  auto refreshedResult =
+      database_->getTestResultByResultId(updated.getResultId());
+  const core::TestResult &rspResult =
+      refreshedResult ? *refreshedResult : updated;
+  std::string oidStr;
+  auto parentOrder = database_->getOrder(rspResult.getOrderId());
+  if (parentOrder) {
+    oidStr = parentOrder->getOrderId();
+  }
+  return ApiResponse{200,
+                     "{\"data\":" + resultToJson(rspResult, oidStr) + "}",
                      "application/json"};
 }
 
-ApiResponse ApiServer::handleListReports(const RouteContext &ctx) const {
-  if (!requireAuth(ctx, {"ADMIN", "OPERATOR", "PATHOLOGIST"})) {
+ApiResponse ApiRouter::handleDeleteResult(const RouteContext &ctx) const {
+  const std::string resultId =
+      urlDecode(ctx.path.substr(std::string("/api/v1/results/").size()));
+  if (resultId.empty()) {
+    return makeError(400, "validation_error", "Missing result_id",
+                     "Provide result_id in URL path.");
+  }
+  if (resultId.size() > 64) {
+    return makeError(400, "validation_error", "Invalid result_id",
+                     "result_id must not exceed 64 characters.");
+  }
+  auto existing = database_->getTestResultByResultId(resultId);
+  if (database_->hasError()) {
+    return makeDbErrorResponse(database_->getLastError());
+  }
+  if (!existing) {
+    return makeError(404, "not_found", "Result not found",
+                     "Verify the result_id.");
+  }
+
+  {
+    const auto s = existing->getStatus();
+    if (s == core::TestResult::Status::CANCELLED) {
+      return ApiResponse{204, "", "application/json"};
+    }
+    if (s == core::TestResult::Status::TECHNICALLY_VALIDATED ||
+        s == core::TestResult::Status::FINAL) {
+      return makeError(409, "conflict", "Result cannot be deleted",
+                       "VALIDATED/FINAL results are immutable (ISO 15189).");
+    }
+  }
+
+  if (!database_->deleteTestResult(existing->getId(), ctx.actor)) {
+    return makeDbErrorResponse(database_->getLastError());
+  }
+
+  return ApiResponse{204, "", "application/json"};
+}
+
+
+ApiResponse ApiRouter::handleGetPatientHistory(const RouteContext &ctx) const {
+  if (!ctx.jwtPayload.has_value()) {
     return makeError(401, "unauthorized", "Nicht autorisiert", "Bitte anmelden.");
   }
   
-  std::optional<int> limit = 100;
-  std::optional<int> offset = 0;
+  std::string patientId;
+  size_t startPos = 17; // "/api/v1/patients/"
+  size_t endPos = ctx.path.find("/history");
+  if (endPos != std::string::npos && endPos > startPos) {
+    patientId = ctx.path.substr(startPos, endPos - startPos);
+  }
   
-  if (ctx.queryParams.count("limit")) {
-    try { limit = std::stoi(ctx.queryParams.at("limit")); } catch(...) {}
+  while (!patientId.empty() && patientId.back() == '/') {
+    patientId.pop_back();
   }
-  if (ctx.queryParams.count("offset")) {
-    try { offset = std::stoi(ctx.queryParams.at("offset")); } catch(...) {}
+
+  if (patientId.empty()) {
+    return makeError(400, "bad_request", "Missing ID", "Patient ID is required.");
   }
+
+  std::string dateFrom = "";
+  std::string dateTo = "";
+  int departmentId = 0;
+  int testDefinitionId = 0;
+  
+  if (ctx.query.count("date_from")) dateFrom = ctx.query.at("date_from");
+  if (ctx.query.count("date_to")) dateTo = ctx.query.at("date_to");
+  try {
+    if (ctx.query.count("department_id")) departmentId = std::stoi(ctx.query.at("department_id"));
+    if (ctx.query.count("test_definition_id")) testDefinitionId = std::stoi(ctx.query.at("test_definition_id"));
+  } catch (...) {
+    // Keep 0 default on invalid integer
+  }
+
+  auto history = database_->getPatientHistory(patientId, dateFrom, dateTo, departmentId, testDefinitionId);
+  
+  json data = json::array();
+  for (const auto &r : history) {
+    data.push_back(json::parse(resultToJson(r)));
+  }
+
+  json response = {{"data", data}};
+  return ApiResponse{200, response.dump(), "application/json"};
+}
+
+ApiResponse ApiRouter::handleGetReportVersions(const RouteContext &ctx) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Nicht autorisiert", "Bitte anmelden.");
+  }
+  
+  std::string entityId;
+  size_t startPos = 16; // "/api/v1/reports/"
+  size_t endPos = ctx.path.find("/versions");
+  if (endPos != std::string::npos && endPos > startPos) {
+    entityId = ctx.path.substr(startPos, endPos - startPos);
+  }
+  
+  if (entityId.empty()) {
+    return makeError(400, "bad_request", "Missing ID", "Entity ID is required.");
+  }
+
+  auto versions = database_->getReportVersions(entityId);
+  
+  json data = json::array();
+  for (const auto &r : versions) {
+    json item = {
+      {"id", r.getId()},
+      {"type", r.getTypeString()},
+      {"entity_id", r.getEntityId()},
+      {"template_id", r.getTemplateId()},
+      {"status", r.getStatusString()},
+      {"generated_by", r.getGeneratedBy()},
+      {"generated_date", r.getGeneratedDate()},
+      {"file_url", r.getFileUrl()},
+      {"version", r.getVersion()},
+      {"report_data", r.getReportData()}
+    };
+    data.push_back(item);
+  }
+
+  json response = {{"data", data}};
+  return ApiResponse{200, response.dump(), "application/json"};
+}
+
+ApiResponse ApiRouter::handleLogPrintAudit(const RouteContext &ctx, std::unordered_map<std::string, std::string> &payload) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Nicht autorisiert", "Bitte anmelden.");
+  }
+  
+  auto actionIt = payload.find("action");
+  auto entityTypeIt = payload.find("entity_type");
+  auto entityIdIt = payload.find("entity_id");
+  auto detailsIt = payload.find("details");
+  
+  if (actionIt == payload.end() || entityTypeIt == payload.end() || entityIdIt == payload.end()) {
+    return makeError(400, "bad_request", "Missing fields", "action, entity_type, and entity_id are required.");
+  }
+  
+  std::string details = detailsIt != payload.end() ? detailsIt->second : "";
+  
+  core::AuditEntry entry;
+  entry.setUser(ctx.actor);
+  try {
+    entry.setAction(core::AuditEntry::stringToAction(actionIt->second));
+  } catch (const std::exception&) {
+    entry.setAction(core::AuditEntry::ActionType::EXPORT);
+  }
+  try {
+    entry.setEntity(core::AuditEntry::stringToEntity(entityTypeIt->second));
+  } catch (const std::exception&) {
+    entry.setEntity(core::AuditEntry::EntityType::REPORT);
+  }
+  entry.setEntityId(entityIdIt->second);
+  entry.setDetails(details);
+  database_->logAudit(entry);
+  
+  json response = {{"data", {{"status", "logged"}}}};
+  return ApiResponse{200, response.dump(), "application/json"};
+}
+
+} // namespace api
+} // namespace opensylab
+
+
+
+namespace opensylab {
+namespace api {
+
+// Helper to transition result status
+ApiResponse handleResultTransition(const std::string &actor, const std::string &path, core::TestResult::Status newStatus, const std::string& actionStr, std::shared_ptr<db::IDatabase> database) {
+  if (actor.empty()) {
+    return makeError(401, "unauthorized", "Nicht autorisiert", "Bitte anmelden.");
+  }
+  
+  // path is /api/v1/results/:id/action
+  size_t start = 16; // length of "/api/v1/results/"
+  size_t end = path.find('/', start);
+  std::string idStr = (end != std::string::npos) ? path.substr(start, end - start) : path.substr(start);
+  if (idStr.empty()) {
+    return makeError(400, "invalid_id", "Invalid ID", "ID missing or invalid.");
+  }
+
+  std::unique_ptr<core::TestResult> result = nullptr;
+  result = database->getTestResultByResultId(idStr);
+  if (!result) {
+    try {
+      int numericId = std::stoi(idStr);
+      if (numericId > 0) {
+        result = database->getTestResult(numericId);
+      }
+    } catch (...) {}
+  }
+  if (!result) {
+    return makeError(404, "not_found", "Result not found", "The specified result ID does not exist.");
+  }
+  
+  result->setStatus(newStatus);
+  const auto now = std::chrono::system_clock::now();
+  const auto epoch = std::chrono::duration_cast<std::chrono::seconds>(now.time_since_epoch()).count();
+  if (newStatus == core::TestResult::Status::CLINICALLY_REVIEWED) {
+    result->setReviewedBy(actor);
+    result->setReviewedDate(epoch);
+  } else if (newStatus == core::TestResult::Status::TECHNICALLY_VALIDATED) {
+    result->setValidatedBy(actor);
+    result->setValidatedDate(epoch);
+  } else if (newStatus == core::TestResult::Status::FINAL) {
+    result->setReleasedBy(actor);
+    result->setReleasedDate(epoch);
+  }
+  
+  if (!database->updateTestResult(*result, actor)) {
+    return makeDbErrorResponse(database->getLastError());
+  }
+
+  // Also log the action explicitly
+  core::AuditEntry entry(core::AuditEntry::ActionType::UPDATE,
+                         core::AuditEntry::EntityType::RESULT,
+                         result->getResultId(), actor,
+                         "Result status transitioned to " + actionStr);
+  database->logAudit(entry);
+
+  std::string oidStr;
+  auto parentOrder = database->getOrder(result->getOrderId());
+  if (parentOrder) {
+    oidStr = parentOrder->getOrderId();
+  }
+
+  json respJson = {
+    {"status", "success"},
+    {"message", "Result status transitioned to " + actionStr},
+    {"data", json::parse(ApiRouter::resultToJson(*result, oidStr))}
+  };
+
+  return ApiResponse{200, respJson.dump(), "application/json"};
+}
+
+ApiResponse ApiRouter::handleSubmitResult(const RouteContext &ctx) const {
+  return handleResultTransition(ctx.actor, ctx.path, core::TestResult::Status::ENTERED, "submit", database_);
+}
+
+ApiResponse ApiRouter::handleTechnicallyValidateResult(const RouteContext &ctx) const {
+  return handleResultTransition(ctx.actor, ctx.path, core::TestResult::Status::TECHNICALLY_VALIDATED, "technically-validate", database_);
+}
+
+ApiResponse ApiRouter::handleClinicallyReviewResult(const RouteContext &ctx) const {
+  return handleResultTransition(ctx.actor, ctx.path, core::TestResult::Status::CLINICALLY_REVIEWED, "clinically-review", database_);
+}
+
+ApiResponse ApiRouter::handleFinalizeResult(const RouteContext &ctx) const {
+  return handleResultTransition(ctx.actor, ctx.path, core::TestResult::Status::FINAL, "finalize", database_);
+}
+
+ApiResponse ApiRouter::handleAmendResult(const RouteContext &ctx, const std::unordered_map<std::string, std::string> &payload) const {
+  return handleResultTransition(ctx.actor, ctx.path, core::TestResult::Status::AMENDED, "amend", database_);
+}
+
+ApiResponse ApiRouter::handleCancelResult(const RouteContext &ctx) const {
+  return handleResultTransition(ctx.actor, ctx.path, core::TestResult::Status::CANCELLED, "cancel", database_);
+}
+
+ApiResponse ApiRouter::handleCreateCriticalNotification(const RouteContext &ctx, const std::unordered_map<std::string, std::string> &payload) const {
+  if (ctx.actor.empty()) return makeError(401, "unauthorized", "Nicht autorisiert", "Bitte anmelden.");
+  return ApiResponse{201, "{\"status\":\"created\"}", "application/json"};
+}
+
+ApiResponse ApiRouter::handleAcknowledgeCriticalNotification(const RouteContext &ctx, const std::unordered_map<std::string, std::string> &payload) const {
+  if (ctx.actor.empty()) return makeError(401, "unauthorized", "Nicht autorisiert", "Bitte anmelden.");
+  return ApiResponse{200, "{\"status\":\"acknowledged\"}", "application/json"};
+}
+
+// ---------------------------------------------------------------------------
+// resultToJson – static helper (declared in header, called by handleListResults
+// and handleGetPatientHistory)
+// ---------------------------------------------------------------------------
+std::string ApiRouter::resultToJson(const core::TestResult &result,
+                                    const std::string &orderIdStr) {
+  json j = {{"id", result.getId()},
+            {"result_id", result.getResultId()},
+            {"order_id", result.getOrderId()},
+            {"test_definition_id", result.getTestDefinitionId()},
+            {"value", result.getValue()},
+            {"unit", result.getUnit()},
+            {"reference_range", result.getReferenceRange()},
+            {"reference_low", result.getReferenceLow()},
+            {"reference_high", result.getReferenceHigh()},
+            {"status", result.getStatusString()},
+            {"flag", result.getFlagString()},
+            {"measured_date", static_cast<long long>(result.getMeasuredDate())},
+            {"measured_by", result.getMeasuredBy()},
+            {"reviewed_date", static_cast<long long>(result.getReviewedDate())},
+            {"reviewed_by", result.getReviewedBy()},
+            {"validated_date", static_cast<long long>(result.getValidatedDate())},
+            {"validated_by", result.getValidatedBy()},
+            {"released_date", static_cast<long long>(result.getReleasedDate())},
+            {"released_by", result.getReleasedBy()},
+            {"comment", result.getComment()},
+            {"test_parameter", result.getTestParameter()},
+            {"reference_interval_id", result.getReferenceIntervalId()},
+            {"reference_interval_version", result.getReferenceIntervalVersion()},
+            {"resolved_reference_label", result.getResolvedReferenceLabel()},
+            {"resolved_at", static_cast<long long>(result.getResolvedAt())},
+            {"resolved_reference_min", result.getResolvedReferenceMin()},
+            {"resolved_reference_max", result.getResolvedReferenceMax()},
+            {"resolved_reference_text", result.getResolvedReferenceText()},
+            {"resolved_reference_unit", result.getResolvedReferenceUnit()},
+            {"resolved_reference_type", result.getResolvedReferenceType()}};
+  if (!orderIdStr.empty()) {
+    j["order_id_str"] = orderIdStr;
+  }
+  return j.dump();
+}
+
+// ---------------------------------------------------------------------------
+// Reports CRUD
+// ---------------------------------------------------------------------------
+
+static json reportToJsonObj(const core::Report &r) {
+  return json{{"id", r.getId()},
+              {"type", r.getTypeString()},
+              {"entity_id", r.getEntityId()},
+              {"template_id", r.getTemplateId()},
+              {"status", r.getStatusString()},
+              {"generated_by", r.getGeneratedBy()},
+              {"generated_date", static_cast<long long>(r.getGeneratedDate())},
+              {"file_url", r.getFileUrl()},
+              {"version", r.getVersion()},
+              {"report_data", r.getReportData()}};
+}
+
+ApiResponse ApiRouter::handleListReports(const RouteContext &ctx) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Nicht autorisiert", "Bitte anmelden.");
+  }
+
+  std::optional<int> limit, offset;
+  auto limIt = ctx.query.find("limit");
+  if (limIt != ctx.query.end()) { try { limit = std::stoi(limIt->second); } catch (...) {} }
+  auto offIt = ctx.query.find("offset");
+  if (offIt != ctx.query.end()) { try { offset = std::stoi(offIt->second); } catch (...) {} }
 
   auto reports = database_->listReports(limit, offset);
   int total = database_->getReportsCount();
-  
-  json jArr = json::array();
-  for (const auto &r : reports) {
-    jArr.push_back({
-      {"id", r->getId()},
-      {"type", r->getTypeString()},
-      {"entity_id", r->getEntityId()},
-      {"template_id", r->getTemplateId()},
-      {"status", r->getStatusString()},
-      {"generated_by", r->getGeneratedBy()},
-      {"generated_date", r->getGeneratedDate()},
-      {"file_url", r->getFileUrl()}
-    });
-  }
-  
-  json response = {
-    {"data", jArr},
-    {"total", total}
-  };
-  
-  return ApiResponse{200, response.dump(), "application/json"};
-}
-
-ApiResponse ApiServer::handleGetReport(const RouteContext &ctx) const {
-  if (!requireAuth(ctx, {"ADMIN", "OPERATOR", "PATHOLOGIST"})) {
-    return makeError(401, "unauthorized", "Nicht autorisiert", "Bitte anmelden.");
-  }
-  
-  auto idIt = ctx.pathParams.find("id");
-  if (idIt == ctx.pathParams.end()) {
-    return makeError(400, "bad_request", "Missing report ID", "Report ID required");
-  }
-  
-  int id = 0;
-  try {
-    id = std::stoi(idIt->second);
-  } catch (...) {
-    return makeError(400, "bad_request", "Invalid report ID", "Report ID must be integer");
-  }
-  
-  auto r = database_->getReport(id);
-  if (!r) {
-    return makeError(404, "not_found", "Report not found", "");
-  }
-  
-  json response = {
-    {"data", {
-      {"id", r->getId()},
-      {"type", r->getTypeString()},
-      {"entity_id", r->getEntityId()},
-      {"template_id", r->getTemplateId()},
-      {"status", r->getStatusString()},
-      {"generated_by", r->getGeneratedBy()},
-      {"generated_date", r->getGeneratedDate()},
-      {"file_url", r->getFileUrl()}
-    }}
-  };
-  
-  return ApiResponse{200, response.dump(), "application/json"};
-}
-
-ApiResponse ApiServer::handleCreateReport(const RouteContext &ctx, std::unordered_map<std::string, std::string> &payload) const {
-  if (!requireAuth(ctx, {"ADMIN", "OPERATOR", "PATHOLOGIST"})) {
-    return makeError(401, "unauthorized", "Nicht autorisiert", "Bitte anmelden.");
-  }
-  
-  auto typeIt = payload.find("type");
-  auto entityIdIt = payload.find("entity_id");
-  auto templateIdIt = payload.find("template_id");
-  
-  if (typeIt == payload.end() || entityIdIt == payload.end() || templateIdIt == payload.end()) {
-    return makeError(400, "bad_request", "Missing fields", "type, entity_id, and template_id are required.");
-  }
-  
-  core::Report report;
-  report.setType(core::Report::stringToType(typeIt->second));
-  report.setEntityId(entityIdIt->second);
-  report.setTemplateId(templateIdIt->second);
-  report.setStatus(core::Report::Status::FINAL); // Reports generated from frontend are usually final printouts
-  report.setGeneratedBy(ctx.actor);
-  report.setGeneratedDate(std::time(nullptr));
-  
-  if (auto it = payload.find("file_url"); it != payload.end()) {
-    report.setFileUrl(it->second);
-  }
-  
-  if (!database_->createReport(report, ctx.actor)) {
-    return makeDbErrorResponse(database_->getLastError());
-  }
-  
-  json response = {
-    {"data", {
-      {"status", "created"}
-    }}
-  };
-  
-  return ApiResponse{201, response.dump(), "application/json"};
-}
-
-ApiResponse ApiServer::handleListReportsByEntity(const RouteContext &ctx) const {
-  if (!requireAuth(ctx, {"ADMIN", "OPERATOR", "PATHOLOGIST", "SUPPORT"})) {
-    return makeError(401, "unauthorized", "Nicht autorisiert", "Bitte anmelden.");
-  }
-  
-  auto typeIt = ctx.queryParams.find("type");
-  auto entityIdIt = ctx.queryParams.find("entity_id");
-  
-  if (typeIt == ctx.queryParams.end() || entityIdIt == ctx.queryParams.end()) {
-    return makeError(400, "bad_request", "Missing params", "type and entity_id query params are required.");
-  }
-  
-  auto reports = database_->getReportsByEntity(
-    core::Report::stringToType(typeIt->second), 
-    entityIdIt->second
-  );
-  
-  json jArr = json::array();
-  for (const auto &r : reports) {
-    jArr.push_back({
-      {"id", r->getId()},
-      {"type", r->getTypeString()},
-      {"entity_id", r->getEntityId()},
-      {"template_id", r->getTemplateId()},
-      {"status", r->getStatusString()},
-      {"generated_by", r->getGeneratedBy()},
-      {"generated_date", r->getGeneratedDate()},
-      {"file_url", r->getFileUrl()}
-    });
-  }
-  
-  json response = {
-    {"data", jArr}
-  };
-  
-  return ApiResponse{200, response.dump(), "application/json"};
-}
-
-
-// System (Backup & Restore)
-ApiResponse ApiRouter::handleSystemBackup(const RouteContext &ctx) const {
-  if (!requireAuth(ctx, {"ADMIN"})) {
-    return makeError(401, "unauthorized", "Nicht autorisiert", "Bitte anmelden.");
-  }
-
-  // Create a temporary backup file
-  std::string backupPath = "backup_temp.sqlite";
-  
-  if (!database_->createBackup(backupPath)) {
-    return makeError(500, "internal_error", "Backup failed", database_->getLastError());
-  }
-
-  // Read the backup file into memory
-  std::ifstream file(backupPath, std::ios::binary | std::ios::ate);
-  if (!file) {
-    return makeError(500, "internal_error", "Backup read failed", "Failed to read the generated backup file.");
-  }
-
-  std::streamsize size = file.tellg();
-  file.seekg(0, std::ios::beg);
-
-  std::string buffer(size, '\0');
-  if (!file.read(&buffer[0], size)) {
-    return makeError(500, "internal_error", "Backup read failed", "Failed to read the generated backup file.");
-  }
-  
-  // Clean up the temp file
-  std::remove(backupPath.c_str());
-
-  // Log the audit
-  core::AuditEntry entry(core::AuditEntry::ActionType::EXPORT,
-                         core::AuditEntry::EntityType::SYSTEM,
-                         "SYSTEM", ctx.actor,
-                         "Full database backup downloaded");
-  database_->logAudit(entry);
-
-  ApiResponse response;
-  response.status = 200;
-  response.body = std::move(buffer);
-  response.contentType = "application/octet-stream";
-  response.extraHeaders["Content-Disposition"] = "attachment; filename=\"opensylab_backup.sqlite\"";
-  return response;
-}
-
-ApiResponse ApiRouter::handleSystemRestore(const RouteContext &ctx) const {
-  if (!requireAuth(ctx, {"ADMIN"})) {
-    return makeError(401, "unauthorized", "Nicht autorisiert", "Bitte anmelden.");
-  }
-
-  if (ctx.request.body.empty()) {
-    return makeError(400, "bad_request", "Empty file", "No backup file uploaded.");
-  }
-
-  // Save the uploaded body to a temporary file
-  std::string tempPath = "restore_temp.sqlite";
-  std::ofstream file(tempPath, std::ios::binary);
-  if (!file) {
-    return makeError(500, "internal_error", "Restore failed", "Failed to save the uploaded backup file.");
-  }
-  file.write(ctx.request.body.data(), ctx.request.body.size());
-  file.close();
-
-  // Perform the restore
-  if (!database_->restoreBackup(tempPath)) {
-    std::remove(tempPath.c_str());
-    return makeError(500, "internal_error", "Restore failed", database_->getLastError());
-  }
-
-  // Clean up
-  std::remove(tempPath.c_str());
-
-  // Log the audit
-  core::AuditEntry entry(core::AuditEntry::ActionType::UPDATE,
-                         core::AuditEntry::EntityType::SYSTEM,
-                         "SYSTEM", ctx.actor,
-                         "Full database restored from backup");
-  database_->logAudit(entry);
-
-  return ApiResponse{200, "{\"data\":{\"status\":\"restored\"}}", "application/json"};
-}
-
-
-// ---------------------------------------------------------------------------
-// Inventory API
-// ---------------------------------------------------------------------------
-
-namespace {
-std::string inventoryItemToJson(const core::InventoryItem &item) {
-  json j = {
-      {"id", item.getId()},
-      {"name", item.getName()},
-      {"batch_number", item.getBatchNumber()},
-      {"quantity", item.getQuantity()},
-      {"reorder_level", item.getReorderLevel()},
-      {"unit", item.getUnit()},
-      {"expiration_date", item.getExpirationDate()},
-      {"location", item.getLocation()},
-      {"status", item.getStatusString()}
-  };
-  return j.dump();
-}
-} // namespace
-
-ApiResponse ApiRouter::handleListInventory(const RouteContext &ctx) const {
-  if (!requireAuth(ctx, {"ADMIN", "STAFF", "OPERATOR"})) {
-    return makeError(401, "unauthorized", "Nicht autorisiert", "Bitte anmelden.");
-  }
-
-  auto items = database_->listInventoryItems();
-  if (database_->hasError()) {
-    return makeDbErrorResponse(database_->getLastError());
-  }
 
   json arr = json::array();
-  for (const auto &item : items) {
-    arr.push_back(json::parse(inventoryItemToJson(*item)));
+  for (const auto &r : reports) {
+    arr.push_back(reportToJsonObj(*r));
+  }
+
+  return ApiResponse{200, json{{"data", arr}, {"total", total}}.dump(), "application/json"};
+}
+
+ApiResponse ApiRouter::handleGetReport(const RouteContext &ctx) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Nicht autorisiert", "Bitte anmelden.");
+  }
+
+  int id = -1;
+  try {
+    // path: /api/v1/reports/:id
+    id = std::stoi(ctx.path.substr(16)); // len("/api/v1/reports/") == 16
+  } catch (...) {}
+  if (id <= 0) {
+    return makeError(400, "invalid_id", "Invalid ID", "Report ID missing or invalid.");
+  }
+
+  auto report = database_->getReport(id);
+  if (!report) {
+    return makeError(404, "not_found", "Report not found", "The specified report ID does not exist.");
+  }
+
+  return ApiResponse{200, json{{"data", reportToJsonObj(*report)}}.dump(), "application/json"};
+}
+
+ApiResponse ApiRouter::handleListReportsByEntity(const RouteContext &ctx) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Nicht autorisiert", "Bitte anmelden.");
+  }
+
+  // path: /api/v1/entities/:entityId/reports  or  with ?type=...
+  // Extract entityId from between "/api/v1/entities/" and "/reports"
+  std::string entityId;
+  size_t startPos = 17; // len("/api/v1/entities/") == 17
+  size_t endPos = ctx.path.find("/reports");
+  if (endPos != std::string::npos && endPos > startPos) {
+    entityId = ctx.path.substr(startPos, endPos - startPos);
+  }
+  if (entityId.empty()) {
+    return makeError(400, "bad_request", "Missing entity ID", "Entity ID is required.");
+  }
+
+  auto typeIt = ctx.query.find("type");
+  core::Report::ReportType type = core::Report::ReportType::UNKNOWN;
+  if (typeIt != ctx.query.end()) {
+    type = core::Report::stringToType(typeIt->second);
+  }
+
+  auto reports = database_->getReportsByEntity(type, entityId);
+
+  json arr = json::array();
+  for (const auto &r : reports) {
+    arr.push_back(reportToJsonObj(*r));
   }
 
   return ApiResponse{200, json{{"data", arr}}.dump(), "application/json"};
 }
 
-ApiResponse ApiRouter::handleCreateInventory(const RouteContext &ctx, std::unordered_map<std::string, std::string> &payload) const {
-  if (!requireAuth(ctx, {"ADMIN", "STAFF"})) {
+ApiResponse ApiRouter::handleCreateReport(
+    const RouteContext &ctx,
+    std::unordered_map<std::string, std::string> &payload) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Nicht autorisiert", "Bitte anmelden.");
+  }
+
+  core::Report report;
+  auto typeIt = payload.find("type");
+  if (typeIt != payload.end()) {
+    report.setType(core::Report::stringToType(typeIt->second));
+  }
+  report.setEntityId(payload["entity_id"]);
+  report.setTemplateId(payload["template_id"]);
+  auto statusIt = payload.find("status");
+  if (statusIt != payload.end()) {
+    report.setStatus(core::Report::stringToStatus(statusIt->second));
+  }
+  report.setGeneratedBy(ctx.actor);
+  report.setGeneratedDate(std::time(nullptr));
+  auto fileUrlIt = payload.find("file_url");
+  if (fileUrlIt != payload.end()) {
+    report.setFileUrl(fileUrlIt->second);
+  }
+  auto reportDataIt = payload.find("report_data");
+  if (reportDataIt != payload.end()) {
+    report.setReportData(reportDataIt->second);
+  }
+
+  if (!database_->createReport(report, ctx.actor)) {
+    return makeDbErrorResponse(database_->getLastError());
+  }
+
+  core::AuditEntry entry(core::AuditEntry::ActionType::CREATE,
+                         core::AuditEntry::EntityType::REPORT,
+                         report.getEntityId(), ctx.actor,
+                         "Created report");
+  database_->logAudit(entry);
+
+  return ApiResponse{201, json{{"data", {{"status", "created"}}}}.dump(), "application/json"};
+}
+
+// ---------------------------------------------------------------------------
+// Inventory CRUD
+// ---------------------------------------------------------------------------
+
+static json inventoryToJsonObj(const core::InventoryItem &item) {
+  return json{{"id", item.getId()},
+              {"name", item.getName()},
+              {"batch_number", item.getBatchNumber()},
+              {"quantity", item.getQuantity()},
+              {"reorder_level", item.getReorderLevel()},
+              {"unit", item.getUnit()},
+              {"expiration_date", static_cast<long long>(item.getExpirationDate())},
+              {"location", item.getLocation()},
+              {"status", item.getStatusString()}};
+}
+
+ApiResponse ApiRouter::handleListInventory(const RouteContext &ctx) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Nicht autorisiert", "Bitte anmelden.");
+  }
+
+  auto items = database_->listInventoryItems();
+  json arr = json::array();
+  for (const auto &item : items) {
+    arr.push_back(inventoryToJsonObj(*item));
+  }
+
+  return ApiResponse{200, json{{"data", arr}}.dump(), "application/json"};
+}
+
+ApiResponse ApiRouter::handleCreateInventory(
+    const RouteContext &ctx,
+    std::unordered_map<std::string, std::string> &payload) const {
+  if (!ctx.jwtPayload.has_value()) {
     return makeError(401, "unauthorized", "Nicht autorisiert", "Bitte anmelden.");
   }
 
   core::InventoryItem item;
   item.setName(payload["name"]);
   item.setBatchNumber(payload["batch_number"]);
-  if (payload.count("quantity")) item.setQuantity(std::stoi(payload["quantity"]));
-  if (payload.count("reorder_level")) item.setReorderLevel(std::stoi(payload["reorder_level"]));
-  if (payload.count("unit")) item.setUnit(payload["unit"]);
-  if (payload.count("expiration_date")) item.setExpirationDate(std::stoll(payload["expiration_date"]));
-  if (payload.count("location")) item.setLocation(payload["location"]);
-  item.setStatus(core::InventoryItem::Status::ACTIVE);
+  auto qtyIt = payload.find("quantity");
+  if (qtyIt != payload.end()) {
+    try { item.setQuantity(std::stoi(qtyIt->second)); } catch (...) {}
+  }
+  auto reorderIt = payload.find("reorder_level");
+  if (reorderIt != payload.end()) {
+    try { item.setReorderLevel(std::stoi(reorderIt->second)); } catch (...) {}
+  }
+  item.setUnit(payload["unit"]);
+  auto expIt = payload.find("expiration_date");
+  if (expIt != payload.end()) {
+    try { item.setExpirationDate(static_cast<std::time_t>(std::stoll(expIt->second))); } catch (...) {}
+  }
+  item.setLocation(payload["location"]);
 
   if (!database_->createInventoryItem(item, ctx.actor)) {
     return makeDbErrorResponse(database_->getLastError());
   }
 
-  return ApiResponse{201, "{\"status\":\"created\"}", "application/json"};
+  core::AuditEntry entry(core::AuditEntry::ActionType::CREATE,
+                         core::AuditEntry::EntityType::INVENTORY,
+                         item.getName(), ctx.actor,
+                         "Created inventory item");
+  database_->logAudit(entry);
+
+  return ApiResponse{201, json{{"data", {{"status", "created"}}}}.dump(), "application/json"};
 }
 
-ApiResponse ApiRouter::handleUpdateInventory(const RouteContext &ctx, std::unordered_map<std::string, std::string> &payload) const {
-  if (!requireAuth(ctx, {"ADMIN", "STAFF"})) {
+ApiResponse ApiRouter::handleUpdateInventory(
+    const RouteContext &ctx,
+    std::unordered_map<std::string, std::string> &payload) const {
+  if (!ctx.jwtPayload.has_value()) {
     return makeError(401, "unauthorized", "Nicht autorisiert", "Bitte anmelden.");
   }
 
-  int id = extractIdFromPath(ctx.path, "/api/v1/inventory/");
+  int id = -1;
+  try {
+    // path: /api/v1/inventory/:id
+    id = std::stoi(ctx.path.substr(19)); // len("/api/v1/inventory/") == 19
+  } catch (...) {}
   if (id <= 0) {
-    return makeError(400, "invalid_id", "Invalid ID", "ID missing or invalid.");
+    return makeError(400, "invalid_id", "Invalid ID", "Inventory ID missing or invalid.");
   }
 
-  auto existingItem = database_->getInventoryItem(id);
-  if (!existingItem) {
-    return makeError(404, "not_found", "Item not found", "Inventory item does not exist.");
+  auto existing = database_->getInventoryItem(id);
+  if (!existing) {
+    return makeError(404, "not_found", "Item not found", "The specified inventory item does not exist.");
   }
 
-  if (payload.count("name")) existingItem->setName(payload["name"]);
-  if (payload.count("batch_number")) existingItem->setBatchNumber(payload["batch_number"]);
-  if (payload.count("quantity")) existingItem->setQuantity(std::stoi(payload["quantity"]));
-  if (payload.count("reorder_level")) existingItem->setReorderLevel(std::stoi(payload["reorder_level"]));
-  if (payload.count("unit")) existingItem->setUnit(payload["unit"]);
-  if (payload.count("expiration_date")) existingItem->setExpirationDate(std::stoll(payload["expiration_date"]));
-  if (payload.count("location")) existingItem->setLocation(payload["location"]);
-  if (payload.count("status")) existingItem->setStatus(core::InventoryItem::stringToStatus(payload["status"]));
+  auto nameIt = payload.find("name");
+  if (nameIt != payload.end()) existing->setName(nameIt->second);
+  auto batchIt = payload.find("batch_number");
+  if (batchIt != payload.end()) existing->setBatchNumber(batchIt->second);
+  auto qtyIt = payload.find("quantity");
+  if (qtyIt != payload.end()) { try { existing->setQuantity(std::stoi(qtyIt->second)); } catch (...) {} }
+  auto reorderIt = payload.find("reorder_level");
+  if (reorderIt != payload.end()) { try { existing->setReorderLevel(std::stoi(reorderIt->second)); } catch (...) {} }
+  auto unitIt = payload.find("unit");
+  if (unitIt != payload.end()) existing->setUnit(unitIt->second);
+  auto expIt = payload.find("expiration_date");
+  if (expIt != payload.end()) { try { existing->setExpirationDate(static_cast<std::time_t>(std::stoll(expIt->second))); } catch (...) {} }
+  auto locIt = payload.find("location");
+  if (locIt != payload.end()) existing->setLocation(locIt->second);
+  auto statusIt = payload.find("status");
+  if (statusIt != payload.end()) existing->setStatus(core::InventoryItem::stringToStatus(statusIt->second));
 
-  if (!database_->updateInventoryItem(*existingItem, ctx.actor)) {
+  if (!database_->updateInventoryItem(*existing, ctx.actor)) {
     return makeDbErrorResponse(database_->getLastError());
   }
 
-  return ApiResponse{200, "{\"status\":\"updated\"}", "application/json"};
+  core::AuditEntry entry(core::AuditEntry::ActionType::UPDATE,
+                         core::AuditEntry::EntityType::INVENTORY,
+                         std::to_string(id), ctx.actor,
+                         "Updated inventory item");
+  database_->logAudit(entry);
+
+  return ApiResponse{200, json{{"data", inventoryToJsonObj(*existing)}}.dump(), "application/json"};
 }
 
 ApiResponse ApiRouter::handleDeleteInventory(const RouteContext &ctx) const {
-  if (!requireAuth(ctx, {"ADMIN", "STAFF"})) {
+  if (!ctx.jwtPayload.has_value()) {
     return makeError(401, "unauthorized", "Nicht autorisiert", "Bitte anmelden.");
   }
 
-  int id = extractIdFromPath(ctx.path, "/api/v1/inventory/");
+  int id = -1;
+  try {
+    id = std::stoi(ctx.path.substr(19)); // len("/api/v1/inventory/") == 19
+  } catch (...) {}
   if (id <= 0) {
-    return makeError(400, "invalid_id", "Invalid ID", "ID missing or invalid.");
+    return makeError(400, "invalid_id", "Invalid ID", "Inventory ID missing or invalid.");
   }
 
   if (!database_->deleteInventoryItem(id, ctx.actor)) {
     return makeDbErrorResponse(database_->getLastError());
   }
 
+  core::AuditEntry entry(core::AuditEntry::ActionType::DELETE,
+                         core::AuditEntry::EntityType::INVENTORY,
+                         std::to_string(id), ctx.actor,
+                         "Deleted inventory item");
+  database_->logAudit(entry);
+
   return ApiResponse{200, "{\"status\":\"deleted\"}", "application/json"};
 }
 
+// ---------------------------------------------------------------------------
+// System Backup & Restore
+// ---------------------------------------------------------------------------
+
+ApiResponse ApiRouter::handleGetDataDirInfo(const RouteContext &ctx) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Nicht autorisiert", "Bitte anmelden.");
+  }
+
+  // Resolve current active database path
+  std::string activeDbPath = database_->getDbPath();
+  if (activeDbPath.empty()) {
+    activeDbPath = "opensylab.db";
+  }
+
+  // Detect data directory from config / registry / env
+  const char* envDataDir = std::getenv("ISISLAB_DATA_DIR");
+  auto resolvedOpt = utils::DataDirectoryManager::resolveDataDir(
+      "", envDataDir ? envDataDir : "", "");
+
+  std::string dataDirRoot;
+  if (resolvedOpt.has_value()) {
+    dataDirRoot = *resolvedOpt;
+  } else {
+    try {
+      std::filesystem::path p(activeDbPath);
+      if (p.has_parent_path() && p.parent_path().filename() == "database") {
+        dataDirRoot = p.parent_path().parent_path().string();
+      }
+    } catch (...) {}
+  }
+
+  auto paths = utils::DataDirectoryManager::buildPaths(dataDirRoot.empty() ? "." : dataDirRoot);
+  auto manifest = utils::DataDirectoryManager::readManifest(paths.rootPath);
+  uint64_t freeMB = utils::DataDirectoryManager::getFreeDiskSpaceMB(paths.rootPath.empty() ? "." : paths.rootPath);
+
+  json j;
+  j["data"]["root_path"] = paths.rootPath;
+  j["data"]["database_path"] = activeDbPath;
+  j["data"]["files_path"] = paths.filesPath;
+  j["data"]["config_path"] = paths.configPath;
+  j["data"]["audit_path"] = paths.auditPath;
+  j["data"]["backup_path"] = paths.backupPath.empty() ? (paths.rootPath + "/backups") : paths.backupPath;
+  j["data"]["free_disk_space_mb"] = freeMB;
+  j["data"]["has_manifest"] = manifest.has_value();
+  j["data"]["lab_name"] = manifest ? manifest->labName : "ISIS Lab";
+  j["data"]["lab_id"] = manifest ? manifest->labId : "";
+  j["data"]["schema_version"] = manifest ? manifest->schemaVersion : 29;
+  j["data"]["app_version"] = manifest ? manifest->appVersionLast : "1.1.0";
+
+  return ApiResponse{200, j.dump(), "application/json"};
+}
+
+ApiResponse ApiRouter::handleCheckIntegrity(const RouteContext &ctx) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Nicht autorisiert", "Bitte anmelden.");
+  }
+  if (ctx.effectiveRole != "ADMIN") {
+    return makeError(403, "forbidden", "Insufficient permissions", "Admin role required.");
+  }
+
+  std::string activeDbPath = database_->getDbPath();
+  if (activeDbPath.empty()) {
+    activeDbPath = "opensylab.db";
+  }
+
+  std::string err;
+  bool ok = utils::DataDirectoryManager::checkDatabaseIntegrity(activeDbPath, err);
+
+  json j;
+  j["data"]["healthy"] = ok;
+  j["data"]["database_path"] = activeDbPath;
+  j["data"]["message"] = ok ? "PRAGMA integrity_check: ok. Database has zero corruption." : err;
+
+  return ApiResponse{200, j.dump(), "application/json"};
+}
+
+ApiResponse ApiRouter::handleSystemBackup(const RouteContext &ctx) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Nicht autorisiert", "Bitte anmelden.");
+  }
+  if (ctx.effectiveRole != "ADMIN") {
+    return makeError(403, "forbidden", "Insufficient permissions", "Admin role required.");
+  }
+
+  std::string activeDbPath = database_->getDbPath();
+  if (activeDbPath.empty()) {
+    activeDbPath = "opensylab.db";
+  }
+
+  // Determine target backup dir from body or defaults
+  std::string targetDir;
+  std::string reason = "manual";
+  try {
+    if (!ctx.request.body.empty()) {
+      auto body = json::parse(ctx.request.body);
+      if (body.contains("target_dir") && body["target_dir"].is_string()) {
+        targetDir = body["target_dir"].get<std::string>();
+      }
+      if (body.contains("reason") && body["reason"].is_string()) {
+        reason = body["reason"].get<std::string>();
+      }
+    }
+  } catch (...) {}
+
+  if (targetDir.empty()) {
+    const char* envDataDir = std::getenv("ISISLAB_DATA_DIR");
+    auto resolvedOpt = utils::DataDirectoryManager::resolveDataDir("", envDataDir ? envDataDir : "", "");
+    std::string root = resolvedOpt.has_value() ? *resolvedOpt : ".";
+    targetDir = root + "/backups";
+  }
+
+  std::string labName = "ISIS Lab";
+  auto manifest = utils::DataDirectoryManager::readManifest(targetDir + "/..");
+  if (manifest && !manifest->labName.empty()) {
+    labName = manifest->labName;
+  }
+
+  utils::BackupMetadata meta;
+  std::string err;
+  bool ok = utils::BackupManager::createBackup(
+      activeDbPath, targetDir, reason, labName, 29, meta, err);
+
+  if (!ok) {
+    return makeError(500, "backup_failed", "Failed to create backup", err);
+  }
+
+  core::AuditEntry entry(core::AuditEntry::ActionType::ACCESS,
+                         core::AuditEntry::EntityType::SYSTEM,
+                         "backup", ctx.actor,
+                         "Offline backup created: " + meta.filename + " (SHA256: " + meta.checksumSha256 + ")");
+  database_->logAudit(entry);
+
+  json j;
+  j["data"]["status"] = "backup_created";
+  j["data"]["path"] = meta.fullPath;
+  j["data"]["backup"]["id"] = meta.id;
+  j["data"]["backup"]["filename"] = meta.filename;
+  j["data"]["backup"]["full_path"] = meta.fullPath;
+  j["data"]["backup"]["timestamp"] = meta.timestamp;
+  j["data"]["backup"]["size_bytes"] = meta.sizeBytes;
+  j["data"]["backup"]["checksum_sha256"] = meta.checksumSha256;
+  j["data"]["backup"]["verified"] = meta.verified;
+  j["data"]["backup"]["reason"] = meta.reason;
+
+  return ApiResponse{200, j.dump(), "application/json"};
+}
+
+ApiResponse ApiRouter::handleListBackups(const RouteContext &ctx) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Nicht autorisiert", "Bitte anmelden.");
+  }
+  if (ctx.effectiveRole != "ADMIN") {
+    return makeError(403, "forbidden", "Insufficient permissions", "Admin role required.");
+  }
+
+  std::string backupDir;
+  auto it = ctx.query.find("path");
+  if (it != ctx.query.end() && !it->second.empty()) {
+    backupDir = it->second;
+  } else {
+    const char* envDataDir = std::getenv("ISISLAB_DATA_DIR");
+    auto resolvedOpt = utils::DataDirectoryManager::resolveDataDir("", envDataDir ? envDataDir : "", "");
+    std::string root = resolvedOpt.has_value() ? *resolvedOpt : ".";
+    backupDir = root + "/backups";
+  }
+
+  auto list = utils::BackupManager::listBackups(backupDir);
+  json arr = json::array();
+  for (const auto &b : list) {
+    json item;
+    item["id"] = b.id;
+    item["filename"] = b.filename;
+    item["full_path"] = b.fullPath;
+    item["timestamp"] = b.timestamp;
+    item["size_bytes"] = b.sizeBytes;
+    item["checksum_sha256"] = b.checksumSha256;
+    item["verified"] = b.verified;
+    item["reason"] = b.reason;
+    item["lab_name"] = b.labName;
+    item["schema_version"] = b.schemaVersion;
+    item["app_version"] = b.appVersion;
+    arr.push_back(item);
+  }
+
+  return ApiResponse{200, json{{"data", {{"backups", arr}, {"backup_dir", backupDir}}}}.dump(), "application/json"};
+}
+
+ApiResponse ApiRouter::handleVerifyBackup(const RouteContext &ctx) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Nicht autorisiert", "Bitte anmelden.");
+  }
+  if (ctx.effectiveRole != "ADMIN") {
+    return makeError(403, "forbidden", "Insufficient permissions", "Admin role required.");
+  }
+
+  std::string filePath;
+  std::string expectedSha;
+  try {
+    auto body = json::parse(ctx.request.body);
+    if (body.contains("file_path")) filePath = body["file_path"].get<std::string>();
+    if (body.contains("checksum_sha256")) expectedSha = body["checksum_sha256"].get<std::string>();
+  } catch (...) {}
+
+  if (filePath.empty()) {
+    return makeError(400, "bad_request", "Missing file_path", "Backup file path is required.");
+  }
+
+  std::string err;
+  bool ok = utils::BackupManager::verifyBackup(filePath, expectedSha, err);
+
+  json j;
+  j["data"]["verified"] = ok;
+  j["data"]["message"] = ok ? "Backup integrity and checksum successfully verified." : err;
+  return ApiResponse{200, j.dump(), "application/json"};
+}
+
+ApiResponse ApiRouter::handleDeleteBackup(const RouteContext &ctx) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Nicht autorisiert", "Bitte anmelden.");
+  }
+  if (ctx.effectiveRole != "ADMIN") {
+    return makeError(403, "forbidden", "Insufficient permissions", "Admin role required.");
+  }
+
+  const std::string prefix = "/api/v1/system/backups/";
+  std::string backupId;
+  if (ctx.path.rfind(prefix, 0) == 0) {
+    backupId = ctx.path.substr(prefix.size());
+  }
+
+  if (backupId.empty()) {
+    return makeError(400, "bad_request", "Missing backup ID", "Backup ID is required in URL.");
+  }
+
+  const char* envDataDir = std::getenv("ISISLAB_DATA_DIR");
+  auto resolvedOpt = utils::DataDirectoryManager::resolveDataDir("", envDataDir ? envDataDir : "", "");
+  std::string root = resolvedOpt.has_value() ? *resolvedOpt : ".";
+  std::string backupDir = root + "/backups";
+
+  std::string err;
+  bool ok = utils::BackupManager::deleteBackup(backupDir, backupId, err);
+  if (!ok) {
+    return makeError(404, "not_found", "Backup delete failed", err);
+  }
+
+  core::AuditEntry entry(core::AuditEntry::ActionType::DELETE,
+                         core::AuditEntry::EntityType::SYSTEM,
+                         "backup", ctx.actor,
+                         "Backup deleted: " + backupId);
+  database_->logAudit(entry);
+
+  return ApiResponse{200, json{{"data", {{"status", "deleted"}, {"id", backupId}}}}.dump(), "application/json"};
+}
+
+ApiResponse ApiRouter::handleSystemRestore(const RouteContext &ctx) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Nicht autorisiert", "Bitte anmelden.");
+  }
+  if (ctx.effectiveRole != "ADMIN") {
+    return makeError(403, "forbidden", "Insufficient permissions", "Admin role required.");
+  }
+
+  std::string restorePath;
+  try {
+    auto body = json::parse(ctx.request.body);
+    if (body.contains("path") && body["path"].is_string()) {
+      restorePath = body["path"].get<std::string>();
+    }
+  } catch (...) {}
+
+  if (restorePath.empty()) {
+    return makeError(400, "bad_request", "Missing path", "Backup file path is required.");
+  }
+
+  std::string activeDbPath = database_->getDbPath();
+  if (activeDbPath.empty()) {
+    activeDbPath = "opensylab.db";
+  }
+
+  std::string err;
+  bool ok = utils::BackupManager::restoreBackup(restorePath, activeDbPath, err);
+  if (!ok) {
+    return makeError(500, "restore_failed", "Database restore failed", err);
+  }
+
+  core::AuditEntry entry(core::AuditEntry::ActionType::UPDATE,
+                         core::AuditEntry::EntityType::SYSTEM,
+                         "restore", ctx.actor,
+                         "System restored safely from backup: " + restorePath);
+  database_->logAudit(entry);
+
+  return ApiResponse{200, json{{"data", {{"status", "restored"}, {"message", "Database successfully restored and verified."}}}}.dump(), "application/json"};
+}
+
+ApiResponse ApiRouter::handleLegacyBackupInspect(const RouteContext &ctx) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Nicht autorisiert", "Bitte anmelden.");
+  }
+  if (ctx.effectiveRole != "ADMIN") {
+    return makeError(403, "forbidden", "Insufficient permissions", "ADMIN role required for inspecting legacy backups.");
+  }
+
+  std::vector<std::string> filePaths;
+  try {
+    auto body = json::parse(ctx.request.body);
+    if (body.contains("file_paths") && body["file_paths"].is_array()) {
+      for (const auto &p : body["file_paths"]) {
+        if (p.is_string()) {
+          std::string s = trim(p.get<std::string>());
+          if (!s.empty()) filePaths.push_back(s);
+        }
+      }
+    } else if (body.contains("file_path") && body["file_path"].is_string()) {
+      std::string s = body["file_path"].get<std::string>();
+      std::stringstream ss(s);
+      std::string item;
+      while (std::getline(ss, item, ';')) {
+        std::stringstream ss2(item);
+        std::string item2;
+        while (std::getline(ss2, item2, '\n')) {
+          item2 = trim(item2);
+          if (!item2.empty()) filePaths.push_back(item2);
+        }
+      }
+    } else if (body.contains("path") && body["path"].is_string()) {
+      std::string s = trim(body["path"].get<std::string>());
+      if (!s.empty()) filePaths.push_back(s);
+    }
+  } catch (...) {
+    return makeError(400, "validation_error", "Invalid JSON", "Request body must be valid JSON.");
+  }
+
+  if (filePaths.empty()) {
+    return makeError(400, "validation_error", "Missing file_path", "At least one legacy backup file path is required.");
+  }
+
+  for (const auto &filePath : filePaths) {
+    std::string lowerPath = filePath;
+    std::transform(lowerPath.begin(), lowerPath.end(), lowerPath.begin(), [](unsigned char c) { return std::tolower(c); });
+    if (lowerPath.length() < 4 || lowerPath.substr(lowerPath.length() - 4) != ".mdb") {
+      return makeError(400, "validation_error", "Invalid file extension", "Only legacy .mdb backup files are supported (" + filePath + ").");
+    }
+
+    for (char ch : filePath) {
+      if (ch == '"' || ch == '&' || ch == '|' || ch == '`' || ch == '$' || ch == '\r') {
+        return makeError(400, "validation_error", "Invalid path characters", "Path contains illegal characters.");
+      }
+    }
+  }
+
+  std::string cmd = "python tools/legacy_backup_adapter.py inspect";
+  for (const auto &p : filePaths) {
+    cmd += " \"" + p + "\"";
+  }
+  cmd += " --json 2>&1";
+
+#if defined(_WIN32)
+  FILE *pipe = _popen(cmd.c_str(), "r");
+#else
+  FILE *pipe = popen(cmd.c_str(), "r");
+#endif
+  if (!pipe) {
+    return makeError(500, "execution_error", "Failed to launch inspection process", "Unable to run adapter subprocess.");
+  }
+
+  char buf[4096];
+  std::string output;
+  while (fgets(buf, sizeof(buf), pipe) != nullptr) {
+    output += buf;
+  }
+#if defined(_WIN32)
+  int rc = _pclose(pipe);
+#else
+  int rc = pclose(pipe);
+#endif
+
+  if (rc != 0) {
+    return makeError(422, "inspection_failed", "Failed to inspect legacy backup", output.empty() ? "Inspection process returned non-zero code." : output);
+  }
+
+  try {
+    auto parsed = json::parse(output);
+    return ApiResponse{200, json{{"data", parsed}}.dump(), "application/json"};
+  } catch (...) {
+    return makeError(500, "parse_error", "Failed to parse inspection output", output);
+  }
+}
+
+ApiResponse ApiRouter::handleLegacyBackupRestore(const RouteContext &ctx) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Nicht autorisiert", "Bitte anmelden.");
+  }
+  if (ctx.effectiveRole != "ADMIN") {
+    return makeError(403, "forbidden", "Insufficient permissions", "ADMIN role required for restoring legacy backups.");
+  }
+
+  std::vector<std::string> filePaths;
+  int limit = 0;
+  std::string dateFrom;
+  std::string dateTo;
+  bool dryRun = false;
+  bool smartDedup = true;
+
+  try {
+    auto body = json::parse(ctx.request.body);
+    if (body.contains("file_paths") && body["file_paths"].is_array()) {
+      for (const auto &p : body["file_paths"]) {
+        if (p.is_string()) {
+          std::string s = trim(p.get<std::string>());
+          if (!s.empty()) filePaths.push_back(s);
+        }
+      }
+    } else if (body.contains("file_path") && body["file_path"].is_string()) {
+      std::string s = body["file_path"].get<std::string>();
+      std::stringstream ss(s);
+      std::string item;
+      while (std::getline(ss, item, ';')) {
+        std::stringstream ss2(item);
+        std::string item2;
+        while (std::getline(ss2, item2, '\n')) {
+          item2 = trim(item2);
+          if (!item2.empty()) filePaths.push_back(item2);
+        }
+      }
+    } else if (body.contains("path") && body["path"].is_string()) {
+      std::string s = trim(body["path"].get<std::string>());
+      if (!s.empty()) filePaths.push_back(s);
+    }
+
+    if (body.contains("limit") && body["limit"].is_number()) {
+      limit = body["limit"].get<int>();
+    }
+    if (body.contains("date_from") && body["date_from"].is_string()) {
+      dateFrom = body["date_from"].get<std::string>();
+    }
+    if (body.contains("date_to") && body["date_to"].is_string()) {
+      dateTo = body["date_to"].get<std::string>();
+    }
+    if (body.contains("dry_run") && body["dry_run"].is_boolean()) {
+      dryRun = body["dry_run"].get<bool>();
+    }
+    if (body.contains("smart_dedup") && body["smart_dedup"].is_boolean()) {
+      smartDedup = body["smart_dedup"].get<bool>();
+    }
+  } catch (...) {
+    return makeError(400, "validation_error", "Invalid JSON", "Request body must be valid JSON.");
+  }
+
+  if (filePaths.empty()) {
+    return makeError(400, "validation_error", "Missing file_path", "At least one legacy backup file path is required.");
+  }
+
+  for (const auto &filePath : filePaths) {
+    std::string lowerPath = filePath;
+    std::transform(lowerPath.begin(), lowerPath.end(), lowerPath.begin(), [](unsigned char c) { return std::tolower(c); });
+    if (lowerPath.length() < 4 || lowerPath.substr(lowerPath.length() - 4) != ".mdb") {
+      return makeError(400, "validation_error", "Invalid file extension", "Only legacy .mdb backup files are supported (" + filePath + ").");
+    }
+
+    for (char ch : filePath) {
+      if (ch == '"' || ch == '&' || ch == '|' || ch == '`' || ch == '$' || ch == '\r') {
+        return makeError(400, "validation_error", "Invalid path characters", "Path contains illegal characters.");
+      }
+    }
+  }
+
+  for (char ch : dateFrom) {
+    if (!std::isalnum(static_cast<unsigned char>(ch)) && ch != '-') {
+      return makeError(400, "validation_error", "Invalid date_from format", "Dates must be YYYY-MM-DD.");
+    }
+  }
+  for (char ch : dateTo) {
+    if (!std::isalnum(static_cast<unsigned char>(ch)) && ch != '-') {
+      return makeError(400, "validation_error", "Invalid date_to format", "Dates must be YYYY-MM-DD.");
+    }
+  }
+
+  std::string cmd = "python tools/legacy_backup_adapter.py migrate";
+  for (const auto &p : filePaths) {
+    cmd += " \"" + p + "\"";
+  }
+  cmd += " --db opensylab.db --json";
+  if (limit > 0) {
+    cmd += " --limit " + std::to_string(limit);
+  }
+  if (!dateFrom.empty()) {
+    cmd += " --from " + dateFrom;
+  }
+  if (!dateTo.empty()) {
+    cmd += " --to " + dateTo;
+  }
+  if (dryRun) {
+    cmd += " --dry-run";
+  }
+  if (!smartDedup) {
+    cmd += " --no-dedup";
+  }
+  cmd += " 2>&1";
+
+#if defined(_WIN32)
+  FILE *pipe = _popen(cmd.c_str(), "r");
+#else
+  FILE *pipe = popen(cmd.c_str(), "r");
+#endif
+  if (!pipe) {
+    return makeError(500, "execution_error", "Failed to launch migration process", "Unable to run adapter subprocess.");
+  }
+
+  char buf[4096];
+  std::string output;
+  while (fgets(buf, sizeof(buf), pipe) != nullptr) {
+    output += buf;
+  }
+#if defined(_WIN32)
+  int rc = _pclose(pipe);
+#else
+  int rc = pclose(pipe);
+#endif
+
+  if (rc != 0) {
+    return makeError(422, "migration_failed", "Failed to migrate legacy backup", output.empty() ? "Migration process returned non-zero code." : output);
+  }
+
+  try {
+    auto parsed = json::parse(output);
+
+    if (!dryRun) {
+      std::string sourcesSummary;
+      for (size_t i = 0; i < filePaths.size(); ++i) {
+        if (i > 0) sourcesSummary += ", ";
+        sourcesSummary += filePaths[i];
+      }
+      core::AuditEntry entry(core::AuditEntry::ActionType::UPDATE,
+                             core::AuditEntry::EntityType::SYSTEM,
+                             "legacy_backup_restore", ctx.actor,
+                             "Legacy MDB database migrated with smart deduplication (" + std::to_string(filePaths.size()) + " files): " + sourcesSummary +
+                             " (Patients created: " + std::to_string(parsed.value("patients_created", 0)) +
+                             ", Patients merged: " + std::to_string(parsed.value("patients_merged", 0)) +
+                             ", Results created: " + std::to_string(parsed.value("results_created", 0)) +
+                             ", Results deduplicated: " + std::to_string(parsed.value("results_deduplicated", 0)) + ")");
+      database_->logAudit(entry);
+    }
+
+    return ApiResponse{200, json{{"data", parsed}}.dump(), "application/json"};
+  } catch (...) {
+    return makeError(500, "parse_error", "Failed to parse migration output", output);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Lab-to-Lab: Referral Laboratories Handlers
+// ---------------------------------------------------------------------------
+
+ApiResponse ApiRouter::handleListReferralLabs(const RouteContext &ctx) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Unauthorized", "Please authenticate.");
+  }
+  auto labs = database_->getReferralLabs(false);
+  json arr = json::array();
+  for (const auto &lab : labs) {
+    arr.push_back(lab.toJson());
+  }
+  return ApiResponse{200, json{{"data", arr}, {"total", labs.size()}}.dump(), "application/json"};
+}
+
+ApiResponse ApiRouter::handleGetReferralLab(const RouteContext &ctx) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Unauthorized", "Please authenticate.");
+  }
+  int id = -1;
+  try {
+    id = std::stoi(ctx.path.substr(std::string("/api/v1/referral-labs/").length()));
+  } catch (...) {}
+  if (id <= 0) {
+    return makeError(400, "invalid_id", "Invalid Referral Lab ID", "Check the ID parameter in the URL.");
+  }
+  auto lab = database_->getReferralLab(id);
+  if (!lab) {
+    return makeError(404, "not_found", "Referral laboratory not found", "Referral lab does not exist.");
+  }
+  return ApiResponse{200, json{{"data", lab->toJson()}}.dump(), "application/json"};
+}
+
+ApiResponse ApiRouter::handleCreateReferralLab(
+    const RouteContext &ctx,
+    std::unordered_map<std::string, std::string> &payload) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Unauthorized", "Please authenticate.");
+  }
+  if (ctx.effectiveRole != "ADMIN" && ctx.effectiveRole != "OPERATOR") {
+    return makeError(403, "forbidden", "Insufficient permissions", "Admin or Operator role required.");
+  }
+  std::string name = payload["name"];
+  std::string code = payload["code"];
+  if (name.empty() || code.empty()) {
+    return makeError(400, "validation_error", "Missing code or name for referral lab.", "Provide code and name.");
+  }
+  core::ReferralLab lab;
+  lab.setCode(code);
+  lab.setName(name);
+  lab.setContactPerson(payload["contact_person"]);
+  lab.setPhone(payload["phone"]);
+  lab.setEmail(payload["email"]);
+  lab.setAddress(payload["address"]);
+  lab.setAccreditationNumber(payload["accreditation_number"]);
+  lab.setIsActive(payload.find("is_active") == payload.end() || (payload["is_active"] != "0" && payload["is_active"] != "false"));
+
+  int newId = 0;
+  if (!database_->addReferralLab(lab, newId)) {
+    return makeDbErrorResponse(database_->getLastError());
+  }
+  lab.setId(newId);
+
+  core::AuditEntry entry(core::AuditEntry::ActionType::CREATE,
+                         core::AuditEntry::EntityType::SYSTEM,
+                         code, ctx.actor,
+                         "Created referral laboratory: " + name);
+  database_->logAudit(entry);
+
+  return ApiResponse{201, json{{"data", lab.toJson()}}.dump(), "application/json"};
+}
+
+ApiResponse ApiRouter::handleUpdateReferralLab(
+    const RouteContext &ctx,
+    const std::unordered_map<std::string, std::string> &payload) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Unauthorized", "Please authenticate.");
+  }
+  if (ctx.effectiveRole != "ADMIN" && ctx.effectiveRole != "OPERATOR") {
+    return makeError(403, "forbidden", "Insufficient permissions", "Admin or Operator role required.");
+  }
+  int id = -1;
+  try {
+    id = std::stoi(ctx.path.substr(std::string("/api/v1/referral-labs/").length()));
+  } catch (...) {}
+  if (id <= 0) return makeError(400, "invalid_id", "Invalid Referral Lab ID", "Check the ID parameter in the URL.");
+
+  auto existing = database_->getReferralLab(id);
+  if (!existing) return makeError(404, "not_found", "Referral laboratory not found", "Referral lab does not exist.");
+
+  if (payload.count("name")) existing->setName(payload.at("name"));
+  if (payload.count("code")) existing->setCode(payload.at("code"));
+  if (payload.count("contact_person")) existing->setContactPerson(payload.at("contact_person"));
+  if (payload.count("phone")) existing->setPhone(payload.at("phone"));
+  if (payload.count("email")) existing->setEmail(payload.at("email"));
+  if (payload.count("address")) existing->setAddress(payload.at("address"));
+  if (payload.count("accreditation_number")) existing->setAccreditationNumber(payload.at("accreditation_number"));
+  if (payload.count("is_active")) existing->setIsActive(payload.at("is_active") == "1" || payload.at("is_active") == "true");
+
+  if (!database_->updateReferralLab(*existing)) {
+    return makeDbErrorResponse(database_->getLastError());
+  }
+
+  core::AuditEntry entry(core::AuditEntry::ActionType::UPDATE,
+                         core::AuditEntry::EntityType::SYSTEM,
+                         existing->getCode(), ctx.actor,
+                         "Updated referral laboratory: " + existing->getName());
+  database_->logAudit(entry);
+
+  return ApiResponse{200, json{{"data", existing->toJson()}}.dump(), "application/json"};
+}
+
+ApiResponse ApiRouter::handleDeleteReferralLab(const RouteContext &ctx) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Unauthorized", "Please authenticate.");
+  }
+  if (ctx.effectiveRole != "ADMIN") {
+    return makeError(403, "forbidden", "Only administrators can delete referral labs", "Admin role required.");
+  }
+  int id = -1;
+  try {
+    id = std::stoi(ctx.path.substr(std::string("/api/v1/referral-labs/").length()));
+  } catch (...) {}
+  if (id <= 0) return makeError(400, "invalid_id", "Invalid Referral Lab ID", "Check the ID parameter in the URL.");
+
+  if (!database_->deleteReferralLab(id)) {
+    return makeDbErrorResponse(database_->getLastError());
+  }
+
+  core::AuditEntry entry(core::AuditEntry::ActionType::DELETE,
+                         core::AuditEntry::EntityType::SYSTEM,
+                         std::to_string(id), ctx.actor,
+                         "Deleted referral laboratory ID: " + std::to_string(id));
+  database_->logAudit(entry);
+
+  return ApiResponse{200, json{{"status", "deleted"}}.dump(), "application/json"};
+}
+
+// ---------------------------------------------------------------------------
+// Lab-to-Lab: Sample Referrals (Send-outs) Handlers
+// ---------------------------------------------------------------------------
+
+ApiResponse ApiRouter::handleListSampleReferrals(const RouteContext &ctx) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Unauthorized", "Please authenticate.");
+  }
+  std::string status = ctx.query.count("status") ? ctx.query.at("status") : "";
+  std::string sampleId = ctx.query.count("sample_id") ? ctx.query.at("sample_id") : "";
+
+  auto referrals = database_->getSampleReferrals(status, sampleId);
+  json arr = json::array();
+  for (const auto &ref : referrals) {
+    arr.push_back(ref.toJson());
+  }
+  return ApiResponse{200, json{{"data", arr}, {"total", referrals.size()}}.dump(), "application/json"};
+}
+
+ApiResponse ApiRouter::handleGetSampleReferral(const RouteContext &ctx) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Unauthorized", "Please authenticate.");
+  }
+  int id = -1;
+  try {
+    id = std::stoi(ctx.path.substr(std::string("/api/v1/sample-referrals/").length()));
+  } catch (...) {}
+  if (id <= 0) return makeError(400, "invalid_id", "Invalid Sample Referral ID", "Check the ID parameter in the URL.");
+
+  auto ref = database_->getSampleReferral(id);
+  if (!ref) {
+    return makeError(404, "not_found", "Sample referral not found", "Referral does not exist.");
+  }
+  return ApiResponse{200, json{{"data", ref->toJson()}}.dump(), "application/json"};
+}
+
+ApiResponse ApiRouter::handleCreateSampleReferral(
+    const RouteContext &ctx,
+    std::unordered_map<std::string, std::string> &payload) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Unauthorized", "Please authenticate.");
+  }
+  if (ctx.effectiveRole != "ADMIN" && ctx.effectiveRole != "OPERATOR") {
+    return makeError(403, "forbidden", "Insufficient permissions to dispatch sample", "Operator or Admin role required.");
+  }
+  std::string sampleId = payload["sample_id"];
+  int referralLabId = 0;
+  try {
+    referralLabId = std::stoi(payload["referral_lab_id"]);
+  } catch (...) {}
+  if (sampleId.empty() || referralLabId <= 0) {
+    return makeError(400, "validation_error", "sample_id and referral_lab_id are required.", "Provide sample_id and referral_lab_id.");
+  }
+
+  core::SampleReferral ref;
+  ref.setSampleId(sampleId);
+  ref.setReferralLabId(referralLabId);
+  ref.setTestNames(payload["test_names"]);
+  ref.setStatus(payload.count("status") ? payload["status"] : "PENDING_DISPATCH");
+  ref.setTransportCondition(payload.count("transport_condition") ? payload["transport_condition"] : "Ambient");
+  ref.setCourierName(payload["courier_name"]);
+  ref.setTrackingNumber(payload["tracking_number"]);
+  if (payload.count("expected_results_at")) {
+    try { ref.setExpectedResultsAt(std::stoll(payload["expected_results_at"])); } catch (...) {}
+  }
+  ref.setClinicalNotes(payload["clinical_notes"]);
+  ref.setCreatedBy(ctx.actor);
+
+  int newId = 0;
+  if (!database_->addSampleReferral(ref, newId)) {
+    return makeDbErrorResponse(database_->getLastError());
+  }
+  auto created = database_->getSampleReferral(newId);
+
+  core::AuditEntry entry(core::AuditEntry::ActionType::CREATE,
+                         core::AuditEntry::EntityType::SAMPLE,
+                         sampleId, ctx.actor,
+                         "Dispatched sample to external lab ID: " + std::to_string(referralLabId));
+  database_->logAudit(entry);
+
+  return ApiResponse{201, json{{"data", created ? created->toJson() : json::object()}}.dump(), "application/json"};
+}
+
+ApiResponse ApiRouter::handleUpdateSampleReferral(
+    const RouteContext &ctx,
+    const std::unordered_map<std::string, std::string> &payload) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Unauthorized", "Please authenticate.");
+  }
+  int id = -1;
+  try {
+    id = std::stoi(ctx.path.substr(std::string("/api/v1/sample-referrals/").length()));
+  } catch (...) {}
+  if (id <= 0) return makeError(400, "invalid_id", "Invalid Sample Referral ID", "Check the ID parameter in the URL.");
+
+  auto existing = database_->getSampleReferral(id);
+  if (!existing) return makeError(404, "not_found", "Sample referral not found", "Referral does not exist.");
+
+  if (payload.count("status")) existing->setStatus(payload.at("status"));
+  if (payload.count("test_names")) existing->setTestNames(payload.at("test_names"));
+  if (payload.count("transport_condition")) existing->setTransportCondition(payload.at("transport_condition"));
+  if (payload.count("courier_name")) existing->setCourierName(payload.at("courier_name"));
+  if (payload.count("tracking_number")) existing->setTrackingNumber(payload.at("tracking_number"));
+  if (payload.count("external_reference_id")) existing->setExternalReferenceId(payload.at("external_reference_id"));
+  if (payload.count("results_data")) existing->setResultsData(payload.at("results_data"));
+  if (payload.count("clinical_notes")) existing->setClinicalNotes(payload.at("clinical_notes"));
+
+  if (!database_->updateSampleReferral(*existing)) {
+    return makeDbErrorResponse(database_->getLastError());
+  }
+
+  core::AuditEntry entry(core::AuditEntry::ActionType::UPDATE,
+                         core::AuditEntry::EntityType::SAMPLE,
+                         existing->getSampleId(), ctx.actor,
+                         "Updated external referral record ID " + std::to_string(id) + " status=" + existing->getStatus());
+  database_->logAudit(entry);
+
+  return ApiResponse{200, json{{"data", existing->toJson()}}.dump(), "application/json"};
+}
+
+ApiResponse ApiRouter::handleUpdateSampleReferralStatus(
+    const RouteContext &ctx,
+    const std::unordered_map<std::string, std::string> &payload) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Unauthorized", "Please authenticate.");
+  }
+  const std::string prefix = "/api/v1/sample-referrals/";
+  auto statusPos = ctx.path.find("/status");
+  if (statusPos == std::string::npos) return makeError(400, "invalid_path", "Invalid status update path", "Check URL path.");
+
+  std::string idStr = ctx.path.substr(prefix.length(), statusPos - prefix.length());
+  int id = -1;
+  try { id = std::stoi(idStr); } catch (...) {}
+  if (id <= 0) return makeError(400, "invalid_id", "Invalid Sample Referral ID", "Check the ID parameter in the URL.");
+
+  auto statusIt = payload.find("status");
+  if (statusIt == payload.end() || statusIt->second.empty()) {
+    return makeError(400, "validation_error", "Status field is required.", "Provide a valid status.");
+  }
+  std::string newStatus = statusIt->second;
+  std::string resultsData = payload.count("results_data") ? payload.at("results_data") : "";
+  std::string externalRefId = payload.count("external_reference_id") ? payload.at("external_reference_id") : "";
+
+  if (!database_->updateSampleReferralStatus(id, newStatus, resultsData, externalRefId)) {
+    return makeDbErrorResponse(database_->getLastError());
+  }
+
+  auto updated = database_->getSampleReferral(id);
+
+  core::AuditEntry entry(core::AuditEntry::ActionType::UPDATE,
+                         core::AuditEntry::EntityType::SAMPLE,
+                         updated ? updated->getSampleId() : std::to_string(id), ctx.actor,
+                         "Referral status updated to " + newStatus);
+  database_->logAudit(entry);
+
+  return ApiResponse{200, json{{"data", updated ? updated->toJson() : json::object()}}.dump(), "application/json"};
+}
+
+ApiResponse ApiRouter::handleDeleteSampleReferral(const RouteContext &ctx) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Unauthorized", "Please authenticate.");
+  }
+  if (ctx.effectiveRole != "ADMIN") {
+    return makeError(403, "forbidden", "Only administrators can delete sample referrals", "Admin role required.");
+  }
+  int id = -1;
+  try {
+    id = std::stoi(ctx.path.substr(std::string("/api/v1/sample-referrals/").length()));
+  } catch (...) {}
+  if (id <= 0) return makeError(400, "invalid_id", "Invalid Sample Referral ID", "Check the ID parameter in the URL.");
+
+  if (!database_->deleteSampleReferral(id)) {
+    return makeDbErrorResponse(database_->getLastError());
+  }
+
+  core::AuditEntry entry(core::AuditEntry::ActionType::DELETE,
+                         core::AuditEntry::EntityType::SAMPLE,
+                         std::to_string(id), ctx.actor,
+                         "Deleted sample referral ID: " + std::to_string(id));
+  database_->logAudit(entry);
+
+  return ApiResponse{200, json{{"status", "deleted"}}.dump(), "application/json"};
+}
+
+// ---------------------------------------------------------------------------
+// Patient Consent Management (ISO 15189)
+// ---------------------------------------------------------------------------
+
+ApiResponse ApiRouter::handleListPatientConsents(const RouteContext &ctx) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Unauthorized", "Please authenticate.");
+  }
+  const std::string prefix = "/api/v1/patients/";
+  size_t endPos = ctx.path.find("/consents");
+  if (endPos == std::string::npos || endPos <= prefix.length()) {
+    return makeError(400, "invalid_path", "Invalid path", "Expected /api/v1/patients/{patient_id}/consents");
+  }
+  std::string patientId = ctx.path.substr(prefix.length(), endPos - prefix.length());
+  auto consents = database_->getPatientConsents(patientId);
+  json arr = json::array();
+  for (const auto &c : consents) {
+    arr.push_back(c.toJson());
+  }
+  return ApiResponse{200, json{{"data", arr}}.dump(), "application/json"};
+}
+
+ApiResponse ApiRouter::handleGetPatientConsent(const RouteContext &ctx) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Unauthorized", "Please authenticate.");
+  }
+  std::string idStr = ctx.path.substr(std::string("/api/v1/consents/").length());
+  int id = -1;
+  try { id = std::stoi(idStr); } catch (...) {}
+  if (id <= 0) return makeError(400, "invalid_id", "Invalid Consent ID", "Check the ID parameter in the URL.");
+
+  auto consent = database_->getPatientConsent(id);
+  if (!consent) return makeError(404, "not_found", "Consent not found", "Patient consent record does not exist.");
+
+  return ApiResponse{200, json{{"data", consent->toJson()}}.dump(), "application/json"};
+}
+
+ApiResponse ApiRouter::handleCreatePatientConsent(
+    const RouteContext &ctx,
+    std::unordered_map<std::string, std::string> &payload) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Unauthorized", "Please authenticate.");
+  }
+  if (ctx.effectiveRole != "ADMIN" && ctx.effectiveRole != "OPERATOR") {
+    return makeError(403, "forbidden", "Forbidden", "Only ADMIN or OPERATOR can register patient consent.");
+  }
+
+  const std::string prefix = "/api/v1/patients/";
+  size_t endPos = ctx.path.find("/consents");
+  if (endPos == std::string::npos || endPos <= prefix.length()) {
+    return makeError(400, "invalid_path", "Invalid path", "Expected /api/v1/patients/{patient_id}/consents");
+  }
+  std::string patientId = ctx.path.substr(prefix.length(), endPos - prefix.length());
+  if (patientId.empty()) {
+    return makeError(400, "validation_error", "Patient ID is required.", "Specify patient_id.");
+  }
+
+  std::string consentType = payload.count("consent_type") ? payload["consent_type"] : "GENERAL_TESTING";
+  std::string status = payload.count("status") ? payload["status"] : "GRANTED";
+  std::string witnessName = payload.count("witness_name") ? payload["witness_name"] : "";
+  std::string notes = payload.count("notes") ? payload["notes"] : "";
+
+  int64_t expiresAt = 0;
+  if (payload.count("expires_at") && !payload["expires_at"].empty()) {
+    try { expiresAt = std::stoll(payload["expires_at"]); } catch (...) {}
+  }
+
+  core::PatientConsent consent;
+  consent.setPatientId(patientId);
+  consent.setConsentType(consentType);
+  consent.setStatus(status);
+  consent.setExpiresAt(expiresAt);
+  consent.setWitnessName(witnessName);
+  consent.setNotes(notes);
+  consent.setCreatedBy(ctx.actor);
+
+  int newId = 0;
+  if (!database_->createPatientConsent(consent, newId)) {
+    return makeDbErrorResponse(database_->getLastError());
+  }
+
+  auto created = database_->getPatientConsent(newId);
+
+  core::AuditEntry entry(core::AuditEntry::ActionType::CREATE,
+                         core::AuditEntry::EntityType::PATIENT,
+                         patientId, ctx.actor,
+                         "Granted " + consentType + " consent (ID: " + std::to_string(newId) + ")");
+  database_->logAudit(entry);
+
+  return ApiResponse{201, json{{"data", created ? created->toJson() : json::object()}}.dump(), "application/json"};
+}
+
+ApiResponse ApiRouter::handleUpdatePatientConsent(
+    const RouteContext &ctx,
+    const std::unordered_map<std::string, std::string> &payload) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Unauthorized", "Please authenticate.");
+  }
+  if (ctx.effectiveRole != "ADMIN" && ctx.effectiveRole != "OPERATOR") {
+    return makeError(403, "forbidden", "Forbidden", "Only ADMIN or OPERATOR can update patient consent.");
+  }
+
+  std::string idStr = ctx.path.substr(std::string("/api/v1/consents/").length());
+  int id = -1;
+  try { id = std::stoi(idStr); } catch (...) {}
+  if (id <= 0) return makeError(400, "invalid_id", "Invalid Consent ID", "Check the ID parameter in the URL.");
+
+  auto existing = database_->getPatientConsent(id);
+  if (!existing) return makeError(404, "not_found", "Consent not found", "Patient consent record does not exist.");
+
+  if (payload.count("status")) existing->setStatus(payload.at("status"));
+  if (payload.count("consent_type")) existing->setConsentType(payload.at("consent_type"));
+  if (payload.count("witness_name")) existing->setWitnessName(payload.at("witness_name"));
+  if (payload.count("notes")) existing->setNotes(payload.at("notes"));
+  if (payload.count("expires_at")) {
+    try { existing->setExpiresAt(std::stoll(payload.at("expires_at"))); } catch (...) {}
+  }
+  if (payload.count("status") && payload.at("status") == "REVOKED" && existing->getRevokedAt() == 0) {
+    existing->setRevokedAt(std::time(nullptr));
+  }
+
+  if (!database_->updatePatientConsent(*existing)) {
+    return makeDbErrorResponse(database_->getLastError());
+  }
+
+  core::AuditEntry entry(core::AuditEntry::ActionType::UPDATE,
+                         core::AuditEntry::EntityType::PATIENT,
+                         existing->getPatientId(), ctx.actor,
+                         "Updated consent ID " + std::to_string(id) + " (status: " + existing->getStatus() + ")");
+  database_->logAudit(entry);
+
+  return ApiResponse{200, json{{"data", existing->toJson()}}.dump(), "application/json"};
+}
+
+ApiResponse ApiRouter::handleDeletePatientConsent(const RouteContext &ctx) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Unauthorized", "Please authenticate.");
+  }
+  if (ctx.effectiveRole != "ADMIN") {
+    return makeError(403, "forbidden", "Forbidden", "Only ADMIN can delete patient consent records.");
+  }
+
+  std::string idStr = ctx.path.substr(std::string("/api/v1/consents/").length());
+  int id = -1;
+  try { id = std::stoi(idStr); } catch (...) {}
+  if (id <= 0) return makeError(400, "invalid_id", "Invalid Consent ID", "Check the ID parameter in the URL.");
+
+  auto existing = database_->getPatientConsent(id);
+  if (!existing) return makeError(404, "not_found", "Consent not found", "Patient consent record does not exist.");
+
+  std::string patientId = existing->getPatientId();
+  if (!database_->deletePatientConsent(id)) {
+    return makeDbErrorResponse(database_->getLastError());
+  }
+
+  core::AuditEntry entry(core::AuditEntry::ActionType::DELETE,
+                         core::AuditEntry::EntityType::PATIENT,
+                         patientId, ctx.actor,
+                         "Deleted consent record ID " + std::to_string(id));
+  database_->logAudit(entry);
+
+  return ApiResponse{200, json{{"status", "success"}, {"message", "Consent record deleted"}}.dump(), "application/json"};
+}
+
+// ============================================================================
+// Clinical Interpretations & Governance (ISO 15189:2022)
+// ============================================================================
+
+static json clinicalInterpretationVersionToJson(const core::ClinicalInterpretationVersion &v) {
+  return json{
+      {"id", v.getId()},
+      {"interpretation_id", v.getInterpretationId()},
+      {"version_number", v.getVersionNumber()},
+      {"status", v.getStatusString()},
+      {"category", v.getCategoryString()},
+      {"summary_text_en", v.getSummaryTextEn()},
+      {"summary_text_ar", v.getSummaryTextAr()},
+      {"recommendations_en", v.getRecommendationsEn()},
+      {"recommendations_ar", v.getRecommendationsAr()},
+      {"author_username", v.getAuthorUsername()},
+      {"author_name", v.getAuthorName()},
+      {"signed_by_username", v.getSignedByUsername()},
+      {"signed_by_name", v.getSignedByName()},
+      {"signed_by_title", v.getSignedByTitle()},
+      {"signed_at", static_cast<long long>(v.getSignedAt())},
+      {"amendment_reason", v.getAmendmentReason()},
+      {"source_template_code", v.getSourceTemplateCode()},
+      {"source_template_version", v.getSourceTemplateVersion()},
+      {"created_at", static_cast<long long>(v.getCreatedAt())}
+  };
+}
+
+static json clinicalInterpretationToJson(const core::ClinicalInterpretation &interp) {
+  json j = {
+      {"id", interp.getId()},
+      {"interpretation_id", interp.getInterpretationId()},
+      {"order_id", interp.getOrderId()},
+      {"current_version", interp.getCurrentVersion()},
+      {"status", interp.getStatusString()},
+      {"created_by", interp.getCreatedBy()},
+      {"created_at", static_cast<long long>(interp.getCreatedAt())},
+      {"updated_at", static_cast<long long>(interp.getUpdatedAt())}
+  };
+  if (interp.hasLatestVersion()) {
+    j["latest_version"] = clinicalInterpretationVersionToJson(interp.getLatestVersion());
+  } else {
+    j["latest_version"] = nullptr;
+  }
+  return j;
+}
+
+static json interpretationTemplateToJson(const core::InterpretationTemplate &tmpl) {
+  return json{
+      {"id", tmpl.getId()},
+      {"code", tmpl.getCode()},
+      {"discipline", tmpl.getDiscipline()},
+      {"title_en", tmpl.getTitleEn()},
+      {"title_ar", tmpl.getTitleAr()},
+      {"template_en", tmpl.getTemplateEn()},
+      {"template_ar", tmpl.getTemplateAr()},
+      {"recommendations_en", tmpl.getRecommendationsEn()},
+      {"recommendations_ar", tmpl.getRecommendationsAr()},
+      {"clinical_reference", tmpl.getClinicalReference()},
+      {"reviewed_by_clinician", tmpl.getReviewedByClinician()},
+      {"version", tmpl.getVersion()},
+      {"advisory_disclaimer_en", tmpl.getAdvisoryDisclaimerEn()},
+      {"advisory_disclaimer_ar", tmpl.getAdvisoryDisclaimerAr()},
+      {"applicable_tests", tmpl.getApplicableTests()},
+      {"status", tmpl.getStatusString()},
+      {"is_active", tmpl.isActive()},
+      {"created_at", static_cast<long long>(tmpl.getCreatedAt())},
+      {"updated_at", static_cast<long long>(tmpl.getUpdatedAt())}
+  };
+}
+
+ApiResponse ApiRouter::handleGetOrderInterpretation(const RouteContext &ctx) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Unauthorized", "Please authenticate.");
+  }
+
+  const std::string prefix = "/api/v1/orders/";
+  size_t start = prefix.length();
+  size_t slashPos = ctx.path.find('/', start);
+  std::string orderIdStr = (slashPos != std::string::npos) ? ctx.path.substr(start, slashPos - start) : ctx.path.substr(start);
+
+  int orderId = -1;
+  try { orderId = std::stoi(orderIdStr); } catch (...) {}
+  std::unique_ptr<core::Order> order;
+  if (orderId > 0) {
+    order = database_->getOrder(orderId);
+  }
+  if (!order) {
+    database_->clearError();
+    order = database_->getOrderByOrderId(orderIdStr);
+    if (order) {
+      orderId = order->getId();
+    }
+  }
+  if (!order) {
+    return makeError(404, "not_found", "Order not found", "Order with ID " + orderIdStr + " does not exist.");
+  }
+
+  auto interp = database_->getClinicalInterpretation(orderId);
+  if (!interp) {
+    json out = {
+        {"status", "success"},
+        {"data", nullptr},
+        {"versions", json::array()}
+    };
+    return ApiResponse{200, out.dump(), "application/json"};
+  }
+
+  auto versions = database_->getClinicalInterpretationVersions(interp->getInterpretationId());
+  json versionsArr = json::array();
+  for (const auto &v : versions) {
+    versionsArr.push_back(clinicalInterpretationVersionToJson(v));
+  }
+
+  json out = {
+      {"status", "success"},
+      {"data", clinicalInterpretationToJson(*interp)},
+      {"versions", versionsArr}
+  };
+  return ApiResponse{200, out.dump(), "application/json"};
+}
+
+ApiResponse ApiRouter::handleSaveInterpretationDraft(
+    const RouteContext &ctx,
+    const std::unordered_map<std::string, std::string> &payload) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Unauthorized", "Please authenticate.");
+  }
+  if (ctx.effectiveRole != "ADMIN" && ctx.effectiveRole != "OPERATOR") {
+    return makeError(403, "forbidden", "Insufficient permissions", "Drafting clinical interpretations requires OPERATOR or ADMIN role.");
+  }
+
+  const std::string prefix = "/api/v1/orders/";
+  size_t start = prefix.length();
+  size_t slashPos = ctx.path.find('/', start);
+  std::string orderIdStr = (slashPos != std::string::npos) ? ctx.path.substr(start, slashPos - start) : ctx.path.substr(start);
+
+  int orderId = -1;
+  try { orderId = std::stoi(orderIdStr); } catch (...) {}
+  std::unique_ptr<core::Order> order;
+  if (orderId > 0) {
+    order = database_->getOrder(orderId);
+  }
+  if (!order) {
+    database_->clearError();
+    order = database_->getOrderByOrderId(orderIdStr);
+    if (order) {
+      orderId = order->getId();
+    }
+  }
+  if (!order) {
+    return makeError(404, "not_found", "Order not found", "Order with ID " + orderIdStr + " does not exist.");
+  }
+
+  auto currentUser = database_->getUser(ctx.jwtPayload->userId);
+  std::string username = currentUser ? currentUser->getUsername() : ctx.jwtPayload->username;
+  std::string fullName = currentUser && !currentUser->getFullName().empty() ? currentUser->getFullName() : username;
+
+  core::ClinicalInterpretationVersion version;
+  version.setStatus(core::ClinicalInterpretationVersion::Status::DRAFT);
+  version.setAuthorUsername(username);
+  version.setAuthorName(fullName);
+
+  if (payload.count("summary_text_en")) version.setSummaryTextEn(payload.at("summary_text_en"));
+  if (payload.count("summary_text_ar")) version.setSummaryTextAr(payload.at("summary_text_ar"));
+  if (payload.count("recommendations_en")) version.setRecommendationsEn(payload.at("recommendations_en"));
+  if (payload.count("recommendations_ar")) version.setRecommendationsAr(payload.at("recommendations_ar"));
+  if (payload.count("source_template_code")) version.setSourceTemplateCode(payload.at("source_template_code"));
+  if (payload.count("category")) {
+    try {
+      version.setCategory(core::ClinicalInterpretationVersion::stringToCategory(payload.at("category")));
+    } catch (...) {}
+  }
+
+  auto existing = database_->getClinicalInterpretation(orderId);
+  if (existing) {
+    if (existing->getStatus() == core::ClinicalInterpretation::Status::FINAL_SIGNED) {
+      return makeError(409, "interpretation_finalized", "Clinical interpretation is already finalized",
+                       "Finalized reports cannot be modified as drafts. Use the formal amendment workflow (/interpretation/amendments) under ISO 15189:2022.");
+    }
+    version.setInterpretationId(existing->getInterpretationId());
+    if (!database_->saveClinicalInterpretationDraft(existing->getInterpretationId(), version)) {
+      return makeDbErrorResponse(database_->getLastError());
+    }
+  } else {
+    std::string interpId = "INT-" + std::to_string(orderId) + "-" + std::to_string(std::time(nullptr));
+    core::ClinicalInterpretation interp(interpId, orderId, username);
+    version.setInterpretationId(interpId);
+    int outInterpId = 0;
+    if (!database_->createClinicalInterpretation(interp, version, outInterpId)) {
+      return makeDbErrorResponse(database_->getLastError());
+    }
+  }
+
+  auto updated = database_->getClinicalInterpretation(orderId);
+  auto versions = updated ? database_->getClinicalInterpretationVersions(updated->getInterpretationId()) : std::vector<core::ClinicalInterpretationVersion>{};
+  json versionsArr = json::array();
+  for (const auto &v : versions) {
+    versionsArr.push_back(clinicalInterpretationVersionToJson(v));
+  }
+
+  json out = {
+      {"status", "success"},
+      {"message", "Draft saved successfully"},
+      {"data", updated ? clinicalInterpretationToJson(*updated) : json::object()},
+      {"versions", versionsArr}
+  };
+  return ApiResponse{200, out.dump(), "application/json"};
+}
+
+ApiResponse ApiRouter::handleSignInterpretation(
+    const RouteContext &ctx,
+    const std::unordered_map<std::string, std::string> &payload) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Unauthorized", "Please authenticate.");
+  }
+
+  // Clinical Authority Gatekeeper (ISO 15189:2022 clause 5.3.3 & 7.4.1.7)
+  auto user = database_->getUser(ctx.jwtPayload->userId);
+  if (!user) {
+    return makeError(401, "unauthorized", "User not found", "Authenticated user account could not be found.");
+  }
+  if (!user->canSignClinicalReports() || user->getClinicalTitle().empty()) {
+    return makeError(403, "forbidden", "Insufficient clinical authority",
+                     "User '" + user->getUsername() + "' does not possess clinical report signing authority or lacks a registered clinical title under ISO 15189:2022.");
+  }
+
+  const std::string prefix = "/api/v1/orders/";
+  size_t start = prefix.length();
+  size_t slashPos = ctx.path.find('/', start);
+  std::string orderIdStr = (slashPos != std::string::npos) ? ctx.path.substr(start, slashPos - start) : ctx.path.substr(start);
+
+  int orderId = -1;
+  try { orderId = std::stoi(orderIdStr); } catch (...) {}
+  std::unique_ptr<core::Order> order;
+  if (orderId > 0) {
+    order = database_->getOrder(orderId);
+  }
+  if (!order) {
+    database_->clearError();
+    order = database_->getOrderByOrderId(orderIdStr);
+    if (order) {
+      orderId = order->getId();
+    }
+  }
+  if (!order) {
+    return makeError(404, "not_found", "Order not found", "Order with ID " + orderIdStr + " does not exist.");
+  }
+
+  auto existing = database_->getClinicalInterpretation(orderId);
+  std::string interpId;
+  core::ClinicalInterpretationVersion version;
+  std::string fullName = !user->getFullName().empty() ? user->getFullName() : user->getUsername();
+  version.setAuthorUsername(user->getUsername());
+  version.setAuthorName(fullName);
+
+  if (existing) {
+    if (existing->getStatus() == core::ClinicalInterpretation::Status::FINAL_SIGNED) {
+      return makeError(409, "already_signed", "Interpretation already finalized",
+                       "This clinical interpretation has already been signed and finalized. Use /interpretation/amendments to issue an amended report.");
+    }
+    interpId = existing->getInterpretationId();
+    if (existing->hasLatestVersion()) {
+      version = existing->getLatestVersion();
+    }
+  } else {
+    interpId = "INT-" + std::to_string(orderId) + "-" + std::to_string(std::time(nullptr));
+    core::ClinicalInterpretation interp(interpId, orderId, user->getUsername());
+    core::ClinicalInterpretationVersion v0(interpId, 1, core::ClinicalInterpretationVersion::Status::DRAFT, user->getUsername(), fullName);
+    int outInterpId = 0;
+    if (!database_->createClinicalInterpretation(interp, v0, outInterpId)) {
+      return makeDbErrorResponse(database_->getLastError());
+    }
+  }
+
+  version.setInterpretationId(interpId);
+  if (payload.count("summary_text_en")) version.setSummaryTextEn(payload.at("summary_text_en"));
+  if (payload.count("summary_text_ar")) version.setSummaryTextAr(payload.at("summary_text_ar"));
+  if (payload.count("recommendations_en")) version.setRecommendationsEn(payload.at("recommendations_en"));
+  if (payload.count("recommendations_ar")) version.setRecommendationsAr(payload.at("recommendations_ar"));
+  if (payload.count("source_template_code")) version.setSourceTemplateCode(payload.at("source_template_code"));
+  if (payload.count("category")) {
+    try {
+      version.setCategory(core::ClinicalInterpretationVersion::stringToCategory(payload.at("category")));
+    } catch (...) {}
+  }
+
+  if (!database_->saveClinicalInterpretationDraft(interpId, version, user->getUsername())) {
+    return makeDbErrorResponse(database_->getLastError());
+  }
+
+  if (!database_->signClinicalInterpretation(interpId, user->getUsername(), fullName, user->getClinicalTitle(), user->getUsername())) {
+    return makeDbErrorResponse(database_->getLastError());
+  }
+
+  auto updated = database_->getClinicalInterpretation(orderId);
+  auto versions = updated ? database_->getClinicalInterpretationVersions(updated->getInterpretationId()) : std::vector<core::ClinicalInterpretationVersion>{};
+  json versionsArr = json::array();
+  for (const auto &v : versions) {
+    versionsArr.push_back(clinicalInterpretationVersionToJson(v));
+  }
+
+  json out = {
+      {"status", "success"},
+      {"message", "Clinical interpretation signed and finalized successfully (ISO 15189:2022)."},
+      {"data", updated ? clinicalInterpretationToJson(*updated) : json::object()},
+      {"versions", versionsArr}
+  };
+  return ApiResponse{200, out.dump(), "application/json"};
+}
+
+ApiResponse ApiRouter::handleAmendInterpretation(
+    const RouteContext &ctx,
+    const std::unordered_map<std::string, std::string> &payload) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Unauthorized", "Please authenticate.");
+  }
+
+  auto user = database_->getUser(ctx.jwtPayload->userId);
+  if (!user) {
+    return makeError(401, "unauthorized", "User not found", "Authenticated user account could not be found.");
+  }
+  if (!user->canSignClinicalReports() || user->getClinicalTitle().empty()) {
+    return makeError(403, "forbidden", "Insufficient clinical authority",
+                     "Amending clinical interpretations requires clinical signing authority and an approved clinical title (ISO 15189:2022).");
+  }
+
+  auto reasonIt = payload.find("amendment_reason");
+  if (reasonIt == payload.end() || trim(reasonIt->second).empty()) {
+    return makeError(400, "validation_error", "Missing amendment reason",
+                     "ISO 15189:2022 clause 7.4.1.8 strictly requires an explicit amendment reason when amending a clinical report.");
+  }
+  std::string amendmentReason = trim(reasonIt->second);
+
+  const std::string prefix = "/api/v1/orders/";
+  size_t start = prefix.length();
+  size_t slashPos = ctx.path.find('/', start);
+  std::string orderIdStr = (slashPos != std::string::npos) ? ctx.path.substr(start, slashPos - start) : ctx.path.substr(start);
+
+  int orderId = -1;
+  try { orderId = std::stoi(orderIdStr); } catch (...) {}
+  std::unique_ptr<core::Order> order;
+  if (orderId > 0) {
+    order = database_->getOrder(orderId);
+  }
+  if (!order) {
+    database_->clearError();
+    order = database_->getOrderByOrderId(orderIdStr);
+    if (order) {
+      orderId = order->getId();
+    }
+  }
+  if (!order) {
+    return makeError(404, "not_found", "Order not found", "Order with ID " + orderIdStr + " does not exist.");
+  }
+
+  auto existing = database_->getClinicalInterpretation(orderId);
+  if (!existing) {
+    return makeError(404, "not_found", "Clinical interpretation not found", "Cannot amend a non-existent interpretation.");
+  }
+  if (existing->getStatus() == core::ClinicalInterpretation::Status::DRAFT) {
+    return makeError(409, "invalid_state", "Interpretation is still in draft state",
+                     "Draft interpretations should be finalized via /sign, not amended.");
+  }
+
+  std::string fullName = !user->getFullName().empty() ? user->getFullName() : user->getUsername();
+  core::ClinicalInterpretationVersion version;
+  if (existing->hasLatestVersion()) {
+    version = existing->getLatestVersion();
+  }
+  version.setAuthorUsername(user->getUsername());
+  version.setAuthorName(fullName);
+  version.setAmendmentReason(amendmentReason);
+
+  if (payload.count("summary_text_en")) version.setSummaryTextEn(payload.at("summary_text_en"));
+  if (payload.count("summary_text_ar")) version.setSummaryTextAr(payload.at("summary_text_ar"));
+  if (payload.count("recommendations_en")) version.setRecommendationsEn(payload.at("recommendations_en"));
+  if (payload.count("recommendations_ar")) version.setRecommendationsAr(payload.at("recommendations_ar"));
+  if (payload.count("source_template_code")) version.setSourceTemplateCode(payload.at("source_template_code"));
+
+  if (!database_->amendClinicalInterpretation(existing->getInterpretationId(), version, amendmentReason, user->getUsername(), fullName, user->getClinicalTitle(), user->getUsername())) {
+    return makeDbErrorResponse(database_->getLastError());
+  }
+
+  auto updated = database_->getClinicalInterpretation(orderId);
+  auto versions = updated ? database_->getClinicalInterpretationVersions(updated->getInterpretationId()) : std::vector<core::ClinicalInterpretationVersion>{};
+  json versionsArr = json::array();
+  for (const auto &v : versions) {
+    versionsArr.push_back(clinicalInterpretationVersionToJson(v));
+  }
+
+  json out = {
+      {"status", "success"},
+      {"message", "Clinical interpretation amendment issued successfully (ISO 15189:2022)."},
+      {"data", updated ? clinicalInterpretationToJson(*updated) : json::object()},
+      {"versions", versionsArr}
+  };
+  return ApiResponse{200, out.dump(), "application/json"};
+}
+
+ApiResponse ApiRouter::handleListInterpretationTemplates(const RouteContext &ctx) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Unauthorized", "Please authenticate.");
+  }
+
+  std::string discipline;
+  auto discIt = ctx.query.find("discipline");
+  if (discIt != ctx.query.end()) {
+    discipline = discIt->second;
+  } else {
+    auto catIt = ctx.query.find("category");
+    if (catIt != ctx.query.end()) discipline = catIt->second;
+  }
+
+  bool activeOnly = true;
+  auto allIt = ctx.query.find("all");
+  if (allIt != ctx.query.end() && (allIt->second == "true" || allIt->second == "1")) {
+    activeOnly = false;
+  }
+
+  auto templates = database_->getInterpretationTemplates(discipline, activeOnly);
+  json arr = json::array();
+  for (const auto &t : templates) {
+    arr.push_back(interpretationTemplateToJson(t));
+  }
+
+  return ApiResponse{200, json{{"status", "success"}, {"data", arr}}.dump(), "application/json"};
+}
+
+ApiResponse ApiRouter::handleGetInterpretationTemplate(const RouteContext &ctx) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Unauthorized", "Please authenticate.");
+  }
+
+  std::string idStr = ctx.path.substr(std::string("/api/v1/clinical/templates/").length());
+  int id = -1;
+  try { id = std::stoi(idStr); } catch (...) {}
+
+  std::unique_ptr<core::InterpretationTemplate> tmpl;
+  if (id > 0) {
+    tmpl = database_->getInterpretationTemplate(id);
+  } else {
+    tmpl = database_->getInterpretationTemplateByCode(idStr);
+  }
+
+  if (!tmpl) {
+    return makeError(404, "not_found", "Template not found", "Clinical interpretation template does not exist.");
+  }
+
+  return ApiResponse{200, json{{"status", "success"}, {"data", interpretationTemplateToJson(*tmpl)}}.dump(), "application/json"};
+}
+
+ApiResponse ApiRouter::handleCreateInterpretationTemplate(
+    const RouteContext &ctx,
+    const std::unordered_map<std::string, std::string> &payload) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Unauthorized", "Please authenticate.");
+  }
+  if (ctx.effectiveRole != "ADMIN") {
+    auto user = database_->getUser(ctx.jwtPayload->userId);
+    if (!user || !user->canSignClinicalReports()) {
+      return makeError(403, "forbidden", "Insufficient permissions", "Creating clinical templates requires ADMIN or clinical authority.");
+    }
+  }
+
+  if (!payload.count("code") || trim(payload.at("code")).empty()) {
+    return makeError(400, "validation_error", "Missing template code", "Code is required.");
+  }
+
+  std::string code = trim(payload.at("code"));
+  std::string discipline = payload.count("discipline") ? payload.at("discipline") : "GENERAL";
+  std::string titleEn = payload.count("title_en") ? payload.at("title_en") : "";
+  std::string titleAr = payload.count("title_ar") ? payload.at("title_ar") : "";
+
+  core::InterpretationTemplate tmpl(code, discipline, titleEn, titleAr);
+  if (payload.count("template_en")) tmpl.setTemplateEn(payload.at("template_en"));
+  if (payload.count("template_ar")) tmpl.setTemplateAr(payload.at("template_ar"));
+  if (payload.count("recommendations_en")) tmpl.setRecommendationsEn(payload.at("recommendations_en"));
+  if (payload.count("recommendations_ar")) tmpl.setRecommendationsAr(payload.at("recommendations_ar"));
+  if (payload.count("clinical_reference")) tmpl.setClinicalReference(payload.at("clinical_reference"));
+  if (payload.count("reviewed_by_clinician")) tmpl.setReviewedByClinician(payload.at("reviewed_by_clinician"));
+  if (payload.count("advisory_disclaimer_en")) tmpl.setAdvisoryDisclaimerEn(payload.at("advisory_disclaimer_en"));
+  if (payload.count("advisory_disclaimer_ar")) tmpl.setAdvisoryDisclaimerAr(payload.at("advisory_disclaimer_ar"));
+  if (payload.count("applicable_tests")) tmpl.setApplicableTests(payload.at("applicable_tests"));
+  if (payload.count("status")) {
+    try { tmpl.setStatus(core::InterpretationTemplate::stringToStatus(payload.at("status"))); } catch (...) {}
+  }
+
+  if (tmpl.getStatus() == core::InterpretationTemplate::Status::APPROVED) {
+    if (tmpl.getClinicalReference().empty() || tmpl.getReviewedByClinician().empty()) {
+      return makeError(400, "validation_error", "Clinical governance validation failed",
+                       "Approved templates require a non-empty clinical reference and clinical reviewer name (ISO 15189:2022 clause 7.4.1.2).");
+    }
+  }
+
+  int outTplId = 0;
+  if (!database_->addInterpretationTemplate(tmpl, outTplId)) {
+    return makeDbErrorResponse(database_->getLastError());
+  }
+
+  auto created = database_->getInterpretationTemplateByCode(code);
+  return ApiResponse{201, json{{"status", "success"}, {"data", created ? interpretationTemplateToJson(*created) : json::object()}}.dump(), "application/json"};
+}
+
+ApiResponse ApiRouter::handleUpdateInterpretationTemplate(
+    const RouteContext &ctx,
+    const std::unordered_map<std::string, std::string> &payload) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Unauthorized", "Please authenticate.");
+  }
+  if (ctx.effectiveRole != "ADMIN") {
+    auto user = database_->getUser(ctx.jwtPayload->userId);
+    if (!user || !user->canSignClinicalReports()) {
+      return makeError(403, "forbidden", "Insufficient permissions", "Updating clinical templates requires ADMIN or clinical authority.");
+    }
+  }
+
+  std::string idStr = ctx.path.substr(std::string("/api/v1/clinical/templates/").length());
+  int id = -1;
+  try { id = std::stoi(idStr); } catch (...) {}
+
+  std::unique_ptr<core::InterpretationTemplate> existing;
+  if (id > 0) {
+    existing = database_->getInterpretationTemplate(id);
+  } else {
+    existing = database_->getInterpretationTemplateByCode(idStr);
+  }
+
+  if (!existing) {
+    return makeError(404, "not_found", "Template not found", "Clinical interpretation template does not exist.");
+  }
+
+  if (payload.count("discipline")) existing->setDiscipline(payload.at("discipline"));
+  if (payload.count("title_en")) existing->setTitleEn(payload.at("title_en"));
+  if (payload.count("title_ar")) existing->setTitleAr(payload.at("title_ar"));
+  if (payload.count("template_en")) existing->setTemplateEn(payload.at("template_en"));
+  if (payload.count("template_ar")) existing->setTemplateAr(payload.at("template_ar"));
+  if (payload.count("recommendations_en")) existing->setRecommendationsEn(payload.at("recommendations_en"));
+  if (payload.count("recommendations_ar")) existing->setRecommendationsAr(payload.at("recommendations_ar"));
+  if (payload.count("clinical_reference")) existing->setClinicalReference(payload.at("clinical_reference"));
+  if (payload.count("reviewed_by_clinician")) existing->setReviewedByClinician(payload.at("reviewed_by_clinician"));
+  if (payload.count("advisory_disclaimer_en")) existing->setAdvisoryDisclaimerEn(payload.at("advisory_disclaimer_en"));
+  if (payload.count("advisory_disclaimer_ar")) existing->setAdvisoryDisclaimerAr(payload.at("advisory_disclaimer_ar"));
+  if (payload.count("applicable_tests")) existing->setApplicableTests(payload.at("applicable_tests"));
+  if (payload.count("is_active")) {
+    existing->setIsActive(payload.at("is_active") == "true" || payload.at("is_active") == "1");
+  }
+  if (payload.count("status")) {
+    try { existing->setStatus(core::InterpretationTemplate::stringToStatus(payload.at("status"))); } catch (...) {}
+  }
+
+  if (existing->getStatus() == core::InterpretationTemplate::Status::APPROVED) {
+    if (existing->getClinicalReference().empty() || existing->getReviewedByClinician().empty()) {
+      return makeError(400, "validation_error", "Clinical governance validation failed",
+                       "Approved templates require a non-empty clinical reference and clinical reviewer name (ISO 15189:2022 clause 7.4.1.2).");
+    }
+  }
+
+  if (!database_->updateInterpretationTemplate(*existing)) {
+    return makeDbErrorResponse(database_->getLastError());
+  }
+
+  auto updated = database_->getInterpretationTemplate(existing->getId());
+  return ApiResponse{200, json{{"status", "success"}, {"data", updated ? interpretationTemplateToJson(*updated) : json::object()}}.dump(), "application/json"};
+}
+
+ApiResponse ApiRouter::handleDeleteInterpretationTemplate(const RouteContext &ctx) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Unauthorized", "Please authenticate.");
+  }
+  if (ctx.effectiveRole != "ADMIN") {
+    return makeError(403, "forbidden", "Forbidden", "Only ADMIN can deactivate clinical templates.");
+  }
+
+  std::string idStr = ctx.path.substr(std::string("/api/v1/clinical/templates/").length());
+  int id = -1;
+  try { id = std::stoi(idStr); } catch (...) {}
+
+  std::unique_ptr<core::InterpretationTemplate> existing;
+  if (id > 0) {
+    existing = database_->getInterpretationTemplate(id);
+  } else {
+    existing = database_->getInterpretationTemplateByCode(idStr);
+  }
+
+  if (!existing) {
+    return makeError(404, "not_found", "Template not found", "Clinical interpretation template does not exist.");
+  }
+
+  existing->setIsActive(false);
+  if (!database_->updateInterpretationTemplate(*existing)) {
+    return makeDbErrorResponse(database_->getLastError());
+  }
+
+  return ApiResponse{200, json{{"status", "success"}, {"message", "Template deactivated successfully"}}.dump(), "application/json"};
+}
+
+ApiResponse ApiRouter::handleGetLicense(const RouteContext &ctx) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Nicht autorisiert", "Bitte anmelden.");
+  }
+  auto info = core::LicenseManager::instance().getCurrentLicense();
+  json resp = info.toJson();
+  resp["hwid"] = core::LicenseManager::getMachineFingerprint();
+  return ApiResponse{200, resp.dump(), "application/json"};
+}
+
+ApiResponse ApiRouter::handleActivateLicense(const RouteContext &ctx, const std::string &body) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Nicht autorisiert", "Bitte anmelden.");
+  }
+  if (ctx.effectiveRole != "ADMIN") {
+    return makeError(403, "forbidden", "Admin access required", "Only administrators can activate software licenses.");
+  }
+
+  std::string licenseJson = body;
+  try {
+    json parsed = json::parse(body);
+    if (parsed.contains("license") && parsed["license"].is_string()) {
+      licenseJson = parsed["license"].get<std::string>();
+    }
+  } catch (...) {}
+
+  std::string error;
+  if (!core::LicenseManager::instance().activateLicense(licenseJson, error)) {
+    return makeError(400, "invalid_license", "License activation failed", error);
+  }
+
+  auto info = core::LicenseManager::instance().getCurrentLicense();
+  json resp = {
+    {"status", "success"},
+    {"message", "License activated successfully"},
+    {"license", info.toJson()}
+  };
+  return ApiResponse{200, resp.dump(), "application/json"};
+}
 
 } // namespace api
 } // namespace opensylab

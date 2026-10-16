@@ -220,6 +220,7 @@ public:
   isApiKeyValid(const std::string &key) override;
   bool persistBlacklistedToken(const std::string &token,
                                std::time_t expiresAt) override;
+  [[nodiscard]] bool isTokenBlacklisted(const std::string &token) override { (void)token; return false; }
   [[nodiscard]] std::vector<std::pair<std::string, std::time_t>>
   loadActiveBlacklistedTokens() override;
   void pruneExpiredBlacklistedTokens() override;
@@ -243,6 +244,9 @@ public:
   [[nodiscard]] std::vector<std::unique_ptr<core::User>> getAllUsers() override;
   [[nodiscard]] bool updateUser(const core::User &user,
                                 const std::string &actor = "") override;
+  [[nodiscard]] bool updateUserAvatar(int userId,
+                                      const std::string &avatar,
+                                      const std::string &actor = "") override;
   [[nodiscard]] bool deleteUser(int id, const std::string &actor = "") override;
 
   // -----------------------------------------------------------------------
@@ -335,6 +339,53 @@ public:
   [[nodiscard]] std::string getLastError() const override;
   [[nodiscard]] bool hasError() const override;
   void clearError() override;
+
+  // -----------------------------------------------------------------------
+  // Lab-to-Lab (Referral Laboratories & Sample Send-outs)
+  // -----------------------------------------------------------------------
+  [[nodiscard]] bool addReferralLab(const core::ReferralLab &lab, int &outId) override { (void)lab; outId = 0; return false; }
+  [[nodiscard]] bool updateReferralLab(const core::ReferralLab &lab) override { (void)lab; return false; }
+  [[nodiscard]] std::unique_ptr<core::ReferralLab> getReferralLab(int id) override { (void)id; return nullptr; }
+  [[nodiscard]] std::vector<core::ReferralLab> getReferralLabs(bool onlyActive = false) override { (void)onlyActive; return {}; }
+  [[nodiscard]] bool deleteReferralLab(int id) override { (void)id; return false; }
+
+  [[nodiscard]] bool addSampleReferral(const core::SampleReferral &referral, int &outId) override { (void)referral; outId = 0; return false; }
+  [[nodiscard]] bool updateSampleReferral(const core::SampleReferral &referral) override { (void)referral; return false; }
+  [[nodiscard]] bool updateSampleReferralStatus(int id, const std::string &status, const std::string &resultsData = "", const std::string &externalRefId = "") override { (void)id; (void)status; (void)resultsData; (void)externalRefId; return false; }
+  [[nodiscard]] std::unique_ptr<core::SampleReferral> getSampleReferral(int id) override { (void)id; return nullptr; }
+  [[nodiscard]] std::vector<core::SampleReferral> getSampleReferrals(const std::string &status = "", const std::string &sampleId = "") override { (void)status; (void)sampleId; return {}; }
+  [[nodiscard]] bool deleteSampleReferral(int id) override { (void)id; return false; }
+
+  // Patient Consent Management (ISO 15189)
+  [[nodiscard]] bool createPatientConsent(const core::PatientConsent &consent, int &outId) override { (void)consent; outId = 0; return false; }
+  [[nodiscard]] bool updatePatientConsent(const core::PatientConsent &consent) override { (void)consent; return false; }
+  [[nodiscard]] bool updatePatientConsentStatus(int id, const std::string &status, const std::string &notes = "") override { (void)id; (void)status; (void)notes; return false; }
+  [[nodiscard]] std::unique_ptr<core::PatientConsent> getPatientConsent(int id) override { (void)id; return nullptr; }
+  [[nodiscard]] std::vector<core::PatientConsent> getPatientConsents(const std::string &patientId) override { (void)patientId; return {}; }
+  [[nodiscard]] bool deletePatientConsent(int id) override { (void)id; return false; }
+
+  // Billing Operations (ISO 15189)
+  [[nodiscard]] bool createInvoice(const core::Invoice &invoice, const std::string &actor = "") override { (void)invoice; (void)actor; return false; }
+  [[nodiscard]] std::unique_ptr<core::Invoice> getInvoice(int id) override { (void)id; return nullptr; }
+  [[nodiscard]] std::vector<std::unique_ptr<core::Invoice>> getInvoicesByVisit(int visitId) override { (void)visitId; return {}; }
+  [[nodiscard]] std::vector<std::unique_ptr<core::Invoice>> getInvoices(const std::string &status = "", const std::string &query = "", int limit = 100, int offset = 0) override { (void)status; (void)query; (void)limit; (void)offset; return {}; }
+  [[nodiscard]] bool updateInvoice(const core::Invoice &invoice, const std::string &actor = "") override { (void)invoice; (void)actor; return false; }
+  [[nodiscard]] bool createPayment(const core::Payment &payment, const std::string &actor = "") override { (void)payment; (void)actor; return false; }
+  [[nodiscard]] std::vector<std::unique_ptr<core::Payment>> getPaymentsByInvoice(int invoiceId) override { (void)invoiceId; return {}; }
+
+  // Clinical Interpretations & Diagnostic Comments (ISO 15189:2022)
+  [[nodiscard]] bool createClinicalInterpretation(const core::ClinicalInterpretation &interp, const core::ClinicalInterpretationVersion &initialDraft, int &outId) override { (void)interp; (void)initialDraft; outId = 0; return false; }
+  [[nodiscard]] std::unique_ptr<core::ClinicalInterpretation> getClinicalInterpretation(int orderId) override { (void)orderId; return nullptr; }
+  [[nodiscard]] std::unique_ptr<core::ClinicalInterpretation> getClinicalInterpretationById(const std::string &interpretationId) override { (void)interpretationId; return nullptr; }
+  [[nodiscard]] std::vector<core::ClinicalInterpretationVersion> getClinicalInterpretationVersions(const std::string &interpretationId) override { (void)interpretationId; return {}; }
+  [[nodiscard]] bool saveClinicalInterpretationDraft(const std::string &interpretationId, const core::ClinicalInterpretationVersion &draft, const std::string &actor = "") override { (void)interpretationId; (void)draft; (void)actor; return false; }
+  [[nodiscard]] bool signClinicalInterpretation(const std::string &interpretationId, const std::string &signerUsername, const std::string &signerName, const std::string &signerTitle, const std::string &actor = "") override { (void)interpretationId; (void)signerUsername; (void)signerName; (void)signerTitle; (void)actor; return false; }
+  [[nodiscard]] bool amendClinicalInterpretation(const std::string &interpretationId, const core::ClinicalInterpretationVersion &amendedVersion, const std::string &amendmentReason, const std::string &signerUsername, const std::string &signerName, const std::string &signerTitle, const std::string &actor = "") override { (void)interpretationId; (void)amendedVersion; (void)amendmentReason; (void)signerUsername; (void)signerName; (void)signerTitle; (void)actor; return false; }
+  [[nodiscard]] bool addInterpretationTemplate(const core::InterpretationTemplate &tpl, int &outId) override { (void)tpl; outId = 0; return false; }
+  [[nodiscard]] bool updateInterpretationTemplate(const core::InterpretationTemplate &tpl) override { (void)tpl; return false; }
+  [[nodiscard]] std::unique_ptr<core::InterpretationTemplate> getInterpretationTemplate(int id) override { (void)id; return nullptr; }
+  [[nodiscard]] std::unique_ptr<core::InterpretationTemplate> getInterpretationTemplateByCode(const std::string &code) override { (void)code; return nullptr; }
+  [[nodiscard]] std::vector<core::InterpretationTemplate> getInterpretationTemplates(const std::string &discipline = "", bool onlyActive = false) override { (void)discipline; (void)onlyActive; return {}; }
 
 private:
   std::string connectionString_;

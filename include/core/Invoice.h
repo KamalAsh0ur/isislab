@@ -39,9 +39,16 @@ public:
   Status getStatus() const { return status_; }
   std::time_t getCreatedAt() const { return createdAt_; }
 
+  const std::string &getPatientId() const { return patientId_; }
+  const std::string &getPatientName() const { return patientName_; }
+  const std::string &getNotes() const { return notes_; }
+
   void setId(int id) { id_ = id; }
   void setInvoiceNumber(const std::string &no) { invoiceNumber_ = no; }
   void setVisitId(int id) { visitId_ = id; }
+  void setPatientId(const std::string &id) { patientId_ = id; }
+  void setPatientName(const std::string &name) { patientName_ = name; }
+  void setNotes(const std::string &notes) { notes_ = notes; }
   void setSubtotal(double v) { subtotal_ = v; calculateTotals(); }
   void setDiscountType(DiscountType t) { discountType_ = t; calculateTotals(); }
   void setDiscountValue(double v) { discountValue_ = v; calculateTotals(); }
@@ -57,12 +64,17 @@ public:
   static std::string discountTypeToString(DiscountType type);
   static DiscountType stringToDiscountType(const std::string &typeStr);
 
-private:
   void calculateTotals();
+  void addPayment(const class Payment &payment);
+
+private:
 
   int id_;
   std::string invoiceNumber_;
   int visitId_;
+  std::string patientId_;
+  std::string patientName_;
+  std::string notes_;
   double subtotal_;
   DiscountType discountType_;
   double discountValue_;

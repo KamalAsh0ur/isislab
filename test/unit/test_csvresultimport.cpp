@@ -46,13 +46,24 @@ void createLargeCsv(const std::string &path, size_t bytes) {
 // Hilfsfunktion zum Löschen einer temporären Datei
 void deleteTempFile(const std::string &filename) { std::remove(filename.c_str()); }
 
+struct AutoCleanDb : public Database {
+  std::string path_;
+  AutoCleanDb(const std::string &path) : Database(path), path_(path) {}
+  ~AutoCleanDb() override {
+    close();
+    std::remove(path_.c_str());
+    std::remove((path_ + "-wal").c_str());
+    std::remove((path_ + "-shm").c_str());
+  }
+};
+
 // Erstellt eine Testdatenbank mit einem Order
 std::shared_ptr<Database> createTestDatabase() {
   static int dbCounter = 0;
   std::string dbPath = "test_result_import_db_" + std::to_string(++dbCounter) +
                        "_" + std::to_string(std::time(nullptr)) + ".db";
 
-  auto db = std::make_shared<Database>(dbPath);
+  auto db = std::make_shared<AutoCleanDb>(dbPath);
   (void)db->open();
   (void)db->initializeSchema();
 

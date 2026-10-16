@@ -24,6 +24,7 @@ bool test_testresult_DefaultConstructor() {
 
 bool test_testresult_ParameterizedConstructor() {
   TestResult result("R001", 42, "Glucose");
+  result.setTestDefinitionId(1);
   ASSERT_EQ(result.getResultId(), "R001");
   ASSERT_EQ(result.getOrderId(), 42);
   ASSERT_EQ(result.getTestParameter(), "Glucose");
@@ -69,12 +70,12 @@ bool test_testresult_StatusToString() {
             "PENDING");
   ASSERT_EQ(TestResult::statusToString(TestResult::Status::ENTERED),
             "ENTERED");
-  ASSERT_EQ(TestResult::statusToString(TestResult::Status::VALIDATED),
-            "VALIDATED");
-  ASSERT_EQ(TestResult::statusToString(TestResult::Status::REJECTED),
-            "REJECTED");
-  ASSERT_EQ(TestResult::statusToString(TestResult::Status::REPEATED),
-            "REPEATED");
+  ASSERT_EQ(TestResult::statusToString(TestResult::Status::FINAL),
+            "FINAL");
+  ASSERT_EQ(TestResult::statusToString(TestResult::Status::CANCELLED),
+            "CANCELLED");
+  ASSERT_EQ(TestResult::statusToString(TestResult::Status::AMENDED),
+            "AMENDED");
   return true;
 }
 
@@ -84,20 +85,20 @@ bool test_testresult_StringToStatus() {
   ASSERT_EQ(TestResult::stringToStatus("PENDING"), TestResult::Status::PENDING);
   ASSERT_EQ(TestResult::stringToStatus("ENTERED"),
             TestResult::Status::ENTERED);
-  ASSERT_EQ(TestResult::stringToStatus("VALIDATED"),
-            TestResult::Status::VALIDATED);
-  ASSERT_EQ(TestResult::stringToStatus("REJECTED"),
-            TestResult::Status::REJECTED);
-  ASSERT_EQ(TestResult::stringToStatus("REPEATED"),
-            TestResult::Status::REPEATED);
+  ASSERT_EQ(TestResult::stringToStatus("FINAL"),
+            TestResult::Status::FINAL);
+  ASSERT_EQ(TestResult::stringToStatus("CANCELLED"),
+            TestResult::Status::CANCELLED);
+  ASSERT_EQ(TestResult::stringToStatus("AMENDED"),
+            TestResult::Status::AMENDED);
   return true;
 }
 
 bool test_testresult_StatusRoundtrip() {
   for (auto status :
        {TestResult::Status::PENDING, TestResult::Status::ENTERED,
-        TestResult::Status::VALIDATED, TestResult::Status::REJECTED,
-        TestResult::Status::REPEATED}) {
+        TestResult::Status::FINAL, TestResult::Status::CANCELLED,
+        TestResult::Status::AMENDED}) {
     std::string statusStr = TestResult::statusToString(status);
     TestResult::Status roundtrip = TestResult::stringToStatus(statusStr);
     ASSERT_EQ(status, roundtrip);

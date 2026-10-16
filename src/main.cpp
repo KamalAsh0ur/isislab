@@ -24,8 +24,17 @@
 #include "db/IDatabase.h"
 #include "utils/CliInterface.h"
 #include "utils/Config.h"
+#include "utils/DataDirectoryManager.h"
+#include "utils/Logger.h"
+#include "core/LicenseManager.h"
 #include <cstdlib>
+#include <fstream>
 #include <iostream>
+#ifdef _WIN32
+#include <winsock2.h>
+#include <ws2tcpip.h>
+#endif
+
 #include <memory>
 #include <string>
 
@@ -60,18 +69,27 @@ static ConfigResolution resolveConfigPath(int argc, char* argv[]) {
         }
     }
 
-    // 2. Environment variable
-    const char* envCfg = std::getenv("OPENSYLAB_CONFIG");
+    // 2. Environment variable (ISISLAB_CONFIG with OPENSYLAB_CONFIG fallback)
+    const char* envCfg = std::getenv("ISISLAB_CONFIG");
+    if (!envCfg || !*envCfg) {
+        envCfg = std::getenv("OPENSYLAB_CONFIG");
+    }
     if (envCfg && *envCfg) {
         return {std::string(envCfg), true};
     }
 
-    // 3. Current directory (auto-discovered)
+    // 3. Current directory (auto-discovered: isislab.conf, then opensylab.conf)
+    if (opensylab::utils::Config::fileExists("./isislab.conf")) {
+        return {"./isislab.conf", false};
+    }
     if (opensylab::utils::Config::fileExists("./opensylab.conf")) {
         return {"./opensylab.conf", false};
     }
 
     // 4. System-wide path (auto-discovered)
+    if (opensylab::utils::Config::fileExists("/etc/isislab/isislab.conf")) {
+        return {"/etc/isislab/isislab.conf", false};
+    }
     if (opensylab::utils::Config::fileExists("/etc/opensylab/opensylab.conf")) {
         return {"/etc/opensylab/opensylab.conf", false};
     }
@@ -83,7 +101,19 @@ static ConfigResolution resolveConfigPath(int argc, char* argv[]) {
  * @brief Hauptfunktion
  */
 int main(int argc, char* argv[]) {
-    std::cout << OPENSYLAB_VERSION_STRING << " wird gestartet...\n" << std::endl;
+#ifdef _WIN32
+    WSADATA wsaData;
+    if (WSAStartup(MAKEWORD(2, 2), &wsaData) != 0) {
+        std::cerr << "WSAStartup failed.\n";
+        return 1;
+    }
+#endif
+
+    std::cout << "========================================================\n"
+              << "  ISIS Lab Clinical LIMS v" << OPENSYLAB_VERSION << "\n"
+              << "  ISIS Lab maintainers (https://github.com/KamalAsh0ur/isislab)\n"
+              << "========================================================\n"
+              << "Wird gestartet...\n" << std::endl;
 
     // ------------------------------------------------------------------
     // 1. Load config file (CLI flag / env var / default paths)
@@ -110,15 +140,18 @@ int main(int argc, char* argv[]) {
         std::cout << "Konfiguration geladen: " << cfgPath << "\n";
     }
 
-    // Apply env-var overrides for TLS (kept for backward-compatibility)
+    // Apply env-var overrides for TLS (check ISISLAB_* with OPENSYLAB_* fallback)
     {
-        const char* envCert = std::getenv("OPENSYLAB_TLS_CERT");
-        const char* envKey  = std::getenv("OPENSYLAB_TLS_KEY");
+        const char* envCert = std::getenv("ISISLAB_TLS_CERT");
+        if (!envCert || !*envCert) envCert = std::getenv("OPENSYLAB_TLS_CERT");
+        const char* envKey  = std::getenv("ISISLAB_TLS_KEY");
+        if (!envKey || !*envKey) envKey = std::getenv("OPENSYLAB_TLS_KEY");
         if (envCert && *envCert) { config.tlsCert = envCert; }
         if (envKey  && *envKey)  { config.tlsKey  = envKey;  }
     }
     {
-        const char* envDb = std::getenv("OPENSYLAB_DB_PATH");
+        const char* envDb = std::getenv("ISISLAB_DB_PATH");
+        if (!envDb || !*envDb) envDb = std::getenv("OPENSYLAB_DB_PATH");
         if (envDb && *envDb) { config.dbPath = envDb; }
     }
 
@@ -126,6 +159,7 @@ int main(int argc, char* argv[]) {
     // 2. Parse CLI flags — override config values where flags are given
     // ------------------------------------------------------------------
     bool runApi = false;
+    std::string cliDataDir;
 
     for (int i = 1; i < argc; ++i) {
         const std::string arg = argv[i];
@@ -145,6 +179,10 @@ int main(int argc, char* argv[]) {
             } catch (...) {
                 config.apiPort = 8080;
             }
+            continue;
+        }
+        if (arg == "--data-dir" && i + 1 < argc) {
+            cliDataDir = argv[++i];
             continue;
         }
         if (arg == "--db" && i + 1 < argc) {
@@ -170,35 +208,151 @@ int main(int argc, char* argv[]) {
     }
 
     // ------------------------------------------------------------------
-    // 3. Apply final fallback for db path
+    // 3. Resolve data directory (data independence architecture)
     // ------------------------------------------------------------------
-    if (config.dbPath.empty()) {
+    using DDM = opensylab::utils::DataDirectoryManager;
+
+    const char* envDataDir = std::getenv("ISISLAB_DATA_DIR");
+    auto dataDirOpt = DDM::resolveDataDir(
+        cliDataDir,
+        envDataDir ? std::string(envDataDir) : "",
+        config.dataDir);
+
+    // Helper to read a single-line secret from file
+    auto readSecretFile = [](const std::string& path) -> std::string {
+        std::ifstream ifs(path);
+        if (!ifs.is_open()) return {};
+        std::string secret;
+        std::getline(ifs, secret);
+        // Trim trailing whitespace/newlines
+        while (!secret.empty() && (secret.back() == '\n' ||
+               secret.back() == '\r' || secret.back() == ' ')) {
+            secret.pop_back();
+        }
+        return secret;
+    };
+
+    opensylab::utils::DataDirInfo dataDirInfo;
+
+    if (dataDirOpt) {
+        // Validate the data directory
+        std::string dataDirError;
+        if (!DDM::validateDataDirectory(*dataDirOpt, dataDirError)) {
+            std::cerr << "FEHLER: Datenverzeichnis ungueltig: "
+                      << dataDirError << "\n";
+            return 1;
+        }
+
+        dataDirInfo = DDM::buildPaths(*dataDirOpt, config.backupDir);
+
+        bool isNewDirectory = false;
+        // If no manifest exists, initialize as new data directory
+        if (!DDM::hasManifest(*dataDirOpt)) {
+            std::string initError;
+            if (!DDM::initializeDataDirectory(*dataDirOpt, "ISISlab", initError)) {
+                std::cerr << "FEHLER: Datenverzeichnis konnte nicht initialisiert werden: "
+                          << initError << "\n";
+                return 1;
+            }
+            std::cout << "Neues Datenverzeichnis initialisiert: " << *dataDirOpt << "\n";
+            isNewDirectory = true;
+        } else {
+            // Read and display manifest info
+            auto manifest = DDM::readManifest(*dataDirOpt);
+            if (manifest) {
+                std::cout << "Datenverzeichnis erkannt: " << *dataDirOpt << "\n"
+                          << "  Labor-ID:   " << manifest->labId << "\n"
+                          << "  Labor-Name: " << manifest->labName << "\n"
+                          << "  Erstellt:   " << manifest->createdAt << "\n";
+            }
+            // Update last-accessed timestamp
+            DDM::updateManifest(*dataDirOpt, OPENSYLAB_VERSION);
+        }
+
+        // Rule 7 (01_SECURITY_ARCHITECTURE.md):
+        // If manifest exists from a previous session, but database is missing, NEVER silently create an empty new database.
+        if (!isNewDirectory && DDM::hasManifest(*dataDirOpt) && !opensylab::utils::Config::fileExists(dataDirInfo.databasePath)) {
+            std::cerr << "FEHLER: Datenbankschaden oder fehlende Datei erkannt!\n"
+                      << "  Das Datenverzeichnis (" << *dataDirOpt << ") ist initialisiert, aber die Datenbankdatei\n"
+                      << "  (" << dataDirInfo.databasePath << ") fehlt!\n"
+                      << "  Um Datenverlust zu verhindern, wird keine neue leere Datenbank angelegt.\n"
+                      << "  Bitte stellen Sie die Datenbank aus einer Sicherung wieder her.\n";
+            return 1;
+        }
+
+        // Database integrity check on existing database
+        if (opensylab::utils::Config::fileExists(dataDirInfo.databasePath)) {
+            std::string integrityError;
+            if (!DDM::checkDatabaseIntegrity(dataDirInfo.databasePath, integrityError)) {
+                std::cerr << "FEHLER: Datenbankintegritaetspruefung fehlgeschlagen: "
+                          << integrityError << "\n"
+                          << "  Die beschaedigte Datenbankdatei wird nicht ueberschrieben.\n"
+                          << "  Bitte stellen Sie die Datenbank aus einer Sicherungskopie wieder her.\n";
+                return 1;
+            }
+        }
+
+        // Override dbPath with data directory path
+        config.dbPath = dataDirInfo.databasePath;
+
+        std::cout << "Datenverzeichnis: " << dataDirInfo.rootPath << "\n";
+    } else if (config.dbPath.empty()) {
+        // No data directory AND no explicit --db path:
+        // Fall back to legacy behavior (db in current directory)
         config.dbPath = "opensylab.db";
+        std::cout << "HINWEIS: Kein Datenverzeichnis konfiguriert.\n"
+                  << "  Verwende lokale Datenbank: " << config.dbPath << "\n"
+                  << "  Fuer Produktionsbetrieb: --data-dir D:\\ISISlabData\n";
     }
 
-    std::cout << "Verwende Datenbank: " << config.dbPath << "\n" << std::endl;
+    std::cout << "Verwende Datenbank: " << config.dbPath << "\n";
+
+    // Initialize License Manager
+    opensylab::core::LicenseManager::instance().initialize(dataDirOpt ? dataDirInfo.rootPath : ".");
+    const auto lic = opensylab::core::LicenseManager::instance().getCurrentLicense();
+    std::cout << "[License] " << lic.statusMessage 
+              << (lic.customerName.empty() ? "" : (" — " + lic.customerName)) << "\n" << std::endl;
 
     // ------------------------------------------------------------------
-    // 4. Open database
+    // 4. Resolve audit HMAC key
     // ------------------------------------------------------------------
-    std::shared_ptr<opensylab::db::IDatabase> database;
+    std::string auditHmacKey;
 
-    // Audit HMAC key — must be set before open() to ensure persistent chain.
-    const char* auditKeyEnv = std::getenv("OPENSYLAB_AUDIT_HMAC_KEY");
-    const std::string auditHmacKey = (auditKeyEnv && *auditKeyEnv)
-                                     ? std::string(auditKeyEnv) : "";
+    // Priority 1: Environment variable (check ISISLAB_AUDIT_HMAC_KEY, fallback to OPENSYLAB_AUDIT_HMAC_KEY)
+    const char* auditKeyEnv = std::getenv("ISISLAB_AUDIT_HMAC_KEY");
+    if (!auditKeyEnv || !*auditKeyEnv) {
+        auditKeyEnv = std::getenv("OPENSYLAB_AUDIT_HMAC_KEY");
+    }
+    if (auditKeyEnv && *auditKeyEnv) {
+        auditHmacKey = auditKeyEnv;
+    }
+
+    // Priority 2: Secret file in data directory
+    if (auditHmacKey.empty() && dataDirOpt) {
+        const std::string hmacKeyPath = dataDirInfo.secretsPath +
+#ifdef _WIN32
+            "\\";
+#else
+            "/";
+#endif
+        auditHmacKey = readSecretFile(hmacKeyPath + "audit_hmac.key");
+    }
 
     if (auditHmacKey.empty()) {
-        std::cerr << "FEHLER: OPENSYLAB_AUDIT_HMAC_KEY ist nicht gesetzt.\n"
-                  << "  Setzen Sie: export OPENSYLAB_AUDIT_HMAC_KEY=<sicherer-key-min-32-zeichen>\n"
-                  << "  Generieren mit: openssl rand -hex 32\n";
+        std::cerr << "FEHLER: Audit-HMAC-Schluessel nicht gefunden.\n"
+                  << "  Option 1: ISISLAB_AUDIT_HMAC_KEY (oder OPENSYLAB_AUDIT_HMAC_KEY) setzen\n"
+                  << "  Option 2: Datenverzeichnis mit --data-dir konfigurieren\n";
         return 1;
     }
     if (auditHmacKey.size() < 32) {
-        std::cerr << "FEHLER: OPENSYLAB_AUDIT_HMAC_KEY ist zu kurz (min. 32 Zeichen erforderlich).\n"
-                  << "  Generieren mit: openssl rand -hex 32\n";
+        std::cerr << "FEHLER: Audit-HMAC-Schluessel ist zu kurz (min. 32 Zeichen).\n";
         return 1;
     }
+
+    // ------------------------------------------------------------------
+    // 5. Open database
+    // ------------------------------------------------------------------
+    std::shared_ptr<opensylab::db::IDatabase> database;
 
     if (config.dbBackend == "postgresql") {
         std::cerr << "FEHLER: PostgreSQL-Backend unterstuetzt noch kein Audit-HMAC (geplant fuer v1.1).\n"
@@ -211,7 +365,7 @@ int main(int argc, char* argv[]) {
     database->setAuditHmacKey(auditHmacKey);
 
     if (!database->open()) {
-        std::cerr << "FEHLER: Kann Datenbank nicht öffnen!\n";
+        std::cerr << "FEHLER: Kann Datenbank nicht oeffnen!\n";
         std::cerr << "Details: " << database->getLastError() << std::endl;
         return 1;
     }
@@ -222,6 +376,8 @@ int main(int argc, char* argv[]) {
         database->close();
         return 1;
     }
+
+    database->ensureAdminAccount();
 
     std::cout << "Datenbank erfolgreich initialisiert.\n" << std::endl;
 
@@ -235,6 +391,32 @@ int main(int argc, char* argv[]) {
                       << "  OPENSYLAB_TLS_CERT and OPENSYLAB_TLS_KEY.\n";
             database->close();
             return 1;
+        }
+
+        // Set JWT secret from data directory if not already in env
+        if (dataDirOpt) {
+            const char* jwtEnv = std::getenv("ISISLAB_JWT_SECRET");
+            if (!jwtEnv || !*jwtEnv) jwtEnv = std::getenv("OPENSYLAB_JWT_SECRET");
+            if (!jwtEnv || !*jwtEnv) {
+                const std::string jwtKeyPath = dataDirInfo.secretsPath +
+#ifdef _WIN32
+                    "\\";
+#else
+                    "/";
+#endif
+                const std::string jwtSecret = readSecretFile(jwtKeyPath + "jwt_secret.key");
+                if (!jwtSecret.empty()) {
+#ifdef _WIN32
+                    _putenv_s("ISISLAB_JWT_SECRET", jwtSecret.c_str());
+                    _putenv_s("OPENSYLAB_JWT_SECRET", jwtSecret.c_str());
+                    _putenv_s("JWT_SECRET", jwtSecret.c_str());
+#else
+                    setenv("ISISLAB_JWT_SECRET", jwtSecret.c_str(), 0);
+                    setenv("OPENSYLAB_JWT_SECRET", jwtSecret.c_str(), 0);
+                    setenv("JWT_SECRET", jwtSecret.c_str(), 0);
+#endif
+                }
+            }
         }
 
         std::cout << "API-Server wird auf Port " << config.apiPort
@@ -275,6 +457,10 @@ int main(int argc, char* argv[]) {
     database->close();
     std::cout << "\nDatenbank geschlossen. OpenSylab wurde beendet.\n"
               << std::endl;
+
+    #ifdef _WIN32
+    WSACleanup();
+#endif
 
     return 0;
 }

@@ -20,13 +20,13 @@ public:
    * @brief Status eines Testergebnisses
    */
   enum class Status {
-    PENDING,   // Ausstehend (noch kein Ergebnis)
-    ENTERED,   // Eingegeben (manuell oder automatisch)
-    REVIEWED,  // Überprüft (Teilvalidiert)
-    VALIDATED, // Validiert/Freigegeben
-    RELEASED,  // Für den Befund freigegeben (Reported)
-    REJECTED,  // Abgelehnt (ungültig)
-    REPEATED   // Wiederholung erforderlich
+    PENDING,
+    ENTERED,
+    TECHNICALLY_VALIDATED,
+    CLINICALLY_REVIEWED,
+    FINAL,
+    AMENDED,
+    CANCELLED
   };
 
   /**
@@ -97,6 +97,33 @@ public:
   void setComment(const std::string &comment) { comment_ = comment; }
   void setTestParameter(const std::string &param) { testParameter_ = param; } // deprecated
 
+  int getReferenceIntervalId() const { return referenceIntervalId_; }
+  void setReferenceIntervalId(int id) { referenceIntervalId_ = id; }
+  
+  int getReferenceIntervalVersion() const { return referenceIntervalVersion_; }
+  void setReferenceIntervalVersion(int version) { referenceIntervalVersion_ = version; }
+  
+  const std::string& getResolvedReferenceLabel() const { return resolvedReferenceLabel_; }
+  void setResolvedReferenceLabel(const std::string& label) { resolvedReferenceLabel_ = label; }
+  
+  std::time_t getResolvedAt() const { return resolvedAt_; }
+  void setResolvedAt(std::time_t date) { resolvedAt_ = date; }
+  
+  double getResolvedReferenceMin() const { return resolvedReferenceMin_; }
+  void setResolvedReferenceMin(double val) { resolvedReferenceMin_ = val; }
+  
+  double getResolvedReferenceMax() const { return resolvedReferenceMax_; }
+  void setResolvedReferenceMax(double val) { resolvedReferenceMax_ = val; }
+  
+  std::string getResolvedReferenceText() const { return resolvedReferenceText_; }
+  void setResolvedReferenceText(const std::string& text) { resolvedReferenceText_ = text; }
+  
+  std::string getResolvedReferenceUnit() const { return resolvedReferenceUnit_; }
+  void setResolvedReferenceUnit(const std::string& unit) { resolvedReferenceUnit_ = unit; }
+  
+  std::string getResolvedReferenceType() const { return resolvedReferenceType_; }
+  void setResolvedReferenceType(const std::string& type) { resolvedReferenceType_ = type; }
+
   // Hilfsfunktionen für Status
   std::string getStatusString() const;
   static std::string statusToString(Status status);
@@ -134,6 +161,16 @@ private:
   std::string releasedBy_;     // Freigebender Benutzer
   std::string comment_;        // Kommentar
   std::string testParameter_;   // Deprecated: old test name string
+  
+  int referenceIntervalId_ = -1;
+  int referenceIntervalVersion_ = -1;
+  std::string resolvedReferenceLabel_;
+  std::time_t resolvedAt_ = 0;
+  double resolvedReferenceMin_ = 0.0;
+  double resolvedReferenceMax_ = 0.0;
+  std::string resolvedReferenceText_;
+  std::string resolvedReferenceUnit_;
+  std::string resolvedReferenceType_;
 };
 
 } // namespace core

@@ -1,0 +1,246 @@
+{
+  "$schema": "http://cyclonedx.org/schema/bom-1.5.schema.json",
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "serialNumber": "urn:uuid:f7f1c399-3012-4bbb-8072-a1c331780528",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-10-15T15:25:00Z",
+    "tools": [
+      {
+        "vendor": "ISIS Lab maintainers",
+        "name": "ISIS Lab Supply-Chain Generator",
+        "version": "1.1.0"
+      }
+    ],
+    "authors": [
+      {
+        "name": "ISIS Lab maintainers Engineering",
+        "email": "security@github.com/KamalAsh0ur/isislab"
+      }
+    ],
+    "component": {
+      "type": "application",
+      "name": "ISIS Lab",
+      "version": "1.1.0",
+      "description": "ISO 15189 Clinical Laboratory Information Management System",
+      "purl": "pkg:generic/ISIS Lab/isislab@1.1.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "Proprietary Commercial License (ISIS Lab maintainers) with Upstream Open-Source Exceptions (MIT/Apache-2.0/Public Domain)"
+          }
+        }
+      ]
+    }
+  },
+  "components": [
+    {
+      "type": "library",
+      "name": "sqlite3",
+      "version": "3.45.1",
+      "description": "Self-contained serverless SQL database engine",
+      "purl": "pkg:generic/sqlite/sqlite3@3.45.1",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "name": "Blessing (Public Domain)"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://sqlite.org"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "openssl",
+      "version": "3.2.1",
+      "description": "Robust, commercial-grade cryptographic library for RSA-2048 and SHA-256 HMAC",
+      "purl": "pkg:generic/openssl/openssl@3.2.1",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://www.openssl.org"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "spdlog",
+      "version": "1.13.0",
+      "description": "Fast C++ logging library",
+      "purl": "pkg:github/gabime/spdlog@1.13.0",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "nlohmann-json",
+      "version": "3.11.3",
+      "description": "JSON for Modern C++",
+      "purl": "pkg:github/nlohmann/json@3.11.3",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "jwt-cpp",
+      "version": "0.7.0",
+      "description": "Header-only C++ JSON Web Token library",
+      "purl": "pkg:github/Thalhammer/jwt-cpp@0.7.0",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "cpp-httplib",
+      "version": "0.15.3",
+      "description": "C++ header-only HTTP/HTTPS server and client library",
+      "purl": "pkg:github/yhirose/cpp-httplib@0.15.3",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "framework",
+      "name": "react",
+      "version": "19.2.8",
+      "description": "JavaScript library for user interfaces",
+      "purl": "pkg:npm/react@19.2.8",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "framework",
+      "name": "react-dom",
+      "version": "19.2.8",
+      "description": "React package for working with the DOM",
+      "purl": "pkg:npm/react-dom@19.2.8",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "react-router-dom",
+      "version": "7.15.1",
+      "description": "Declarative routing for React web applications",
+      "purl": "pkg:npm/react-router-dom@7.15.1",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "axios",
+      "version": "1.18.1",
+      "description": "Promise based HTTP client for browser and node.js",
+      "purl": "pkg:npm/axios@1.18.1",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "lucide-react",
+      "version": "1.47.0",
+      "description": "Community-led SVG icon library",
+      "purl": "pkg:npm/lucide-react@1.47.0",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "ISC"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "jspdf",
+      "version": "4.2.1",
+      "description": "Client-side PDF generation library",
+      "purl": "pkg:npm/jspdf@4.2.1",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "tailwindcss",
+      "version": "4.3.0",
+      "description": "Utility-first CSS framework",
+      "purl": "pkg:npm/tailwindcss@4.3.0",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    }
+  ]
+}

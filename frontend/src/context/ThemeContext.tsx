@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect } from 'react';
+import { createContext, useContext, useEffect } from 'react';
 import type { ReactNode } from 'react';
 
 interface ThemeContextType {
@@ -6,42 +6,29 @@ interface ThemeContextType {
   toggleDarkMode: () => void;
 }
 
-const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
+const ThemeContext = createContext<ThemeContextType>({
+  isDarkMode: false,
+  toggleDarkMode: () => {},
+});
 
 export const ThemeProvider = ({ children }: { children: ReactNode }) => {
-  const [isDarkMode, setIsDarkMode] = useState(() => {
-    // Check localStorage for saved preference
-    const saved = localStorage.getItem('opensylab-dark-mode');
-    return saved === 'true';
-  });
-
   useEffect(() => {
-    // Apply dark class to document root
-    if (isDarkMode) {
-      document.documentElement.classList.add('dark');
-    } else {
-      document.documentElement.classList.remove('dark');
+    // Pure White Lighted System: ensure .dark class and legacy storage keys are purged
+    document.documentElement.classList.remove('dark');
+    try {
+      localStorage.removeItem('isislab-dark-mode');
+      localStorage.removeItem('opensylab-dark-mode');
+      localStorage.removeItem('theme');
+    } catch {
+      // Ignore storage errors in restricted contexts
     }
-
-    // Save preference to localStorage
-    localStorage.setItem('opensylab-dark-mode', isDarkMode.toString());
-  }, [isDarkMode]);
-
-  const toggleDarkMode = () => {
-    setIsDarkMode(prev => !prev);
-  };
+  }, []);
 
   return (
-    <ThemeContext.Provider value={{ isDarkMode, toggleDarkMode }}>
+    <ThemeContext.Provider value={{ isDarkMode: false, toggleDarkMode: () => {} }}>
       {children}
     </ThemeContext.Provider>
   );
 };
 
-export const useTheme = () => {
-  const context = useContext(ThemeContext);
-  if (context === undefined) {
-    throw new Error('useTheme must be used within a ThemeProvider');
-  }
-  return context;
-};
+export const useTheme = () => useContext(ThemeContext);

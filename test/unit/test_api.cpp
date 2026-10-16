@@ -4,9 +4,13 @@
  */
 
 #include "api/ApiServer.h"
+#include "auth/JwtAuth.h"
 #include "core/Order.h"
 #include "core/Sample.h"
 #include "core/TestResult.h"
+#include "core/ClinicalInterpretation.h"
+#include "core/ClinicalInterpretationVersion.h"
+#include "core/InterpretationTemplate.h"
 #include "db/Database.h"
 #include "test_macros.h"
 #include <cstdio>
@@ -15,6 +19,7 @@
 #include <memory>
 #include <sstream>
 
+using namespace opensylab;
 using namespace opensylab::api;
 using namespace opensylab::core;
 using namespace opensylab::db;
@@ -61,18 +66,19 @@ bool test_api_SerializeOrderJson() {
 
 bool test_api_SerializeResultJson() {
   TestResult result("R_API_1", 42, "GLU");
+  result.setTestDefinitionId(1);
   result.setValue("1.2");
   result.setUnit("mg/L");
   result.setReferenceLow(1.0);
   result.setReferenceHigh(2.0);
-  result.setStatus(TestResult::Status::VALIDATED);
+  result.setStatus(TestResult::Status::FINAL);
   result.setFlag(result.evaluateFlag());
   result.setMeasuredDate(1700000200);
 
   const std::string json = ApiRouter::resultToJson(result);
   ASSERT_NE(json.find("\"result_id\":\"R_API_1\""), std::string::npos);
-  ASSERT_NE(json.find("\"order_id\":\"42\""), std::string::npos);
-  ASSERT_NE(json.find("\"status\":\"VALIDATED\""), std::string::npos);
+  ASSERT_NE(json.find("\"order_id\":42"), std::string::npos);
+  ASSERT_NE(json.find("\"status\":\"FINAL\""), std::string::npos);
   return true;
 }
 
@@ -306,6 +312,7 @@ bool test_api_ReadResultsReturnsJson() {
   ASSERT_TRUE(createdOrder != nullptr);
 
   TestResult result("R_API_LIST", createdOrder->getId(), "GLU");
+  result.setTestDefinitionId(1);
   result.setValue("1.2");
   result.setUnit("mg/L");
   ASSERT_TRUE(db->createTestResult(result));
@@ -366,6 +373,7 @@ bool test_api_ReadResultByIdAudits() {
   ASSERT_TRUE(createdOrder != nullptr);
 
   TestResult result("R_API_GET", createdOrder->getId(), "GLU");
+  result.setTestDefinitionId(1);
   result.setValue("1.2");
   result.setUnit("mg/L");
   ASSERT_TRUE(db->createTestResult(result));
@@ -968,6 +976,7 @@ bool test_api_UpdateResultValidateRequiresAdmin() {
   auto createdOrder = db->getOrderByOrderId("O_RVAL");
   ASSERT_TRUE(createdOrder != nullptr);
   TestResult result("R_RVAL", createdOrder->getId(), "GLU");
+  result.setTestDefinitionId(1);
   result.setValue("1.0");
   result.setUnit("mg/L");
   result.setStatus(TestResult::Status::ENTERED); // ENTERED -> VALIDATED legal
@@ -1033,10 +1042,11 @@ bool test_api_DeleteResultRejectedIsIdempotent() {
   auto createdOrder = db->getOrderByOrderId("O_RREJ");
   ASSERT_TRUE(createdOrder != nullptr);
   TestResult result("R_RREJ", createdOrder->getId(), "GLU");
+  result.setTestDefinitionId(1);
   result.setValue("1.0");
   result.setUnit("mg/L");
   ASSERT_TRUE(db->createTestResult(result));
-  ASSERT_TRUE(forceResultStatus(*db, "R_RREJ", TestResult::Status::REJECTED));
+  ASSERT_TRUE(forceResultStatus(*db, "R_RREJ", TestResult::Status::CANCELLED));
 
   ApiRouter router(db);
   ApiRequest req;
@@ -1067,10 +1077,11 @@ bool test_api_DeleteResultValidatedBlocked() {
   auto createdOrder = db->getOrderByOrderId("O_RVALDEL");
   ASSERT_TRUE(createdOrder != nullptr);
   TestResult result("R_RVALDEL", createdOrder->getId(), "GLU");
+  result.setTestDefinitionId(1);
   result.setValue("1.0");
   result.setUnit("mg/L");
   ASSERT_TRUE(db->createTestResult(result));
-  ASSERT_TRUE(forceResultStatus(*db, "R_RVALDEL", TestResult::Status::VALIDATED));
+  ASSERT_TRUE(forceResultStatus(*db, "R_RVALDEL", TestResult::Status::FINAL));
 
   ApiRouter router(db);
   ApiRequest req;
@@ -1080,6 +1091,443 @@ bool test_api_DeleteResultValidatedBlocked() {
 
   ApiResponse res = router.handleRequest(req);
   ASSERT_EQ(res.status, 409);
+
+  db->close();
+  std::remove(dbPath.c_str());
+  return true;
+}
+
+bool test_api_DurableTokenBlacklistSurvivesRestart() {
+  std::string dbPath = uniqueDbPath();
+  auto db = std::make_shared<Database>(dbPath);
+  ASSERT_TRUE(db->open());
+  ASSERT_TRUE(db->initializeSchema());
+
+  auto admin = db->getUserByUsername("admin");
+  ASSERT_NOT_NULL(admin);
+  admin->setMustChangePassword(false);
+  ASSERT_TRUE(db->updateUser(*admin));
+
+  auth::JwtAuth::JwtConfig jwtConfig;
+  jwtConfig.secret = "0123456789abcdef0123456789abcdef";
+  jwtConfig.expirationMinutes = 60;
+  jwtConfig.issuer = "opensylab";
+  auth::JwtAuth jwtAuth(jwtConfig);
+
+  const std::string token = jwtAuth.generateToken(admin->getId(), admin->getUsername(), "ADMIN");
+  ASSERT_FALSE(token.empty());
+
+  // 1. Initial request with token should succeed
+  {
+    ApiRouter router(db);
+    ApiRequest req;
+    req.method = "GET";
+    req.path = "/api/v1/samples";
+    req.headers["authorization"] = "Bearer " + token;
+
+    ApiResponse res = router.handleRequest(req);
+    ASSERT_EQ(res.status, 200);
+  }
+
+  // 2. Persist token to durable blacklisted_tokens table
+  ASSERT_TRUE(db->persistBlacklistedToken(token, std::time(nullptr) + 3600));
+
+  // 3. New router instance (simulating process restart) must reject the token
+  {
+    ApiRouter newRouter(db);
+    ApiRequest req;
+    req.method = "GET";
+    req.path = "/api/v1/samples";
+    req.headers["authorization"] = "Bearer " + token;
+
+    ApiResponse res = newRouter.handleRequest(req);
+    ASSERT_EQ(res.status, 401);
+  }
+
+  db->close();
+  std::remove(dbPath.c_str());
+  return true;
+}
+
+bool test_api_MustChangePasswordBlocksApi() {
+  std::string dbPath = uniqueDbPath();
+  auto db = std::make_shared<Database>(dbPath);
+  ASSERT_TRUE(db->open());
+  ASSERT_TRUE(db->initializeSchema());
+
+  User user("force_pwd_user", User::hashPassword("oldpassword123"), User::Role::OPERATOR);
+  user.setMustChangePassword(true);
+  ASSERT_TRUE(db->createUser(user));
+
+  auto stored = db->getUserByUsername("force_pwd_user");
+  ASSERT_NOT_NULL(stored);
+  ASSERT_TRUE(stored->mustChangePassword());
+
+  auth::JwtAuth::JwtConfig jwtConfig;
+  jwtConfig.secret = "0123456789abcdef0123456789abcdef";
+  jwtConfig.expirationMinutes = 60;
+  jwtConfig.issuer = "opensylab";
+  auth::JwtAuth jwtAuth(jwtConfig);
+
+  const std::string token = jwtAuth.generateToken(stored->getId(), stored->getUsername(), "OPERATOR");
+
+  ApiRouter router(db);
+
+  // 1. Calling non-password-change endpoint GET /api/v1/samples should return 403
+  {
+    ApiRequest req;
+    req.method = "GET";
+    req.path = "/api/v1/samples";
+    req.headers["authorization"] = "Bearer " + token;
+
+    ApiResponse res = router.handleRequest(req);
+    ASSERT_EQ(res.status, 403);
+    ASSERT_NE(res.body.find("password_change_required"), std::string::npos);
+  }
+
+  // 2. Changing password via PUT /api/v1/users/me/password should NOT be blocked by 403 password_change_required
+  {
+    ApiRequest req;
+    req.method = "PUT";
+    req.path = "/api/v1/users/me/password";
+    req.headers["authorization"] = "Bearer " + token;
+    req.headers["content-type"] = "application/json";
+    req.body = "{\"current_password\":\"oldpassword123\",\"new_password\":\"NewStrongPassword456!\"}";
+
+    ApiResponse res = router.handleRequest(req);
+    ASSERT_NE(res.status, 403);
+  }
+
+  db->close();
+  std::remove(dbPath.c_str());
+  return true;
+}
+
+bool test_api_ClinicalInterpretation_DraftWorkflow() {
+  std::string dbPath = uniqueDbPath();
+  auto db = std::make_shared<Database>(dbPath);
+  ASSERT_TRUE(db->open());
+  ASSERT_TRUE(db->initializeSchema());
+
+  // Create technician user (no signing authority)
+  core::User tech("tech_api", "TechPass123!", core::User::Role::OPERATOR);
+  tech.setFullName("Lab Tech Nour");
+  ASSERT_TRUE(db->createUser(tech, "admin"));
+  auto storedTech = db->getUserByUsername("tech_api");
+  ASSERT_NOT_NULL(storedTech);
+
+  // Create sample and order
+  core::Sample sample("S_INTERP_1", "P_100");
+  ASSERT_TRUE(db->createSample(sample));
+  core::Order order("O_INTERP_1", "S_INTERP_1", "CBC");
+  ASSERT_TRUE(db->createOrder(order));
+  auto createdOrder = db->getOrderByOrderId("O_INTERP_1");
+  ASSERT_NOT_NULL(createdOrder);
+
+  auth::JwtAuth::JwtConfig jwtConfig;
+  jwtConfig.secret = "0123456789abcdef0123456789abcdef";
+  jwtConfig.expirationMinutes = 60;
+  jwtConfig.issuer = "opensylab";
+  auth::JwtAuth jwtAuth(jwtConfig);
+
+  std::string techToken = jwtAuth.generateToken(storedTech->getId(), storedTech->getUsername(), "OPERATOR");
+  ApiRouter router(db);
+
+  // 1. Get before creation returns 200 with data null
+  {
+    ApiRequest req;
+    req.method = "GET";
+    req.path = "/api/v1/orders/" + std::to_string(createdOrder->getId()) + "/interpretation";
+    req.headers["authorization"] = "Bearer " + techToken;
+    ApiResponse res = router.handleRequest(req);
+    ASSERT_EQ(res.status, 200);
+    ASSERT_NE(res.body.find("\"data\":null"), std::string::npos);
+  }
+
+  // 2. Technician saves a draft
+  {
+    ApiRequest req;
+    req.method = "POST";
+    req.path = "/api/v1/orders/" + std::to_string(createdOrder->getId()) + "/interpretation/draft";
+    req.headers["authorization"] = "Bearer " + techToken;
+    req.headers["content-type"] = "application/json";
+    req.body = "{\"summary_text_en\":\"Mild microcytic anemia\",\"summary_text_ar\":\"فقر دم خفيف\",\"recommendations_en\":\"Check serum ferritin\",\"recommendations_ar\":\"فحص مخزون الحديد\"}";
+    ApiResponse res = router.handleRequest(req);
+    ASSERT_EQ(res.status, 200);
+    ASSERT_NE(res.body.find("\"status\":\"DRAFT\""), std::string::npos);
+    ASSERT_NE(res.body.find("\"version_number\":1"), std::string::npos);
+  }
+
+  // 3. Technician fetches the interpretation and sees version 1
+  {
+    ApiRequest req;
+    req.method = "GET";
+    req.path = "/api/v1/orders/" + std::to_string(createdOrder->getId()) + "/interpretation";
+    req.headers["authorization"] = "Bearer " + techToken;
+    ApiResponse res = router.handleRequest(req);
+    ASSERT_EQ(res.status, 200);
+    ASSERT_NE(res.body.find("\"version_number\":1"), std::string::npos);
+    ASSERT_NE(res.body.find("فقر دم خفيف"), std::string::npos);
+  }
+
+  // 4. Save second draft version
+  {
+    ApiRequest req;
+    req.method = "POST";
+    req.path = "/api/v1/orders/" + std::to_string(createdOrder->getId()) + "/interpretation/draft";
+    req.headers["authorization"] = "Bearer " + techToken;
+    req.headers["content-type"] = "application/json";
+    req.body = "{\"summary_text_en\":\"Updated anemia note\",\"summary_text_ar\":\"ملاحظة محدثة\"}";
+    ApiResponse res = router.handleRequest(req);
+    ASSERT_EQ(res.status, 200);
+    ASSERT_NE(res.body.find("\"current_version\":2"), std::string::npos);
+  }
+
+  db->close();
+  std::remove(dbPath.c_str());
+  return true;
+}
+
+bool test_api_ClinicalInterpretation_SigningAuthorityEnforced() {
+  std::string dbPath = uniqueDbPath();
+  auto db = std::make_shared<Database>(dbPath);
+  ASSERT_TRUE(db->open());
+  ASSERT_TRUE(db->initializeSchema());
+
+  // Technician (no signing rights)
+  core::User tech("tech_unauth", "Pass1234!", core::User::Role::OPERATOR);
+  tech.setCanSignClinicalReports(false);
+  ASSERT_TRUE(db->createUser(tech, "admin"));
+  auto storedTech = db->getUserByUsername("tech_unauth");
+  ASSERT_NOT_NULL(storedTech);
+
+  // Doctor (clinical authority + title)
+  core::User doc("dr_tarek", "DocPass123!", core::User::Role::OPERATOR);
+  doc.setFullName("Dr. Tarek Hegazi");
+  doc.setCanSignClinicalReports(true);
+  doc.setClinicalTitle("Consultant Clinical Pathologist");
+  ASSERT_TRUE(db->createUser(doc, "admin"));
+  auto storedDoc = db->getUserByUsername("dr_tarek");
+  ASSERT_NOT_NULL(storedDoc);
+
+  // Order
+  core::Sample sample("S_SIGN_1", "P_200");
+  ASSERT_TRUE(db->createSample(sample));
+  core::Order order("O_SIGN_1", "S_SIGN_1", "LFT");
+  ASSERT_TRUE(db->createOrder(order));
+  auto createdOrder = db->getOrderByOrderId("O_SIGN_1");
+  ASSERT_NOT_NULL(createdOrder);
+
+  auth::JwtAuth::JwtConfig jwtConfig;
+  jwtConfig.secret = "0123456789abcdef0123456789abcdef";
+  jwtConfig.expirationMinutes = 60;
+  jwtConfig.issuer = "opensylab";
+  auth::JwtAuth jwtAuth(jwtConfig);
+
+  std::string techToken = jwtAuth.generateToken(storedTech->getId(), storedTech->getUsername(), "OPERATOR");
+  std::string docToken = jwtAuth.generateToken(storedDoc->getId(), storedDoc->getUsername(), "OPERATOR");
+  ApiRouter router(db);
+
+  // Save a draft first
+  {
+    ApiRequest req;
+    req.method = "POST";
+    req.path = "/api/v1/orders/" + std::to_string(createdOrder->getId()) + "/interpretation/draft";
+    req.headers["authorization"] = "Bearer " + techToken;
+    req.headers["content-type"] = "application/json";
+    req.body = "{\"summary_text_en\":\"Elevated ALT/AST\",\"summary_text_ar\":\"ارتفاع إنزيمات الكبد\"}";
+    ApiResponse res = router.handleRequest(req);
+    ASSERT_EQ(res.status, 200);
+  }
+
+  // 1. Technician tries to Sign & Finalize -> Must be 403 Forbidden
+  {
+    ApiRequest req;
+    req.method = "POST";
+    req.path = "/api/v1/orders/" + std::to_string(createdOrder->getId()) + "/interpretation/sign";
+    req.headers["authorization"] = "Bearer " + techToken;
+    req.headers["content-type"] = "application/json";
+    req.body = "{}";
+    ApiResponse res = router.handleRequest(req);
+    ASSERT_EQ(res.status, 403);
+    ASSERT_NE(res.body.find("clinical report signing authority"), std::string::npos);
+  }
+
+  // 2. Doctor signs & finalizes -> 200 OK
+  {
+    ApiRequest req;
+    req.method = "POST";
+    req.path = "/api/v1/orders/" + std::to_string(createdOrder->getId()) + "/interpretation/sign";
+    req.headers["authorization"] = "Bearer " + docToken;
+    req.headers["content-type"] = "application/json";
+    req.body = "{\"summary_text_en\":\"Marked transaminitis suggesting acute hepatocellular injury\",\"summary_text_ar\":\"ارتفاع ملحوظ يشير إلى التهاب كبدي حاد\"}";
+    ApiResponse res = router.handleRequest(req);
+    ASSERT_EQ(res.status, 200);
+    ASSERT_NE(res.body.find("\"status\":\"FINAL_SIGNED\""), std::string::npos);
+    ASSERT_NE(res.body.find("Consultant Clinical Pathologist"), std::string::npos);
+  }
+
+  // 3. Attempting to modify draft after finalization -> 409 Conflict
+  {
+    ApiRequest req;
+    req.method = "POST";
+    req.path = "/api/v1/orders/" + std::to_string(createdOrder->getId()) + "/interpretation/draft";
+    req.headers["authorization"] = "Bearer " + techToken;
+    req.headers["content-type"] = "application/json";
+    req.body = "{\"summary_text_en\":\"Try to edit finalized draft\"}";
+    ApiResponse res = router.handleRequest(req);
+    ASSERT_EQ(res.status, 409);
+    ASSERT_NE(res.body.find("interpretation_finalized"), std::string::npos);
+  }
+
+  db->close();
+  std::remove(dbPath.c_str());
+  return true;
+}
+
+bool test_api_ClinicalInterpretation_AmendmentWorkflow() {
+  std::string dbPath = uniqueDbPath();
+  auto db = std::make_shared<Database>(dbPath);
+  ASSERT_TRUE(db->open());
+  ASSERT_TRUE(db->initializeSchema());
+
+  // Doctor
+  core::User doc("dr_karim", "DocPass123!", core::User::Role::OPERATOR);
+  doc.setFullName("Dr. Karim Mostafa");
+  doc.setCanSignClinicalReports(true);
+  doc.setClinicalTitle("Head of Hematology & Diagnostics");
+  ASSERT_TRUE(db->createUser(doc, "admin"));
+  auto storedDoc = db->getUserByUsername("dr_karim");
+  ASSERT_NOT_NULL(storedDoc);
+
+  core::Sample sample("S_AMEND_1", "P_300");
+  ASSERT_TRUE(db->createSample(sample));
+  core::Order order("O_AMEND_1", "S_AMEND_1", "COAG");
+  ASSERT_TRUE(db->createOrder(order));
+  auto createdOrder = db->getOrderByOrderId("O_AMEND_1");
+  ASSERT_NOT_NULL(createdOrder);
+
+  auth::JwtAuth::JwtConfig jwtConfig;
+  jwtConfig.secret = "0123456789abcdef0123456789abcdef";
+  jwtConfig.expirationMinutes = 60;
+  jwtConfig.issuer = "opensylab";
+  auth::JwtAuth jwtAuth(jwtConfig);
+
+  std::string docToken = jwtAuth.generateToken(storedDoc->getId(), storedDoc->getUsername(), "OPERATOR");
+  ApiRouter router(db);
+
+  // Sign & finalize initial report
+  {
+    ApiRequest req;
+    req.method = "POST";
+    req.path = "/api/v1/orders/" + std::to_string(createdOrder->getId()) + "/interpretation/sign";
+    req.headers["authorization"] = "Bearer " + docToken;
+    req.headers["content-type"] = "application/json";
+    req.body = "{\"summary_text_en\":\"Initial normal coagulation screen\",\"summary_text_ar\":\"نتائج تجلط طبيعية مبدئية\"}";
+    ApiResponse res = router.handleRequest(req);
+    ASSERT_EQ(res.status, 200);
+  }
+
+  // 1. Amendment without amendment_reason -> 400 Bad Request (ISO 15189:2022 clause 7.4.1.8)
+  {
+    ApiRequest req;
+    req.method = "POST";
+    req.path = "/api/v1/orders/" + std::to_string(createdOrder->getId()) + "/interpretation/amendments";
+    req.headers["authorization"] = "Bearer " + docToken;
+    req.headers["content-type"] = "application/json";
+    req.body = "{\"summary_text_en\":\"Attempt amend without reason\"}";
+    ApiResponse res = router.handleRequest(req);
+    ASSERT_EQ(res.status, 400);
+    ASSERT_NE(res.body.find("Missing amendment reason"), std::string::npos);
+  }
+
+  // 2. Amendment with non-empty reason -> 200 OK
+  {
+    ApiRequest req;
+    req.method = "POST";
+    req.path = "/api/v1/orders/" + std::to_string(createdOrder->getId()) + "/interpretation/amendments";
+    req.headers["authorization"] = "Bearer " + docToken;
+    req.headers["content-type"] = "application/json";
+    req.body = "{\"summary_text_en\":\"Prolonged PT/INR detected on re-run with heparin neutralizer\",\"summary_text_ar\":\"استطالة في زمن البروثرومبين بعد إعادة الفحص\",\"amendment_reason\":\"Patient history of therapeutic anticoagulation reported post-initial release.\"}";
+    ApiResponse res = router.handleRequest(req);
+    ASSERT_EQ(res.status, 200);
+    ASSERT_NE(res.body.find("\"status\":\"AMENDED\""), std::string::npos);
+    ASSERT_NE(res.body.find("\"version_number\":2"), std::string::npos);
+    ASSERT_NE(res.body.find("Patient history of therapeutic anticoagulation"), std::string::npos);
+  }
+
+  db->close();
+  std::remove(dbPath.c_str());
+  return true;
+}
+
+bool test_api_ClinicalTemplates_CrudAndGovernance() {
+  std::string dbPath = uniqueDbPath();
+  auto db = std::make_shared<Database>(dbPath);
+  ASSERT_TRUE(db->open());
+  ASSERT_TRUE(db->initializeSchema());
+
+  auto admin = db->getUserByUsername("admin");
+  ASSERT_NOT_NULL(admin);
+  admin->setMustChangePassword(false);
+  ASSERT_TRUE(db->updateUser(*admin, "admin"));
+
+  auth::JwtAuth::JwtConfig jwtConfig;
+  jwtConfig.secret = "0123456789abcdef0123456789abcdef";
+  jwtConfig.expirationMinutes = 60;
+  jwtConfig.issuer = "opensylab";
+  auth::JwtAuth jwtAuth(jwtConfig);
+
+  std::string adminToken = jwtAuth.generateToken(admin->getId(), admin->getUsername(), "ADMIN");
+  ApiRouter router(db);
+
+  // 1. List pre-seeded templates
+  {
+    ApiRequest req;
+    req.method = "GET";
+    req.path = "/api/v1/clinical/templates";
+    req.headers["authorization"] = "Bearer " + adminToken;
+    ApiResponse res = router.handleRequest(req);
+    ASSERT_EQ(res.status, 200);
+    ASSERT_NE(res.body.find("CBC_MICRO_ANEMIA"), std::string::npos);
+  }
+
+  // 2. Reject approved template without clinical reference (ISO 15189:2022)
+  {
+    ApiRequest req;
+    req.method = "POST";
+    req.path = "/api/v1/clinical/templates";
+    req.headers["authorization"] = "Bearer " + adminToken;
+    req.headers["content-type"] = "application/json";
+    req.body = "{\"code\":\"TMPL-TEST-UNREF\",\"discipline\":\"BIOCHEMISTRY\",\"title_en\":\"Test Template\",\"status\":\"APPROVED\",\"reviewed_by_clinician\":\"Dr. Test\"}";
+    ApiResponse res = router.handleRequest(req);
+    ASSERT_EQ(res.status, 400);
+    ASSERT_NE(res.body.find("Clinical governance validation failed"), std::string::npos);
+  }
+
+  // 3. Create approved template with valid reference
+  {
+    ApiRequest req;
+    req.method = "POST";
+    req.path = "/api/v1/clinical/templates";
+    req.headers["authorization"] = "Bearer " + adminToken;
+    req.headers["content-type"] = "application/json";
+    req.body = "{\"code\":\"TMPL-TEST-OK\",\"discipline\":\"ENDOCRINOLOGY\",\"title_en\":\"Thyroid Screening\",\"title_ar\":\"فحص الغدة الدرقية\",\"template_en\":\"Normal TSH/FT4\",\"template_ar\":\"فحوصات الغدة طبيعية\",\"clinical_reference\":\"ATA Guidelines 2022\",\"reviewed_by_clinician\":\"Prof. Dr. Sameh\",\"status\":\"APPROVED\"}";
+    ApiResponse res = router.handleRequest(req);
+    ASSERT_EQ(res.status, 201);
+    ASSERT_NE(res.body.find("TMPL-TEST-OK"), std::string::npos);
+  }
+
+  // 4. Get created template
+  {
+    ApiRequest req;
+    req.method = "GET";
+    req.path = "/api/v1/clinical/templates/TMPL-TEST-OK";
+    req.headers["authorization"] = "Bearer " + adminToken;
+    ApiResponse res = router.handleRequest(req);
+    ASSERT_EQ(res.status, 200);
+    ASSERT_NE(res.body.find("ATA Guidelines 2022"), std::string::npos);
+  }
 
   db->close();
   std::remove(dbPath.c_str());
@@ -1142,4 +1590,16 @@ void registerApiTests() {
                test_api_DeleteResultRejectedIsIdempotent);
   registerTest("Api::DeleteResultValidatedBlocked",
                test_api_DeleteResultValidatedBlocked);
+  registerTest("Api::DurableTokenBlacklistSurvivesRestart",
+               test_api_DurableTokenBlacklistSurvivesRestart);
+  registerTest("Api::MustChangePasswordBlocksApi",
+               test_api_MustChangePasswordBlocksApi);
+  registerTest("Api::ClinicalInterpretation_DraftWorkflow",
+               test_api_ClinicalInterpretation_DraftWorkflow);
+  registerTest("Api::ClinicalInterpretation_SigningAuthorityEnforced",
+               test_api_ClinicalInterpretation_SigningAuthorityEnforced);
+  registerTest("Api::ClinicalInterpretation_AmendmentWorkflow",
+               test_api_ClinicalInterpretation_AmendmentWorkflow);
+  registerTest("Api::ClinicalTemplates_CrudAndGovernance",
+               test_api_ClinicalTemplates_CrudAndGovernance);
 }

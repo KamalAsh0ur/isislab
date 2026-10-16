@@ -46,6 +46,10 @@ public:
   const std::string &getFullName() const { return fullName_; }
   const std::string &getEmail() const { return email_; }
 
+  bool canSignClinicalReports() const { return canSignClinicalReports_; }
+  const std::string &getClinicalTitle() const { return clinicalTitle_; }
+  const std::string &getAvatar() const { return avatar_; }
+
   // Setter
   void setId(int id) { id_ = id; }
   void setUsername(const std::string &username) { username_ = username; }
@@ -61,6 +65,9 @@ public:
   void setCreatedDate(std::time_t created) { createdDate_ = created; }
   void setFullName(const std::string &name) { fullName_ = name; }
   void setEmail(const std::string &email) { email_ = email; }
+  void setCanSignClinicalReports(bool canSign) { canSignClinicalReports_ = canSign; }
+  void setClinicalTitle(const std::string &title) { clinicalTitle_ = title; }
+  void setAvatar(const std::string &avatar) { avatar_ = avatar; }
 
   // Passwort-Funktionen
   static std::string hashPassword(const std::string &password);
@@ -87,6 +94,9 @@ private:
   std::time_t createdDate_;
   std::string fullName_;
   std::string email_;
+  bool canSignClinicalReports_ = false;
+  std::string clinicalTitle_;
+  std::string avatar_;
 };
 
 } // namespace core

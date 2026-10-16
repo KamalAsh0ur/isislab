@@ -10,11 +10,21 @@ import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { ErrorBanner } from '../components/common/ErrorBanner';
 import { StatusBadge } from '../components/common/StatusBadge';
 import { DeleteConfirmDialog } from '../components/common/DeleteConfirmDialog';
+import { Avatar } from '../components/common/Avatar';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../hooks/useToast';
+import { useTranslation } from '../i18n';
+
+const ROLE_DESCRIPTIONS: Record<UserRole, string> = {
+  ADMIN: 'Full administrative access: user accounts, system configuration, RBAC, and ISO 15189 audit trail.',
+  OPERATOR: 'Laboratory personnel access: specimen accession, test requisitions, result entry, and validation.',
+  VIEWER: 'Read-only inquiry access: browse samples, patients, orders, and generated reports.',
+  CUSTOM: 'Custom access permissions configured according to specific laboratory protocols.',
+};
 
 export const Users = () => {
-  useDocumentTitle({ module: 'User Management' });
+  const { t } = useTranslation();
+  useDocumentTitle({ module: t('users.management') });
   const { user: currentUser } = useAuth();
   const toast = useToast();
   const [userToDelete, setUserToDelete] = useState<User | null>(null);
@@ -34,7 +44,7 @@ export const Users = () => {
         const data = await getUsers();
         if (!cancelled) setUsers(data);
       } catch (err: unknown) {
-        if (!cancelled) setError((err && typeof err === 'object' && 'response' in err ? (err as {response?: {data?: {error?: {message?: string}}}}).response?.data?.error?.message : undefined) || 'Failed to load users');
+        if (!cancelled) setError((err && typeof err === 'object' && 'response' in err ? (err as {response?: {data?: {error?: {message?: string}}}}).response?.data?.error?.message : undefined) || t('common.failedToLoadItems'));
         console.error(err);
       } finally {
         if (!cancelled) setLoading(false);
@@ -50,11 +60,24 @@ export const Users = () => {
       const data = await getUsers();
       setUsers(data);
     } catch (err: unknown) {
-      setError((err && typeof err === 'object' && 'response' in err ? (err as {response?: {data?: {error?: {message?: string}}}}).response?.data?.error?.message : undefined) || 'Failed to load users');
+      setError((err && typeof err === 'object' && 'response' in err ? (err as {response?: {data?: {error?: {message?: string}}}}).response?.data?.error?.message : undefined) || t('common.failedToLoadItems'));
       console.error(err);
     } finally {
       setLoading(false);
     }
+  };
+
+  const extractApiError = (err: unknown, defaultMessage: string): string => {
+    if (err && typeof err === 'object' && 'response' in err) {
+      const errorData = (err as { response?: { data?: { error?: { message?: string; hint?: string } } } })?.response?.data?.error;
+      if (errorData) {
+        if (errorData.message && errorData.hint) {
+          return `${errorData.message}: ${errorData.hint}`;
+        }
+        return errorData.message || errorData.hint || defaultMessage;
+      }
+    }
+    return err instanceof Error ? err.message : defaultMessage;
   };
 
   const handleCreateUser = async (payload: CreateUserPayload | UpdateUserPayload) => {
@@ -62,8 +85,9 @@ export const Users = () => {
       await createUser(payload as CreateUserPayload);
       await fetchUsers();
       setIsCreateModalOpen(false);
+      toast.success(t('users.userCreatedSuccess') || 'User account created successfully');
     } catch (err: unknown) {
-      throw new Error((err && typeof err === 'object' && 'response' in err ? (err as {response?: {data?: {error?: {message?: string}}}}).response?.data?.error?.message : undefined) || 'Failed to create user');
+      throw new Error(extractApiError(err, t('common.failedToSave')));
     }
   };
 
@@ -72,8 +96,9 @@ export const Users = () => {
       await updateUser(userId, payload as UpdateUserPayload);
       await fetchUsers();
       setEditingUser(null);
+      toast.success(t('users.userUpdatedSuccess') || 'User account updated successfully');
     } catch (err: unknown) {
-      throw new Error((err && typeof err === 'object' && 'response' in err ? (err as {response?: {data?: {error?: {message?: string}}}}).response?.data?.error?.message : undefined) || 'Failed to update user');
+      throw new Error(extractApiError(err, t('common.failedToSave')));
     }
   };
 
@@ -95,8 +120,8 @@ export const Users = () => {
       <Layout>
         <div className="flex items-center justify-center h-64">
           <div className="text-center">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
-            <p className="mt-4 text-gray-600">Loading users...</p>
+            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-teal-600 mx-auto"></div>
+            <p className="mt-4 text-gray-600">{t('users.loadingUsers')}</p>
           </div>
         </div>
       </Layout>
@@ -106,90 +131,107 @@ export const Users = () => {
   return (
     <Layout>
       <div className="space-y-6">
-        <div className="flex justify-between items-center">
+        <div className="flex flex-wrap justify-between items-center gap-3">
           <div>
-            <h2 className="text-3xl font-bold text-gray-900">User Management</h2>
-            <p className="text-gray-600 mt-1">Manage system users and their roles</p>
+            <h2 className="text-2xl md:text-3xl font-bold text-gray-900">{t('users.management')}</h2>
+            <p className="text-gray-600 mt-1">{t('users.manageSubtitle')}</p>
           </div>
           {isAdmin && (
-            <Button onClick={() => setIsCreateModalOpen(true)}>
-              + Create User
+            <Button variant="primary" onClick={() => setIsCreateModalOpen(true)}>
+              + {t('users.createUser')}
             </Button>
           )}
         </div>
 
         <ErrorBanner message={error || null} />
 
-        <Card title={`Users (${users.length})`}>
+        <Card noPadding>
           <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-gray-200">
-              <thead>
+            <table className="min-w-full divide-y divide-slate-200">
+              <thead className="bg-slate-50/80 border-b border-slate-200">
                 <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Username
+                  <th className="px-6 py-3.5 text-start text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                    {t('users.username')}
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Full Name
+                  <th className="px-6 py-3.5 text-start text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                    {t('users.fullName')}
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Email
+                  <th className="px-6 py-3.5 text-start text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                    {t('users.email')}
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Role
+                  <th className="px-6 py-3.5 text-start text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                    {t('users.role')}
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Status
+                  <th className="px-6 py-3.5 text-start text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                    {t('common.status')}
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Last Login
+                  <th className="px-6 py-3.5 text-start text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                    {t('users.lastLogin')}
                   </th>
-                  <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Actions
+                  <th className="px-6 py-3.5 text-end text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                    {t('common.actions')}
                   </th>
                 </tr>
               </thead>
-              <tbody className="bg-white divide-y divide-gray-200">
-                {users.map((user) => (
-                  <tr key={user.id} className="hover:bg-gray-50">
-                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
-                      {user.username}
+              <tbody className="bg-white divide-y divide-slate-100">
+                {users.map((user, idx) => (
+                  <tr key={user.id} className={`hover:bg-slate-50/60 transition-colors ${idx % 2 === 1 ? 'bg-slate-50/30' : ''}`}>
+                    <td className="px-6 py-3.5 whitespace-nowrap text-sm font-semibold text-slate-900 border-b border-slate-100">
+                      <div className="flex items-center gap-3">
+                        <Avatar
+                          src={user.avatar}
+                          name={user.full_name || user.username}
+                          size="sm"
+                        />
+                        <span className="font-mono">{user.username}</span>
+                      </div>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
+                    <td className="px-6 py-3.5 whitespace-nowrap text-sm font-medium text-slate-800 border-b border-slate-100">
                       {user.full_name || '-'}
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
+                    <td className="px-6 py-3.5 whitespace-nowrap text-sm text-slate-600 border-b border-slate-100">
                       {user.email || '-'}
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <StatusBadge colorClass={ROLE_COLORS[user.role]}>
-                        {USER_ROLES[user.role]}
+                    <td className="px-6 py-3.5 whitespace-nowrap border-b border-slate-100">
+                      <StatusBadge colorClass={ROLE_COLORS[user.role] || 'bg-gray-100 text-gray-800'}>
+                        {USER_ROLES[user.role] || user.role}
                       </StatusBadge>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <StatusBadge colorClass={user.active ? 'bg-green-100 text-green-800 border-green-200' : 'bg-gray-100 text-gray-800 border-gray-300'}>
-                        {user.active ? 'Active' : 'Inactive'}
-                      </StatusBadge>
+                    <td className="px-6 py-3.5 whitespace-nowrap border-b border-slate-100">
+                      <div className="flex items-center gap-1.5">
+                        <StatusBadge colorClass={user.active ? 'bg-green-100 text-green-800 border-green-200' : 'bg-gray-100 text-gray-800 border-gray-300'}>
+                          {user.active ? t('common.active') : t('common.inactive')}
+                        </StatusBadge>
+                        {user.must_change_password && (
+                          <span
+                            className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-300 shadow-xs"
+                            title={t('users.passwordChangeTooltip')}
+                          >
+                            🔒 {t('users.mustChangePassword')}
+                          </span>
+                        )}
+                      </div>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      {user.last_login ? new Date(user.last_login * 1000).toLocaleDateString() : 'Never'}
+                    <td className="px-6 py-3.5 whitespace-nowrap text-sm font-mono text-slate-600 border-b border-slate-100">
+                      {user.last_login ? new Date(user.last_login * 1000).toLocaleDateString() : t('common.never')}
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-2">
+                    <td className="px-6 py-3.5 whitespace-nowrap text-end text-sm font-medium gap-2 border-b border-slate-100">
                       {isAdmin && (
-                        <>
+                        <div className="inline-flex items-center gap-3">
                           <button
                             onClick={() => setEditingUser(user)}
-                            className="text-blue-600 hover:text-blue-900"
+                            className="text-blue-600 hover:text-blue-900 font-semibold transition-colors"
                           >
-                            Edit
+                            {t('common.edit')}
                           </button>
                           <button
                             onClick={() => setUserToDelete(user)}
                             disabled={deletingUserId === user.id}
-                            className="text-red-600 hover:text-red-900 disabled:opacity-50 disabled:cursor-not-allowed"
+                            className="text-red-600 hover:text-red-900 font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                           >
-                            {deletingUserId === user.id ? 'Deleting...' : 'Delete'}
+                            {deletingUserId === user.id ? t('common.deleting') : t('common.delete')}
                           </button>
-                        </>
+                        </div>
                       )}
                     </td>
                   </tr>
@@ -219,11 +261,11 @@ export const Users = () => {
         isOpen={userToDelete !== null}
         onClose={() => setUserToDelete(null)}
         onConfirm={confirmDeleteUser}
-        title="Delete User"
-        message="Delete this user account? They will no longer be able to sign in."
+        title={t("users.deleteUser")}
+        message={t("users.deleteUserConfirm")}
         itemName={userToDelete?.username}
-        confirmText="Delete User"
-        outcomeNote="This is recorded in the audit trail."
+        confirmText={t("users.deleteUser")}
+        outcomeNote={t("users.deleteUserOutcome")}
       />
     </Layout>
   );
@@ -236,6 +278,7 @@ interface UserModalProps {
 }
 
 const UserModal = ({ user, onClose, onSubmit }: UserModalProps) => {
+  const { t } = useTranslation();
   const [formData, setFormData] = useState({
     username: user?.username || '',
     password: '',
@@ -244,29 +287,82 @@ const UserModal = ({ user, onClose, onSubmit }: UserModalProps) => {
     email: user?.email || '',
     active: user?.active ?? true,
   });
+  const [fieldErrors, setFieldErrors] = useState<{
+    username?: string;
+    password?: string;
+    email?: string;
+  }>({});
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+
+  const validate = (): boolean => {
+    const errors: { username?: string; password?: string; email?: string } = {};
+
+    const trimmedUsername = formData.username.trim();
+    if (!user) {
+      if (!trimmedUsername) {
+        errors.username = t('common.required');
+      } else if (!/^[a-zA-Z0-9_]{3,64}$/.test(trimmedUsername)) {
+        errors.username = t('users.invalidUsername');
+      }
+    }
+
+    if (!user) {
+      if (!formData.password) {
+        errors.password = t('users.passwordRequired');
+      } else if (formData.password.length < 8) {
+        errors.password = t('users.passwordTooShort');
+      } else if (!/[a-zA-Z]/.test(formData.password) || !/[0-9]/.test(formData.password)) {
+        errors.password = t('users.passwordMustContainLettersAndNumbers');
+      }
+    } else if (formData.password) {
+      if (formData.password.length < 8) {
+        errors.password = t('users.passwordTooShort');
+      } else if (!/[a-zA-Z]/.test(formData.password) || !/[0-9]/.test(formData.password)) {
+        errors.password = t('users.passwordMustContainLettersAndNumbers');
+      }
+    }
+
+    if (formData.email && formData.email.trim()) {
+      const email = formData.email.trim();
+      const atPos = email.indexOf('@');
+      const dotPos = email.indexOf('.', atPos);
+      if (atPos <= 0 || dotPos <= atPos + 1 || dotPos >= email.length - 1) {
+        errors.email = t('users.invalidEmail');
+      }
+    }
+
+    setFieldErrors(errors);
+    return Object.keys(errors).length === 0;
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+
+    if (!validate()) {
+      return;
+    }
+
     setLoading(true);
 
     try {
       const basePayload: UpdateUserPayload = {
-        username: formData.username,
+        username: formData.username.trim(),
         role: formData.role as UserRole,
-        full_name: formData.full_name,
-        email: formData.email,
         active: formData.active,
       };
 
+      if (formData.full_name.trim()) {
+        basePayload.full_name = formData.full_name.trim();
+      }
+
+      if (formData.email.trim()) {
+        basePayload.email = formData.email.trim();
+      }
+
       if (formData.password) {
         basePayload.password = formData.password;
-      } else if (!user) {
-        setError('Password is required for new users');
-        setLoading(false);
-        return;
       }
 
       await onSubmit(user ? basePayload : (basePayload as CreateUserPayload));
@@ -279,17 +375,20 @@ const UserModal = ({ user, onClose, onSubmit }: UserModalProps) => {
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
-      <div className="bg-white rounded shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+      <div className="bg-white rounded-xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto border border-slate-200">
         <div className="p-6">
-          <div className="flex justify-between items-center mb-6">
-            <h2 className="text-2xl font-bold text-gray-900">
-              {user ? 'Edit User' : 'Create User'}
-            </h2>
+          <div className="flex justify-between items-center mb-6 border-b border-slate-100 pb-4">
+            <div>
+              <h2 className="text-xl font-bold text-gray-900">
+                {user ? t('users.editUser') : t('users.createUser')}
+              </h2>
+              <p className="text-xs text-gray-500 mt-0.5">{t('users.rbacAccessControl')}</p>
+            </div>
             <button
               onClick={onClose}
-              className="text-gray-400 hover:text-gray-600 transition-colors"
+              className="text-gray-400 hover:text-gray-600 transition-colors p-1"
             >
-              <svg className="w-6 h-6" fill="none" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" viewBox="0 0 24 24" stroke="currentColor">
+              <svg className="w-5 h-5" fill="none" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" viewBox="0 0 24 24" stroke="currentColor">
                 <path d="M6 18L18 6M6 6l12 12"></path>
               </svg>
             </button>
@@ -298,54 +397,85 @@ const UserModal = ({ user, onClose, onSubmit }: UserModalProps) => {
           <form onSubmit={handleSubmit} className="space-y-4">
             <ErrorBanner message={error || null} />
 
-            <Input
-              type="text"
-              label="Username *"
-              value={formData.username}
-              onChange={(e) => setFormData({ ...formData, username: e.target.value })}
-              required
-              disabled={!!user}
-            />
+            <div>
+              <Input
+                type="text"
+                label={t("users.usernameLabel")}
+                value={formData.username}
+                onChange={(e) => {
+                  setFormData({ ...formData, username: e.target.value });
+                  if (fieldErrors.username) setFieldErrors((prev) => ({ ...prev, username: undefined }));
+                }}
+                error={fieldErrors.username}
+                required
+                disabled={!!user}
+              />
+              {!user && (
+                <p className="text-xs text-slate-500 mt-1">
+                  {t('users.usernameHelper')}
+                </p>
+              )}
+            </div>
 
-            <Input
-              type="password"
-              label={user ? "Password (leave empty to keep current)" : "Password *"}
-              value={formData.password}
-              onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-              required={!user}
-            />
+            <div>
+              <Input
+                type="password"
+                label={user ? t("users.passwordKeepCurrent") : t("users.passwordLabel")}
+                value={formData.password}
+                onChange={(e) => {
+                  setFormData({ ...formData, password: e.target.value });
+                  if (fieldErrors.password) setFieldErrors((prev) => ({ ...prev, password: undefined }));
+                }}
+                error={fieldErrors.password}
+                required={!user}
+              />
+              <p className="text-xs text-slate-500 mt-1">
+                {t('users.passwordHelper')}
+              </p>
+            </div>
 
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">
-                Role *
+                {t('users.roleLabel')}
               </label>
               <select
                 value={formData.role}
                 onChange={(e) => setFormData({ ...formData, role: e.target.value as UserRole })}
-                className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-[#0055FF] focus:border-transparent"
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm bg-white"
                 required
               >
                 {Object.entries(USER_ROLES).map(([value, label]) => (
-                  <option key={value} value={value}>{label}</option>
+                  <option key={value} value={value}>{label} ({value})</option>
                 ))}
               </select>
+              {/* Role Permissions Helper Box */}
+              <div className="mt-2 p-2.5 rounded-lg bg-blue-50/70 border border-blue-200 text-xs text-blue-900">
+                <span className="font-bold">{t('users.roleCapabilities')} </span>
+                {ROLE_DESCRIPTIONS[formData.role] || 'Standard role permissions.'}
+              </div>
             </div>
 
             <Input
               type="text"
-              label="Full Name"
+              label={t("users.fullName")}
               value={formData.full_name}
               onChange={(e) => setFormData({ ...formData, full_name: e.target.value })}
             />
 
-            <Input
-              type="email"
-              label="Email"
-              value={formData.email}
-              onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-            />
+            <div>
+              <Input
+                type="email"
+                label={t("users.email")}
+                value={formData.email}
+                onChange={(e) => {
+                  setFormData({ ...formData, email: e.target.value });
+                  if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: undefined }));
+                }}
+                error={fieldErrors.email}
+              />
+            </div>
 
-            <div className="flex items-center">
+            <div className="flex items-center pt-2">
               <input
                 type="checkbox"
                 id="active"
@@ -353,8 +483,8 @@ const UserModal = ({ user, onClose, onSubmit }: UserModalProps) => {
                 onChange={(e) => setFormData({ ...formData, active: e.target.checked })}
                 className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
               />
-              <label htmlFor="active" className="ml-2 block text-sm text-gray-900">
-                Active
+              <label htmlFor="active" className="ml-2 block text-sm text-gray-900 font-medium">
+                {t('common.active')} (Account enabled)
               </label>
             </div>
 
@@ -365,14 +495,14 @@ const UserModal = ({ user, onClose, onSubmit }: UserModalProps) => {
                 onClick={onClose}
                 disabled={loading}
               >
-                Cancel
+                {t('common.cancel')}
               </Button>
               <Button
                 type="submit"
                 variant="primary"
                 disabled={loading}
               >
-                {loading ? 'Saving...' : user ? 'Update User' : 'Create User'}
+                {loading ? t('common.saving') : user ? t('users.updateUser') : t('users.createUser')}
               </Button>
             </div>
           </form>

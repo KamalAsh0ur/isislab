@@ -1,11 +1,13 @@
 cmake_minimum_required(VERSION 3.15)
 
 # Projektdefinition
-project(OpenSylab
+project(isislab
     VERSION 1.1.0
-    DESCRIPTION "Open Source Laboratory Information Management System (LIMS)"
+    DESCRIPTION "ISIS Lab - Clinical Laboratory Information Management System"
     LANGUAGES CXX
 )
+
+cmake_policy(VERSION 3.5...3.30)
 
 # Version-Header aus Template generieren (SSOT: VERSION in project() oben)
 configure_file(
@@ -40,14 +42,19 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     if(CMAKE_BUILD_TYPE STREQUAL "Debug")
         add_compile_options(-g -O0)
     else()
-        add_compile_options(-O3)
+        add_compile_options(-O3 -fstack-protector-strong)
+        add_definitions(-D_FORTIFY_SOURCE=2)
+        if(WIN32)
+            add_link_options(-Wl,--dynamicbase -Wl,--nxcompat -Wl,--high-entropy-va)
+        endif()
     endif()
 elseif(MSVC)
-    add_compile_options(/W4)
+    add_compile_options(/W4 /GS /guard:cf)
     if(CMAKE_BUILD_TYPE STREQUAL "Debug")
         add_compile_options(/Zi /Od)
     else()
         add_compile_options(/O2)
+        add_link_options(/DYNAMICBASE /NXCOMPAT /HIGHENTROPYVA)
     endif()
 endif()
 
@@ -112,6 +119,16 @@ set(CORE_SOURCES
     src/core/Visit.cpp
     src/core/TestDefinition.cpp
     src/core/TestProfile.cpp
+    src/core/Invoice.cpp
+    src/core/Payment.cpp
+    src/core/InventoryItem.cpp
+    src/core/Report.cpp
+    src/core/QcEngine.cpp
+    src/core/ReferenceEngine.cpp
+    src/core/ClinicalInterpretation.cpp
+    src/core/ClinicalInterpretationVersion.cpp
+    src/core/InterpretationTemplate.cpp
+    src/core/LicenseManager.cpp
 )
 
 set(DB_SOURCES
@@ -120,9 +137,11 @@ set(DB_SOURCES
 )
 
 set(UTILS_SOURCES
+    src/utils/BackupManager.cpp
     src/utils/Config.cpp
     src/utils/CsvImport.cpp
     src/utils/CsvResultImport.cpp
+    src/utils/DataDirectoryManager.cpp
     src/utils/Hl7.cpp
     src/utils/Fhir.cpp
     src/utils/CliInterface.cpp
@@ -147,21 +166,34 @@ set(ALL_SOURCES
     src/main.cpp
 )
 
+if(WIN32)
+    list(APPEND ALL_SOURCES ${CMAKE_SOURCE_DIR}/packaging/isislab.rc)
+endif()
+
 # Executable erstellen
 add_executable(${PROJECT_NAME} ${ALL_SOURCES})
 
 # Libraries verlinken
 target_link_libraries(${PROJECT_NAME} PRIVATE
-    SQLite::SQLite3
+    SQLite3::SQLite3
     OpenSSL::SSL
     OpenSSL::Crypto
     jwt-cpp::jwt-cpp
+    nlohmann_json::nlohmann_json
     spdlog::spdlog
 )
 
 if(WIN32)
-    target_link_libraries(${PROJECT_NAME} PRIVATE ws2_32 crypt32 bcrypt)
+    target_link_libraries(${PROJECT_NAME} PRIVATE ws2_32 crypt32 bcrypt advapi32)
     add_compile_definitions(WIN32_LEAN_AND_MEAN)
+    # Ensure OpenSylab.exe compatibility alias is created alongside isislab.exe
+    add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            $<TARGET_FILE:${PROJECT_NAME}>
+            $<TARGET_FILE_DIR:${PROJECT_NAME}>/OpenSylab.exe
+        COMMENT "Generating OpenSylab.exe compatibility alias"
+    )
+    install(FILES $<TARGET_FILE_DIR:${PROJECT_NAME}>/OpenSylab.exe DESTINATION bin OPTIONAL)
 endif()
 
 # Installation

@@ -94,9 +94,11 @@ private:
   // "me"/"me/password"/empty fall-through stays in handleRequest's guard.
   ApiResponse handleUpdateUser(const RouteContext &ctx) const;
   ApiResponse handleChangeOwnPassword(const RouteContext &ctx) const;
+  ApiResponse handleUpdateOwnAvatar(const RouteContext &ctx) const;
   ApiResponse handleDeleteUser(const RouteContext &ctx) const;
   ApiResponse handleListSamples(const RouteContext &ctx) const;
   ApiResponse handleGetSample(const RouteContext &ctx) const;
+  ApiResponse handleGenerateSampleBarcode(const RouteContext &ctx) const;
   ApiResponse handleListOrders(const RouteContext &ctx) const;
   ApiResponse handleGetOrder(const RouteContext &ctx) const;
   ApiResponse handleListResults(const RouteContext &ctx) const;
@@ -172,12 +174,16 @@ private:
       const RouteContext &ctx,
       std::unordered_map<std::string, std::string> &payload) const;
   ApiResponse handleGetInvoice(const RouteContext &ctx) const;
+  ApiResponse handleListInvoices(const RouteContext &ctx) const;
   ApiResponse handleListInvoicesByVisit(const RouteContext &ctx) const;
   ApiResponse handleListPaymentsByInvoice(const RouteContext &ctx) const;
 
   // Reports
   ApiResponse handleListReports(const RouteContext &ctx) const;
   ApiResponse handleGetReport(const RouteContext &ctx) const;
+  ApiResponse handleGetPatientHistory(const RouteContext &ctx) const;
+  ApiResponse handleGetReportVersions(const RouteContext &ctx) const;
+  ApiResponse handleLogPrintAudit(const RouteContext &ctx, std::unordered_map<std::string, std::string> &payload) const;
   ApiResponse handleCreateReport(
       const RouteContext &ctx,
       std::unordered_map<std::string, std::string> &payload) const;
@@ -191,16 +197,31 @@ private:
       std::unordered_map<std::string, std::string> &payload) const;
 
   // Result lifecycle transitions (ISO 15189)
-  ApiResponse handleReviewResult(const RouteContext &ctx) const;
-  ApiResponse handleValidateResult(const RouteContext &ctx) const;
-  ApiResponse handleReleaseResult(const RouteContext &ctx) const;
-  ApiResponse handleCorrectResult(
+  ApiResponse handleSubmitResult(const RouteContext &ctx) const;
+  ApiResponse handleTechnicallyValidateResult(const RouteContext &ctx) const;
+  ApiResponse handleClinicallyReviewResult(const RouteContext &ctx) const;
+  ApiResponse handleFinalizeResult(const RouteContext &ctx) const;
+  ApiResponse handleAmendResult(
+      const RouteContext &ctx,
+      const std::unordered_map<std::string, std::string> &payload) const;
+  ApiResponse handleCancelResult(const RouteContext &ctx) const;
+  ApiResponse handleCreateCriticalNotification(
+      const RouteContext &ctx,
+      const std::unordered_map<std::string, std::string> &payload) const;
+  ApiResponse handleAcknowledgeCriticalNotification(
       const RouteContext &ctx,
       const std::unordered_map<std::string, std::string> &payload) const;
 
-  // System (Backup & Restore)
+  // System (Backup & Restore & Independent Data Architecture)
+  ApiResponse handleGetDataDirInfo(const RouteContext &ctx) const;
+  ApiResponse handleCheckIntegrity(const RouteContext &ctx) const;
   ApiResponse handleSystemBackup(const RouteContext &ctx) const;
+  ApiResponse handleListBackups(const RouteContext &ctx) const;
+  ApiResponse handleVerifyBackup(const RouteContext &ctx) const;
+  ApiResponse handleDeleteBackup(const RouteContext &ctx) const;
   ApiResponse handleSystemRestore(const RouteContext &ctx) const;
+  ApiResponse handleLegacyBackupInspect(const RouteContext &ctx) const;
+  ApiResponse handleLegacyBackupRestore(const RouteContext &ctx) const;
 
   // Inventory
   ApiResponse handleListInventory(const RouteContext &ctx) const;
@@ -211,6 +232,68 @@ private:
       const RouteContext &ctx,
       std::unordered_map<std::string, std::string> &payload) const;
   ApiResponse handleDeleteInventory(const RouteContext &ctx) const;
+
+  // Lab-to-Lab (Referral Laboratories & Sample Send-outs)
+  ApiResponse handleListReferralLabs(const RouteContext &ctx) const;
+  ApiResponse handleGetReferralLab(const RouteContext &ctx) const;
+  ApiResponse handleCreateReferralLab(
+      const RouteContext &ctx,
+      std::unordered_map<std::string, std::string> &payload) const;
+  ApiResponse handleUpdateReferralLab(
+      const RouteContext &ctx,
+      const std::unordered_map<std::string, std::string> &payload) const;
+  ApiResponse handleDeleteReferralLab(const RouteContext &ctx) const;
+
+  ApiResponse handleListSampleReferrals(const RouteContext &ctx) const;
+  ApiResponse handleGetSampleReferral(const RouteContext &ctx) const;
+  ApiResponse handleCreateSampleReferral(
+      const RouteContext &ctx,
+      std::unordered_map<std::string, std::string> &payload) const;
+  ApiResponse handleUpdateSampleReferral(
+      const RouteContext &ctx,
+      const std::unordered_map<std::string, std::string> &payload) const;
+  ApiResponse handleUpdateSampleReferralStatus(
+      const RouteContext &ctx,
+      const std::unordered_map<std::string, std::string> &payload) const;
+  ApiResponse handleDeleteSampleReferral(const RouteContext &ctx) const;
+
+  // Patient Consent Management (ISO 15189)
+  ApiResponse handleListPatientConsents(const RouteContext &ctx) const;
+  ApiResponse handleGetPatientConsent(const RouteContext &ctx) const;
+  ApiResponse handleCreatePatientConsent(
+      const RouteContext &ctx,
+      std::unordered_map<std::string, std::string> &payload) const;
+  ApiResponse handleUpdatePatientConsent(
+      const RouteContext &ctx,
+      const std::unordered_map<std::string, std::string> &payload) const;
+  ApiResponse handleDeletePatientConsent(const RouteContext &ctx) const;
+
+  // Clinical Interpretations & Governance (ISO 15189:2022)
+  ApiResponse handleGetOrderInterpretation(const RouteContext &ctx) const;
+  ApiResponse handleSaveInterpretationDraft(
+      const RouteContext &ctx,
+      const std::unordered_map<std::string, std::string> &payload) const;
+  ApiResponse handleSignInterpretation(
+      const RouteContext &ctx,
+      const std::unordered_map<std::string, std::string> &payload) const;
+  ApiResponse handleAmendInterpretation(
+      const RouteContext &ctx,
+      const std::unordered_map<std::string, std::string> &payload) const;
+
+  // Clinical Templates (Macros Library)
+  ApiResponse handleListInterpretationTemplates(const RouteContext &ctx) const;
+  ApiResponse handleGetInterpretationTemplate(const RouteContext &ctx) const;
+  ApiResponse handleCreateInterpretationTemplate(
+      const RouteContext &ctx,
+      const std::unordered_map<std::string, std::string> &payload) const;
+  ApiResponse handleUpdateInterpretationTemplate(
+      const RouteContext &ctx,
+      const std::unordered_map<std::string, std::string> &payload) const;
+  ApiResponse handleDeleteInterpretationTemplate(const RouteContext &ctx) const;
+
+  // License Management Endpoints
+  ApiResponse handleGetLicense(const RouteContext &ctx) const;
+  ApiResponse handleActivateLicense(const RouteContext &ctx, const std::string &body) const;
 
   // JWT validation helper
   std::optional<auth::JwtAuth::TokenPayload>
@@ -277,7 +360,7 @@ private:
   void handleClientPlain(int clientFd);
 
   // Thread-pool configuration
-  static constexpr int kMaxThreads = 32;
+  static constexpr int kMaxThreads = 128;
 
   std::shared_ptr<db::IDatabase> database_;
   ApiRouter router_;

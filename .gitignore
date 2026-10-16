@@ -120,3 +120,27 @@ __pycache__/
 # Local secrets (see .env.example)
 .env
 !.env.example
+*.lic
+*.xlsx
+
+# Local toolchains and packaging bundles
+mingw64/
+vcpkg/
+packaging/nginx-1.24.0/
+
+# Scratch, backups, and local test databases
+scratch/
+backups/
+.agents/
+.tempmediaStorage/
+test_db_*.db*
+test_clin_interp_*.db*
+test_dir_*
+isislab.db*
+opensylab.db*
+packaging/nginx/logs/
+packaging/nginx/temp/
+packaging/nginx/html/assets/
+packaging/nginx/html/vite.svg
+packaging/nginx/docs/
+

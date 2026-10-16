@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-OpenSylab Test Data Generator
+ISIS Lab Test Data Generator
 Generates realistic test data for LIMS demonstration
 """
 
@@ -18,8 +18,8 @@ NUM_ORDERS = 351
 NUM_USERS = 10
 NUM_RESULTS = 450  # Results per order varies
 
-# Database path
-DB_PATH = "opensylab.db"
+# Database path (prefer isislab.db)
+DB_PATH = "isislab.db" if os.path.exists("isislab.db") else ("opensylab.db" if os.path.exists("opensylab.db") else "isislab.db")
 
 # Sample data pools
 FIRST_NAMES = ["Emma", "Liam", "Olivia", "Noah", "Ava", "Ethan", "Sophia", "Mason", "Isabella", "William",
@@ -145,7 +145,7 @@ def generate_test_value(ref_low: float, ref_high: float, make_abnormal: float = 
     return round(value, 2), flag
 
 def main():
-    print("🔬 OpenSylab Test Data Generator")
+    print("🔬 ISIS Lab Test Data Generator")
     print("=" * 50)
 
     conn = sqlite3.connect(DB_PATH)
@@ -172,12 +172,13 @@ def main():
     print("👥 Generiere Benutzer...")
     for i in range(NUM_USERS):
         username = USERNAMES[i]
-        password_hash = hash_password("password")  # Simple password for demo
-        role = USER_ROLES[i]
+        pwd = "admin" if username == "admin" else "password"
+        password_hash = hash_password(pwd)
+        role = "Administrator" if username == "admin" else USER_ROLES[i]
 
         cursor.execute("""
-            INSERT OR IGNORE INTO users (username, password_hash, role, created_date)
-            VALUES (?, ?, ?, ?)
+            INSERT OR IGNORE INTO users (username, password_hash, role, active, must_change_password, created_date)
+            VALUES (?, ?, ?, 1, 0, ?)
         """, (username, password_hash, role, int(datetime.now().timestamp())))
 
     print(f"   ✓ {NUM_USERS} Benutzer erstellt")

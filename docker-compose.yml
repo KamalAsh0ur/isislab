@@ -5,25 +5,23 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: opensylab-backend
+    container_name: isislab-backend
     volumes:
-      - sqlite_data:/opt/opensylab/data
-      - opensylab_logs:/opt/opensylab/logs
-      # Optional: Mount your own certs for HTTPS
-      # - ./config/certs:/opt/opensylab/config/certs:ro
+      - sqlite_data:/opt/isislab/data
+      - isislab_logs:/opt/isislab/logs
     ports:
-      - "8443:8443"
+      - "8080:8080"
     environment:
-      - OPENSYLAB_DB_PATH=/opt/opensylab/data/opensylab.db
-      - OPENSYLAB_LOG_DIR=/opt/opensylab/logs
-      - OPENSYLAB_PORT=8443
+      - ISISLAB_DB_PATH=/opt/isislab/data/isislab.db
+      - ISISLAB_LOG_DIR=/opt/isislab/logs
+      - ISISLAB_PORT=8080
     restart: unless-stopped
 
   frontend:
     build:
       context: ./frontend
       dockerfile: Dockerfile
-    container_name: opensylab-frontend
+    container_name: isislab-frontend
     ports:
       - "80:80"
     depends_on:
@@ -32,4 +30,4 @@ services:
 
 volumes:
   sqlite_data:
-  opensylab_logs:
+  isislab_logs:

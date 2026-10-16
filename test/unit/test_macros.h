@@ -3,8 +3,8 @@
  * @brief Zentrale Test-Makros für OpenSylab Unit-Tests
  */
 
-#ifndef OPENSYLAB_TEST_MACROS_H
-#define OPENSYLAB_TEST_MACROS_H
+#ifndef ISISLAB_TEST_MACROS_H
+#define ISISLAB_TEST_MACROS_H
 
 #include <functional>
 #include <iostream>
@@ -50,4 +50,4 @@ extern void registerTest(const std::string &name, std::function<bool()> func);
     return false;                                                              \
   }
 
-#endif // OPENSYLAB_TEST_MACROS_H
+#endif // ISISLAB_TEST_MACROS_H
