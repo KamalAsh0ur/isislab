@@ -94,14 +94,14 @@ Every write and transition on clinical data is cryptographically anchored in an 
 $env:PATH = 'D:\isislab\mingw64\mingw64\bin;' + $env:PATH
 
 # Build backend and run test suite
-cmake --build D:\isislab\build --target opensylab_tests
-& D:\isislab\build\bin\opensylab_tests.exe
+cmake --build D:\isislab\build --target isislab_tests
+& D:\isislab\build\bin\isislab_tests.exe
 
-# Run OpenSylab / ISIS Lab backend server
+# Run ISIS Lab backend server
 $env:OPENSYLAB_AUDIT_HMAC_KEY = '12345678901234567890123456789012'
 $env:OPENSYLAB_JWT_SECRET     = '12345678901234567890123456789012'
 $env:JWT_SECRET               = '12345678901234567890123456789012'
-& D:\isislab\build\bin\OpenSylab.exe --api --api-port 8080 --db opensylab.db
+& D:\isislab\build\bin\isislab.exe --api --api-port 8080 --db isislab.db
 ```
 
 ### 2. Frontend Launch
@@ -124,15 +124,15 @@ Access the application on **`http://localhost:9090`**.
 ## 🧪 Testing & Quality Gates
 
 The codebase enforces strict clinical gatekeeper standards:
-- **Backend Test Suite (`opensylab_tests.exe`)**: **257/257 passed (100%)**
-- **Frontend Vitest Suite (`npm test`)**: **93/93 tests passed (100%)** across 11 test suites
+- **Backend Test Suite (`isislab_tests.exe` / `opensylab_tests.exe`)**: **265/265 passed (100%)**
+- **Frontend Vitest Suite (`npm test`)**: **120/120 tests passed (100%)** across 15 test suites
 - **TypeScript Compiler**: Strict mode enabled, 0 type errors.
 - **Production Bundle**: Clean Vite build (`npm run build`).
 
 Run all test suites:
 ```powershell
 # Backend tests
-& D:\isislab\build\bin\opensylab_tests.exe
+& D:\isislab\build\bin\isislab_tests.exe
 
 # Frontend tests
 cd frontend
