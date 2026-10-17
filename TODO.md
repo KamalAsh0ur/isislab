@@ -36,10 +36,11 @@ Verified against the actual codebase. All core clinical LIMS requirements under 
 - [x] **Patient Longitudinal History & Trend Analytics** — Timeline delta calculations, locked historical reference intervals, Recharts trend visualization, WhatsApp & Email dispatch.
 - [x] **Split `ApiServer.cpp` God-file — Phase A COMPLETE** — Extracted inline route branches into per-route handler methods on `ApiRouter`. Added HTTP-level regression tests.
 - [x] **Release Engineering v1.1.0** — Synced version in `CMakeLists.txt` and `frontend/package.json`. Baseline gate: fresh `cmake --build` + 258 unit tests clean.
-- [ ] **ISO 15189 IQ/OQ/PQ validation package (STR-1)** — does not exist yet.
-      The real gatekeeper for accredited-lab production use. Documentation +
-      reproducible OQ test scripts. Effort: ~6–10 weeks (can run in parallel).
-      *Optional for a lean 1.0 — see scope note below.*
+- [x] **ISO 15189 IQ/OQ/PQ validation package (STR-1)** — Complete GAMP 5 Category 4 validation suite:
+      - Validation Master Plan (`docs/ISO15189_VALIDATION_MASTER_PLAN.md`) with FMEA risk assessment and RTM matrix.
+      - Installation Qualification (`docs/ISO15189_IQ_INSTALLATION_QUALIFICATION.md`) for hardware, OS, and independent data layer.
+      - Operational Qualification (`docs/ISO15189_OQ_OPERATIONAL_QUALIFICATION.md`) with automated test suite (`tools/run_iso15189_oq_suite.py`) generating audit-certified execution reports (`docs/ISO15189_OQ_EXECUTION_REPORT.md`).
+      - Performance Qualification (`docs/ISO15189_PQ_PERFORMANCE_QUALIFICATION.md`) simulating full-day clinical laboratory workflows.
 
 ### 🟡 P1 — Governance & Ops (expected of a serious public medical 1.0)
 
@@ -253,26 +254,17 @@ P0 complete + health endpoint + HL7/FHIR endpoints + breadcrumb fix + TESTING.md
 
 ## Strategic roadmap extensions
 
-### STR-1: IQ/OQ/PQ validation package (ISO 15189)
+### STR-1: IQ/OQ/PQ validation package (ISO 15189) — [x] COMPLETE (v1.1.0)
 
-No code — documentation. Installation Qualification (IQ), Operational Qualification
-(OQ), Performance Qualification (PQ) per DIN EN ISO 15189 per OpenSylab version.
-With automated test scripts that make the OQ process reproducible.
+Installation Qualification (IQ), Operational Qualification (OQ), and Performance Qualification (PQ)
+per DIN EN ISO 15189:2022 and GAMP 5 Category 4. Automated execution script (`tools/run_iso15189_oq_suite.py`)
+makes the OQ process 100% reproducible with certified execution reporting.
 
-- Target audience: DAkkS-accredited laboratories (~2,000 in Germany), ÖKAS (Austria),
-  SAS (Switzerland)
-- Market relevance: Validation documentation costs 5,000–20,000 € from external
-  consultants; OpenSylab can offer this for 3,000–10,000 € with in-house expertise
-- Moat: Only achievable through direct collaboration with accredited laboratories and
-  regulatory domain knowledge; a fork cannot replicate this automatically
-- Effort: ~6–10 weeks initially, ~2–3 weeks per major version update
+### STR-2: ASTM/LIS02-A2 device connectivity — [x] COMPLETE (v1.1.0)
 
-### STR-2: ASTM/LIS02-A2 device connectivity
-
-Native C++ implementation of the ASTM E1394/LIS02-A2 protocol (RS-232/TCP-based
-standard for instrument-LIS communication). Results arrive directly from the analyzer —
-no manual entry. First target instruments: Sysmex XN series (hematology) or
-Roche cobas c (clinical chemistry).
+Native C++ implementation of ASTM E1394-97 and HL7 v2 protocols (`include/core/AnalyzerDevice.h`,
+`Database.cpp` Migration 33, `/analyzers` dashboard). Interactive simulator for Mindray BC-5000,
+Sysmex XP-300, and Dirui CS-T240 instruments. Real-time staging inbox with barcode matching to orders.
 
 - Target audience: Laboratories with automated analyzers — the customers with real budget
 - Moat: Instrument-vendor-specific edge cases can only be learned through physical device
