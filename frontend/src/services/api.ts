@@ -11,6 +11,8 @@ import {
 } from '../utils/constants';
 
 
+import { isDemoMode, handleDemoRequest } from './demoAdapter';
+
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL || 'http://localhost:8080/api/v1',
   timeout: 15000,
@@ -18,6 +20,15 @@ const api = axios.create({
 'Content-Type':'application/json',
  },
 });
+
+// Configure adapter: If running in demo mode (e.g. Vercel deployment), route through mock engine
+const standardAdapter = axios.getAdapter(axios.defaults.adapter);
+api.defaults.adapter = async (config) => {
+  if (isDemoMode()) {
+    return handleDemoRequest(config);
+  }
+  return standardAdapter(config);
+};
 
 // Dispatch a custom event so AuthContext (inside the React tree) can handle
 // logout and navigate via React Router, avoiding the back-button breakage that
