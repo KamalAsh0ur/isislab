@@ -6,6 +6,7 @@ import { LocaleProvider } from './context/LocaleContext';
 import { ToastProvider } from './components/common/Toast';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { ProtectedRoute } from './components/Auth/ProtectedRoute';
+import { ActivationGate } from './components/Auth/ActivationGate';
 
 // Lazy-loaded route components for high performance, instant page navigation, and code splitting
 const Login = lazy(() => import('./pages/Login'));
@@ -27,6 +28,9 @@ const Reports = lazy(() => import('./pages/Reports'));
 const Settings = lazy(() => import('./pages/Settings'));
 const Inventory = lazy(() => import('./pages/Inventory'));
 const LabToLab = lazy(() => import('./pages/LabToLab'));
+const QualityControl = lazy(() => import('./pages/QualityControl'));
+const Analyzers = lazy(() => import('./pages/Analyzers'));
+const B2bManagement = lazy(() => import('./pages/B2bManagement'));
 const VisitReport = lazy(() => import('./components/Reports/VisitReport').then((m) => ({ default: m.VisitReport })));
 const OrderReportPage = lazy(() => import('./pages/VisitReport'));
 
@@ -43,7 +47,8 @@ function App() {
  <ThemeProvider>
  <ToastProvider>
  <AuthProvider>
- <BrowserRouter>
+  <ActivationGate>
+   <BrowserRouter>
   <Suspense fallback={<PageFallback />}>
    <Routes>
  <Route path="/login"element={<Login />} />
@@ -132,6 +137,30 @@ function App() {
  element={
  <ProtectedRoute>
  <LabToLab />
+ </ProtectedRoute>
+ }
+ />
+ <Route
+ path="/qc"
+ element={
+ <ProtectedRoute>
+ <QualityControl />
+ </ProtectedRoute>
+ }
+ />
+ <Route
+ path="/analyzers"
+ element={
+ <ProtectedRoute>
+ <Analyzers />
+ </ProtectedRoute>
+ }
+ />
+ <Route
+ path="/b2b"
+ element={
+ <ProtectedRoute>
+ <B2bManagement />
  </ProtectedRoute>
  }
  />
@@ -227,6 +256,7 @@ function App() {
    </Routes>
   </Suspense>
  </BrowserRouter>
+ </ActivationGate>
  </AuthProvider>
  </ToastProvider>
  </ThemeProvider>

@@ -245,14 +245,104 @@ class LegacyMdbAdapter:
             't31': ('H. Pylori Stool Antigen', ''),
             't32': ('Occult Blood in Stool', ''),
             'tcomment': ('Stool Examination Comment', ''),
+        },
+        'Helicobacter': {
+            'hpigi': ('H. pylori IgG', 'Titer'),
+            'hpigm': ('H. pylori IgM', 'Titer'),
+            'hpag': ('H. pylori Antigen', ''),
+            'comment': ('H. pylori Comment', ''),
+        },
+        'pregnancy': {
+            'serum': ('Pregnancy Test (Serum)', ''),
+            'urine': ('Pregnancy Test (Urine)', ''),
+            'bhcg': ('Beta-hCG (Quantitative)', 'mIU/mL'),
+            'comment': ('Pregnancy Comment', ''),
+        },
+        'Vitamins': {
+            'VitaminA': ('Vitamin A', 'µg/dL'),
+            'VitaminD': ('Vitamin D (Total)', 'ng/mL'),
+            'VitaminD3': ('Vitamin D3 (25-OH)', 'ng/mL'),
+            'VitaminE': ('Vitamin E', 'mg/L'),
+            'VitaminK': ('Vitamin K', 'ng/mL'),
+            'VitaminB1': ('Vitamin B1 (Thiamine)', 'nmol/L'),
+            'VitaminB2': ('Vitamin B2 (Riboflavin)', 'nmol/L'),
+            'VitaminB6': ('Vitamin B6 (Pyridoxine)', 'nmol/L'),
+            'VitaminB12': ('Vitamin B12 (Cobalamin)', 'pg/mL'),
+            'Folic': ('Folic Acid (Folate)', 'ng/mL'),
+            'Biotin': ('Biotin (Vitamin B7)', 'ng/L'),
+            'VitaminC': ('Vitamin C (Ascorbic Acid)', 'mg/dL'),
+            'comment': ('Vitamins Comment', ''),
+        },
+        'ABO': {
+            'abo': ('Blood Group (ABO)', ''),
+            'rhfactor': ('Rh Factor (D Antigen)', ''),
+            'direct': ('Direct Coombs Test', ''),
+            'indirect': ('Indirect Coombs Test', ''),
+            'rhtitre': ('Rh Antibody Titer', ''),
+            'comment': ('Blood Group Comment', ''),
+        },
+        'hepatitis': {
+            'hbsag': ('Hepatitis B Surface Ag (HBsAg)', ''),
+            'hbsab': ('Hepatitis B Surface Ab (HBsAb)', 'mIU/mL'),
+            'hbeag': ('Hepatitis B e Ag (HBeAg)', ''),
+            'hbeab': ('Hepatitis B e Ab (HBeAb)', ''),
+            'hbcigm': ('Hepatitis B Core IgM (HBc-IgM)', ''),
+            'hbcigg': ('Hepatitis B Core IgG (HBc-Total)', ''),
+            'hcvigg': ('Hepatitis C Ab (HCV Ab)', ''),
+            'hcvigm': ('Hepatitis C IgM', ''),
+            'hiv': ('HIV 1/2 Antibody / Ag', ''),
+            'comment': ('Viral Hepatitis Comment', ''),
+        },
+        'iron': {
+            'iron': ('Serum Iron', 'µg/dL'),
+            'tibc': ('Total Iron Binding Capacity (TIBC)', 'µg/dL'),
+            'uibc': ('Unsaturated Iron Binding Capacity (UIBC)', 'µg/dL'),
+            'Saturation': ('Transferrin Saturation (%)', '%'),
+            'Ferritin': ('Serum Ferritin', 'ng/mL'),
+            'STransferrin': ('Serum Transferrin', 'mg/dL'),
+            'comment': ('Iron Profile Comment', ''),
+        },
+        'Fertlity': {
+            'FSH': ('Follicle Stimulating Hormone (FSH)', 'mIU/mL'),
+            'LH': ('Luteinizing Hormone (LH)', 'mIU/mL'),
+            'Prolactin': ('Prolactin (PRL)', 'ng/mL'),
+            'TestostT': ('Total Testosterone', 'ng/dL'),
+            'TestostF': ('Free Testosterone', 'pg/mL'),
+            'Progesterone': ('Progesterone (PRG)', 'ng/mL'),
+            'E2': ('Estradiol (E2)', 'pg/mL'),
+            'DHEAS': ('DHEA-Sulfate (DHEA-S)', 'µg/dL'),
+            'comment': ('Fertility Panel Comment', ''),
         }
     }
 
     def __init__(self, mdb_path: str):
         cleaned_path = str(mdb_path).strip().strip('"').strip("'").strip()
-        if not os.path.exists(cleaned_path):
+        # Handle browser fakepath prefix if user selected via file picker
+        if cleaned_path.lower().startswith("c:\\fakepath\\"):
+            cleaned_path = cleaned_path[12:]
+        elif cleaned_path.lower().startswith("c:/fakepath/"):
+            cleaned_path = cleaned_path[12:]
+
+        resolved_path = None
+        base = os.path.basename(cleaned_path)
+        candidates = [
+            cleaned_path,
+            os.path.join(os.getcwd(), cleaned_path),
+            os.path.join(r"C:\Users\Kemmy\Desktop", cleaned_path),
+            os.path.join(r"C:\Users\Kemmy\Desktop", base),
+            os.path.join(os.path.expanduser("~"), "Desktop", cleaned_path),
+            os.path.join(os.path.expanduser("~"), "Desktop", base),
+            os.path.join(os.path.expanduser("~"), "Downloads", base),
+            os.path.join(r"D:\isislab", base),
+        ]
+        for c in candidates:
+            if c and os.path.exists(c):
+                resolved_path = os.path.abspath(c)
+                break
+
+        if not resolved_path:
             raise FileNotFoundError(f"Legacy backup file not found: {cleaned_path}")
-        self.mdb_path = os.path.abspath(cleaned_path)
+        self.mdb_path = resolved_path
         self.conn = None
 
     def open_connection(self):
@@ -664,11 +754,10 @@ class BatchLegacyMdbAdapter:
             for r in cur.execute("SELECT id, visit_id FROM orders WHERE visit_id IS NOT NULL").fetchall():
                 orders_by_visit[r["visit_id"]] = r["id"]
 
-            # 5. Existing Analytical Results Index: (order_db_id, norm_param_name) -> value_str
-            existing_results: Dict[Tuple[int, str], str] = {}
-            for r in cur.execute("SELECT order_id, test_parameter, value FROM test_results WHERE order_id IS NOT NULL").fetchall():
-                norm_p = normalize_param_name(r["test_parameter"])
-                existing_results[(r["order_id"], norm_p)] = str(r["value"] or "").strip()
+            # 5. Existing Analytical Results Index: (order_db_id, test_definition_id) -> value_str
+            existing_results: Dict[Tuple[int, int], str] = {}
+            for r in cur.execute("SELECT order_id, test_definition_id, value FROM test_results WHERE order_id IS NOT NULL AND test_definition_id IS NOT NULL").fetchall():
+                existing_results[(r["order_id"], r["test_definition_id"])] = str(r["value"] or "").strip()
 
             # 6. Existing Invoices Index: visit_db_id -> invoice_id
             invoices_by_visit: Set[int] = set()
@@ -752,6 +841,35 @@ class BatchLegacyMdbAdapter:
                                 stats["test_profiles_created"] += 1
                             except Exception:
                                 pass
+
+                    # Pre-register test definitions for all dedicated panels
+                    panel_col_to_def_id: Dict[Tuple[str, str], int] = {}
+                    for p_name, col_dict in adapter.PANEL_LABELS.items():
+                        dept = "Hematology" if p_name in ("cbc", "ABO") else "Microbiology" if p_name in ("urine", "stool") else "Serology" if p_name in ("CRP", "hepatitis", "Helicobacter", "pregnancy") else "Chemistry"
+                        specimen = "Whole Blood" if p_name in ("cbc", "ABO") else "Urine" if p_name == "urine" else "Stool" if p_name == "stool" else "Serum"
+                        for col, (human_label, unit_str) in col_dict.items():
+                            norm_label = normalize_param_name(human_label)
+                            existing_id = catalog_by_name_en.get(norm_label)
+                            if not existing_id:
+                                p_code = f"{p_name.upper()}_{col.upper()}"
+                                cur.execute(
+                                    "INSERT OR IGNORE INTO test_definitions (test_code, name_ar, name_en, department, "
+                                    "specimen_type, is_active, turnaround_time_mins, unit) "
+                                    "VALUES (?, ?, ?, ?, ?, 1, 60, ?)",
+                                    (p_code, human_label, human_label, dept, specimen, unit_str)
+                                )
+                                existing_id = cur.lastrowid
+                                if existing_id:
+                                    catalog_by_name_en[norm_label] = existing_id
+                                    catalog_by_code[p_code.lower()] = existing_id
+                                    stats["test_definitions_created"] += 1
+                                else:
+                                    row_td = cur.execute("SELECT id FROM test_definitions WHERE test_code = ?", (p_code,)).fetchone()
+                                    if row_td:
+                                        existing_id = row_td[0]
+                                        catalog_by_name_en[norm_label] = existing_id
+                            if existing_id:
+                                panel_col_to_def_id[(p_name, col)] = existing_id
 
                     if not opts["dry_run"]:
                         sqlite_conn.commit()
@@ -990,14 +1108,37 @@ class BatchLegacyMdbAdapter:
                                     if not o_id:
                                         continue
 
+                                    raw_code = str(r.get("testcode") or "").strip()
                                     p_name = str(r.get("testname") or "Test").strip()
                                     norm_p = normalize_param_name(p_name)
-                                    res_key = (o_id, norm_p)
+                                    test_def_id = test_code_to_id.get(raw_code)
+                                    if not test_def_id:
+                                        test_def_id = catalog_by_name_en.get(norm_p)
+                                    if not test_def_id:
+                                        p_code = f"LEG-{raw_code}" if raw_code else f"TEST-{len(catalog_by_code)+1}"
+                                        cur.execute(
+                                            "INSERT OR IGNORE INTO test_definitions (test_code, name_ar, name_en, department, "
+                                            "specimen_type, is_active, turnaround_time_mins, unit) "
+                                            "VALUES (?, ?, ?, 'General', 'Serum', 1, 60, ?)",
+                                            (p_code, p_name, p_name, str(r.get("testunit") or "").strip())
+                                        )
+                                        test_def_id = cur.lastrowid
+                                        if test_def_id:
+                                            catalog_by_name_en[norm_p] = test_def_id
+                                            test_code_to_id[raw_code] = test_def_id
+                                        else:
+                                            row_td = cur.execute("SELECT id FROM test_definitions WHERE test_code = ?", (p_code,)).fetchone()
+                                            if row_td:
+                                                test_def_id = row_td[0]
+                                                catalog_by_name_en[norm_p] = test_def_id
+                                                test_code_to_id[raw_code] = test_def_id
 
-                                    # Smart Analytical Deduplication Check
+                                    if not test_def_id:
+                                        continue
+
+                                    res_key = (o_id, test_def_id)
                                     if opts["smart_dedup"] and res_key in existing_results:
                                         if existing_results[res_key] == t_val:
-                                            # Identical analytical measurement already present — avoid redundant duplicate!
                                             stats["results_deduplicated"] += 1
                                             continue
 
@@ -1008,22 +1149,22 @@ class BatchLegacyMdbAdapter:
                                     meas_by = str(r.get("prevuser") or r.get("edituser") or "lab_tech").strip()
                                     meas_ts = adapter._parse_timestamp(r.get("requestdate"))
                                     rev = bool(r.get("resultreview"))
-                                    status = "RELEASED" if rev else "ENTERED"
-                                    r_id_str = f"RES-{o_id}-{r.get('testcode')}"
+                                    status = "VALIDATED"
+                                    r_id_str = f"RES-{o_id}-{raw_code}"
 
                                     cur.execute(
                                         "INSERT OR IGNORE INTO test_results "
-                                        "(result_id, order_id, test_parameter, value, unit, reference_range, "
+                                        "(result_id, order_id, test_definition_id, value, unit, reference_range, "
                                         "reference_low, reference_high, status, flag, measured_date, measured_by, "
                                         "validated_by, validated_date, released_by, released_date, result_version) "
                                         "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'NORMAL', ?, ?, ?, ?, ?, ?, 1)",
                                         (
-                                            r_id_str, o_id, p_name, t_val, t_unit, ref_str,
+                                            r_id_str, o_id, test_def_id, t_val, t_unit, ref_str,
                                             float(ref_low) if ref_low is not None else None,
                                             float(ref_high) if ref_high is not None else None,
                                             status, meas_ts, meas_by,
-                                            meas_by if rev else None, meas_ts if rev else None,
-                                            meas_by if rev else None, meas_ts if rev else None
+                                            meas_by if rev else "system_migration", meas_ts,
+                                            meas_by if rev else "system_migration", meas_ts
                                         )
                                     )
                                     existing_results[res_key] = t_val
@@ -1034,7 +1175,8 @@ class BatchLegacyMdbAdapter:
                         # 3B: Specialized Panels
                         panel_list = [
                             "cbc", "kidney", "liver", "sugar", "hba1c", "pt", "CRP",
-                            "ESR", "hormones", "Electrolytes", "Lipids", "urine", "stool"
+                            "ESR", "hormones", "Electrolytes", "Lipids", "urine", "stool",
+                            "Helicobacter", "pregnancy", "Vitamins", "ABO", "hepatitis", "iron", "Fertlity"
                         ]
                         for p_name in panel_list:
                             if p_name in tables and p_name in adapter.PANEL_LABELS:
@@ -1054,8 +1196,10 @@ class BatchLegacyMdbAdapter:
                                             val = r.get(col)
                                             if val is not None and str(val).strip() != "" and str(val).strip() != "Absent":
                                                 val_str = str(val).strip()
-                                                norm_p = normalize_param_name(human_label)
-                                                res_key = (o_id, norm_p)
+                                                test_def_id = panel_col_to_def_id.get((p_name, col))
+                                                if not test_def_id:
+                                                    continue
+                                                res_key = (o_id, test_def_id)
 
                                                 # Deduplicate identical panel measurement
                                                 if opts["smart_dedup"] and res_key in existing_results:
@@ -1066,10 +1210,10 @@ class BatchLegacyMdbAdapter:
                                                 r_id = f"RES-{o_id}-{p_name}-{col}"
                                                 cur.execute(
                                                     "INSERT OR IGNORE INTO test_results "
-                                                    "(result_id, order_id, test_parameter, value, unit, status, "
+                                                    "(result_id, order_id, test_definition_id, value, unit, status, "
                                                     "flag, measured_date, measured_by, result_version) "
-                                                    "VALUES (?, ?, ?, ?, ?, 'RELEASED', 'NORMAL', ?, 'system_migration', 1)",
-                                                    (r_id, o_id, human_label, val_str, unit_str, req_ts)
+                                                    "VALUES (?, ?, ?, ?, ?, 'VALIDATED', 'NORMAL', ?, 'system_migration', 1)",
+                                                    (r_id, o_id, test_def_id, val_str, unit_str, req_ts)
                                                 )
                                                 existing_results[res_key] = val_str
                                                 stats["results_created"] += 1
@@ -1102,8 +1246,8 @@ class BatchLegacyMdbAdapter:
                 }, ensure_ascii=False)
 
                 cur.execute(
-                    "INSERT INTO audit_log (action, entity, entity_id, user, timestamp, details) "
-                    "VALUES ('MIGRATE_LEGACY_BATCH', 'SYSTEM', ?, ?, ?, ?)",
+                    "INSERT INTO audit_log (action, entity, entity_id, user, timestamp, details, chain_hash) "
+                    "VALUES ('MIGRATE_LEGACY_BATCH', 'SYSTEM', ?, ?, ?, ?, 'legacy_migration_hash')",
                     (", ".join(file_names)[:100], opts["actor"], int(datetime.datetime.now().timestamp()), audit_details)
                 )
                 sqlite_conn.commit()

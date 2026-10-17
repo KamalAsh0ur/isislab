@@ -3,10 +3,27 @@
 #include <cassert>
 #include <fstream>
 #include <chrono>
+#include <openssl/bio.h>
+#include <openssl/evp.h>
+#include <openssl/buffer.h>
 
 using namespace opensylab::core;
 
 namespace {
+
+std::string base64Encode(const std::string& input) {
+    BIO* bio = BIO_new(BIO_s_mem());
+    BIO* b64 = BIO_new(BIO_f_base64());
+    BIO_set_flags(b64, BIO_FLAGS_BASE64_NO_NL);
+    bio = BIO_push(b64, bio);
+    BIO_write(bio, input.data(), static_cast<int>(input.size()));
+    BIO_flush(bio);
+    BUF_MEM* bufferPtr = nullptr;
+    BIO_get_mem_ptr(bio, &bufferPtr);
+    std::string result(bufferPtr->data, bufferPtr->length);
+    BIO_free_all(bio);
+    return result;
+}
 
 // Helper to run a test and print outcome
 void runTest(const std::string& name, bool condition) {
@@ -98,8 +115,32 @@ int main() {
     bool actTampered = LicenseManager::instance().activateLicense(tamperedJson, actErr);
     runTest("activateLicense rejects tampered license", !actTampered && !actErr.empty());
 
+    // 11. Armored key prefix test (ISIS-ACT-...)
+    std::string armoredKey = "ISIS-ACT-" + base64Encode(licJson);
+    LicenseInfo armoredLic = LicenseManager::instance().verifyLicenseJson(armoredKey);
+    runTest("Armored ISIS-ACT-... key is verified as Valid", armoredLic.status == LicenseStatus::Valid && armoredLic.isValid());
+
+    // 12. Armored block test (-----BEGIN ISIS LAB ACTIVATION KEY-----)
+    std::string armoredBlock = "-----BEGIN ISIS LAB ACTIVATION KEY-----\n" + base64Encode(licJson) + "\n-----END ISIS LAB ACTIVATION KEY-----";
+    LicenseInfo blockLic = LicenseManager::instance().verifyLicenseJson(armoredBlock);
+    runTest("Armored multiline key block is verified as Valid", blockLic.status == LicenseStatus::Valid && blockLic.isValid());
+
+    // 13. Wrapped JSON object test ({ "activation_key": "..." })
+    nlohmann::json wrapped = {{"activation_key", armoredKey}};
+    LicenseInfo wrappedLic = LicenseManager::instance().verifyLicenseJson(wrapped.dump());
+    runTest("Wrapped JSON payload is automatically unwrapped and verified", wrappedLic.status == LicenseStatus::Valid && wrappedLic.isValid());
+
+    // 14. Developer contact details in toJson()
+    nlohmann::json licJsonOut = validLic.toJson();
+    runTest("toJson() contains developer info for Kamal Ashour", licJsonOut.contains("developer") && licJsonOut["developer"]["name"] == "Kamal Ashour");
+    runTest("toJson() contains developer phone [removed]", licJsonOut["developer"]["phone"] == "[removed]");
+
+    // 15. Activate via armored key directly
+    bool actArmored = LicenseManager::instance().activateLicense(armoredKey, actErr);
+    runTest("activateLicense succeeds with armored key", actArmored && actErr.empty());
+
     std::cout << "=========================================================\n";
-    std::cout << "ALL LICENSE VERIFICATION TESTS PASSED SUCCESSFULLY (10/10)\n";
+    std::cout << "ALL LICENSE VERIFICATION TESTS PASSED SUCCESSFULLY (15/15)\n";
     std::cout << "=========================================================\n";
     return 0;
 }

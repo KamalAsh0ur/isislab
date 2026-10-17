@@ -370,6 +370,19 @@ std::unique_ptr<opensylab::core::Order> orderFromRow(sqlite3_stmt *stmt) {
   order->setVisitId(sqlite3_column_int(stmt, 11));
   order->setPatientId(sqlite3_column_int(stmt, 12));
   order->setPrice(sqlite3_column_double(stmt, 13));
+  if (sqlite3_column_count(stmt) > 14) {
+    const std::string discType = columnText(stmt, 14);
+    order->setDiscountType(discType.empty() ? "NONE" : discType);
+    order->setDiscountValue(sqlite3_column_double(stmt, 15));
+    const double netP = sqlite3_column_double(stmt, 16);
+    order->setNetPrice((netP > 0.0 || order->getDiscountValue() > 0.0) ? netP : order->getPrice());
+  } else {
+    order->calculateNetPrice();
+  }
+  if (sqlite3_column_count(stmt) > 17) {
+    order->setB2bClientId(sqlite3_column_int(stmt, 17));
+    order->setB2bCommissionAmount(sqlite3_column_double(stmt, 18));
+  }
   return order;
 }
 
@@ -1225,7 +1238,199 @@ const std::vector<Database::Migration> &Database::getMigrations() {
       {29, "Add performance indexes for patient history, order patient lookup, and created_at",
        "CREATE INDEX IF NOT EXISTS idx_orders_patient_id ON orders(patient_id);\n"
        "CREATE INDEX IF NOT EXISTS idx_results_order_status ON test_results(order_id, status);\n"
-       "CREATE INDEX IF NOT EXISTS idx_patients_created_at ON patients(created_at DESC);"}
+       "CREATE INDEX IF NOT EXISTS idx_patients_created_at ON patients(created_at DESC);"},
+      {30, "Add discount and net_price to orders, and price to test_definitions",
+       "ALTER TABLE orders ADD COLUMN discount_type TEXT DEFAULT 'NONE';\n"
+       "ALTER TABLE orders ADD COLUMN discount_value REAL DEFAULT 0.0;\n"
+       "ALTER TABLE orders ADD COLUMN net_price REAL DEFAULT 0.0;\n"
+       "ALTER TABLE test_definitions ADD COLUMN price REAL DEFAULT 0.0;"},
+      {31, "Add laboratory accounting expenses system and seed initial consumables",
+       "CREATE TABLE IF NOT EXISTS expenses (\n"
+       "    id INTEGER PRIMARY KEY AUTOINCREMENT,\n"
+       "    expense_number TEXT NOT NULL UNIQUE,\n"
+       "    category TEXT NOT NULL,\n"
+       "    amount REAL NOT NULL,\n"
+       "    payment_method TEXT NOT NULL DEFAULT 'CASH',\n"
+       "    payee TEXT NOT NULL,\n"
+       "    description TEXT,\n"
+       "    receipt_ref TEXT,\n"
+       "    recorded_by TEXT NOT NULL,\n"
+       "    recorded_at INTEGER NOT NULL,\n"
+       "    status TEXT NOT NULL DEFAULT 'PAID'\n"
+       ");\n"
+       "CREATE INDEX IF NOT EXISTS idx_expenses_category ON expenses(category);\n"
+       "CREATE INDEX IF NOT EXISTS idx_expenses_recorded_at ON expenses(recorded_at DESC);\n"
+       "INSERT OR IGNORE INTO inventory_items (id, name, batch_number, quantity, reorder_level, unit, expiration_date, location, status) "
+       "VALUES (1, 'Purple EDTA Blood Collection Tube (CBC/Hematology)', 'LOT-EDTA-2026A', 500, 50, 'Tube', 1800000000, 'Cabinet A-1', 'ACTIVE');\n"
+       "INSERT OR IGNORE INTO inventory_items (id, name, batch_number, quantity, reorder_level, unit, expiration_date, location, status) "
+       "VALUES (2, 'Yellow Gel/SST Serum Separator Tube (Chemistry/Immuno)', 'LOT-SST-2026B', 500, 50, 'Tube', 1800000000, 'Cabinet A-2', 'ACTIVE');\n"
+       "INSERT OR IGNORE INTO inventory_items (id, name, batch_number, quantity, reorder_level, unit, expiration_date, location, status) "
+       "VALUES (3, 'Light Blue Sodium Citrate Tube (Coagulation/PT/APTT)', 'LOT-CIT-2026C', 300, 30, 'Tube', 1800000000, 'Cabinet A-3', 'ACTIVE');\n"
+       "INSERT OR IGNORE INTO inventory_items (id, name, batch_number, quantity, reorder_level, unit, expiration_date, location, status) "
+       "VALUES (4, 'Grey Fluoride/Oxalate Tube (Glucose/Lactate)', 'LOT-GLU-2026D', 300, 30, 'Tube', 1800000000, 'Cabinet A-4', 'ACTIVE');\n"
+       "INSERT OR IGNORE INTO inventory_items (id, name, batch_number, quantity, reorder_level, unit, expiration_date, location, status) "
+       "VALUES (5, 'Sterile Specimen Container (Urine/Stool/Microscopy)', 'LOT-CUP-2026E', 400, 40, 'Container', 1800000000, 'Cabinet B-1', 'ACTIVE');"},
+      {32, "Add Quality Control (QC) system with Levey-Jennings and Westgard multi-rules",
+       "CREATE TABLE IF NOT EXISTS qc_lots (\n"
+       "    id INTEGER PRIMARY KEY AUTOINCREMENT,\n"
+       "    test_code TEXT NOT NULL,\n"
+       "    control_name TEXT NOT NULL,\n"
+       "    lot_number TEXT NOT NULL,\n"
+       "    level INTEGER NOT NULL DEFAULT 1,\n"
+       "    target_mean REAL NOT NULL,\n"
+       "    target_sd REAL NOT NULL,\n"
+       "    unit TEXT NOT NULL DEFAULT '',\n"
+       "    expiration_date TEXT,\n"
+       "    is_active INTEGER NOT NULL DEFAULT 1,\n"
+       "    created_at INTEGER NOT NULL\n"
+       ");\n"
+       "CREATE INDEX IF NOT EXISTS idx_qc_lots_test ON qc_lots(test_code, is_active);\n"
+       "CREATE TABLE IF NOT EXISTS qc_runs (\n"
+       "    id INTEGER PRIMARY KEY AUTOINCREMENT,\n"
+       "    lot_id INTEGER NOT NULL REFERENCES qc_lots(id) ON DELETE CASCADE,\n"
+       "    value REAL NOT NULL,\n"
+       "    z_score REAL NOT NULL,\n"
+       "    status TEXT NOT NULL DEFAULT 'PASS',\n"
+       "    violated_rules TEXT DEFAULT '',\n"
+       "    operator TEXT NOT NULL,\n"
+       "    corrective_action TEXT DEFAULT '',\n"
+       "    run_time INTEGER NOT NULL\n"
+       ");\n"
+       "CREATE INDEX IF NOT EXISTS idx_qc_runs_lot ON qc_runs(lot_id, run_time);\n"
+       "INSERT OR IGNORE INTO qc_lots (id, test_code, control_name, lot_number, level, target_mean, target_sd, unit, expiration_date, is_active, created_at) "
+       "VALUES (1, 'GLU', 'Bio-Rad Liquichek Normal Glucose', 'LOT-GLU-L1-2026', 1, 95.0, 3.5, 'mg/dL', '2027-12-31', 1, 1700000000);\n"
+       "INSERT OR IGNORE INTO qc_lots (id, test_code, control_name, lot_number, level, target_mean, target_sd, unit, expiration_date, is_active, created_at) "
+       "VALUES (2, 'GLU', 'Bio-Rad Liquichek High Glucose', 'LOT-GLU-L2-2026', 2, 240.0, 8.0, 'mg/dL', '2027-12-31', 1, 1700000000);\n"
+       "INSERT OR IGNORE INTO qc_lots (id, test_code, control_name, lot_number, level, target_mean, target_sd, unit, expiration_date, is_active, created_at) "
+       "VALUES (3, 'ALT', 'Human Humatrol Normal ALT/SGPT', 'LOT-ALT-N-2026', 1, 32.0, 2.2, 'U/L', '2027-12-31', 1, 1700000000);\n"
+       "INSERT OR IGNORE INTO qc_lots (id, test_code, control_name, lot_number, level, target_mean, target_sd, unit, expiration_date, is_active, created_at) "
+       "VALUES (4, 'ALT', 'Human Humatrol Abnormal ALT/SGPT', 'LOT-ALT-P-2026', 2, 110.0, 6.5, 'U/L', '2027-12-31', 1, 1700000000);\n"
+       "INSERT OR IGNORE INTO qc_lots (id, test_code, control_name, lot_number, level, target_mean, target_sd, unit, expiration_date, is_active, created_at) "
+       "VALUES (5, 'HB', 'Mindray CBC Control Normal Hemoglobin', 'LOT-CBC-N-2026', 1, 13.5, 0.4, 'g/dL', '2027-12-31', 1, 1700000000);\n"
+       "INSERT OR IGNORE INTO qc_runs (id, lot_id, value, z_score, status, violated_rules, operator, corrective_action, run_time) VALUES "
+       "(1, 1, 94.8, -0.06, 'PASS', '', 'admin', '', 1700001000),\n"
+       "(2, 1, 96.2, 0.34, 'PASS', '', 'admin', '', 1700087400),\n"
+       "(3, 1, 93.9, -0.31, 'PASS', '', 'admin', '', 1700173800),\n"
+       "(4, 1, 95.5, 0.14, 'PASS', '', 'admin', '', 1700260200),\n"
+       "(5, 1, 102.5, 2.14, 'WARNING', '1_2s', 'admin', 'Inspected photometer cuvette', 1700346600),\n"
+       "(6, 1, 95.1, 0.03, 'PASS', '', 'admin', '', 1700433000),\n"
+       "(7, 1, 94.2, -0.23, 'PASS', '', 'admin', '', 1700519400);"},
+      {33, "Add Analyzer Interfacing & ASTM/HL7 Staging Inbox",
+       "CREATE TABLE IF NOT EXISTS analyzer_devices (\n"
+       "    id INTEGER PRIMARY KEY AUTOINCREMENT,\n"
+       "    name TEXT NOT NULL UNIQUE,\n"
+       "    model TEXT NOT NULL,\n"
+       "    protocol TEXT NOT NULL DEFAULT 'ASTM',\n"
+       "    connection_type TEXT NOT NULL DEFAULT 'TCP',\n"
+       "    host_ip TEXT DEFAULT '127.0.0.1',\n"
+       "    port INTEGER DEFAULT 5100,\n"
+       "    com_port TEXT DEFAULT 'COM1',\n"
+       "    baud_rate INTEGER DEFAULT 9600,\n"
+       "    is_enabled INTEGER NOT NULL DEFAULT 1,\n"
+       "    status TEXT NOT NULL DEFAULT 'LISTENING',\n"
+       "    last_heartbeat INTEGER DEFAULT 0\n"
+       ");\n"
+       "CREATE TABLE IF NOT EXISTS analyzer_inbox (\n"
+       "    id INTEGER PRIMARY KEY AUTOINCREMENT,\n"
+       "    analyzer_name TEXT NOT NULL,\n"
+       "    sample_barcode TEXT NOT NULL,\n"
+       "    test_code TEXT NOT NULL,\n"
+       "    result_value TEXT NOT NULL,\n"
+       "    unit TEXT DEFAULT '',\n"
+       "    flag TEXT DEFAULT 'N',\n"
+       "    raw_packet TEXT DEFAULT '',\n"
+       "    received_at INTEGER NOT NULL,\n"
+       "    status TEXT NOT NULL DEFAULT 'PENDING',\n"
+       "    order_id INTEGER DEFAULT 0\n"
+       ");\n"
+       "CREATE INDEX IF NOT EXISTS idx_analyzer_inbox_barcode ON analyzer_inbox(sample_barcode, status);\n"
+       "INSERT OR IGNORE INTO analyzer_devices (id, name, model, protocol, connection_type, host_ip, port, is_enabled, status) "
+       "VALUES (1, 'Mindray BC-5000', 'BC-5000 5-Part Hematology', 'ASTM', 'TCP', '192.168.1.150', 5100, 1, 'LISTENING');\n"
+       "INSERT OR IGNORE INTO analyzer_devices (id, name, model, protocol, connection_type, host_ip, port, is_enabled, status) "
+       "VALUES (2, 'Sysmex XP-300', 'XP-300 Automated Hematology', 'ASTM', 'TCP', '192.168.1.151', 5101, 1, 'LISTENING');\n"
+       "INSERT OR IGNORE INTO analyzer_devices (id, name, model, protocol, connection_type, host_ip, port, is_enabled, status) "
+       "VALUES (3, 'Dirui CS-T240', 'CS-T240 Auto-Chemistry Analyzer', 'ASTM', 'TCP', '192.168.1.152', 5102, 1, 'LISTENING');"},
+      {34, "Add B2B Partner Management, Custom Pricing Rules, Ledger Transactions, and Home Visits",
+       "CREATE TABLE IF NOT EXISTS b2b_clients (\n"
+       "    id INTEGER PRIMARY KEY AUTOINCREMENT,\n"
+       "    client_code TEXT UNIQUE NOT NULL,\n"
+       "    name_ar TEXT NOT NULL,\n"
+       "    name_en TEXT NOT NULL,\n"
+       "    client_type TEXT NOT NULL,\n"
+       "    contact_person TEXT DEFAULT '',\n"
+       "    phone TEXT DEFAULT '',\n"
+       "    whatsapp TEXT DEFAULT '',\n"
+       "    email TEXT DEFAULT '',\n"
+       "    address TEXT DEFAULT '',\n"
+       "    tax_registration TEXT DEFAULT '',\n"
+       "    pricing_model TEXT DEFAULT 'CUSTOM_PRICE',\n"
+       "    default_discount_pct REAL DEFAULT 0.0,\n"
+       "    default_commission_pct REAL DEFAULT 0.0,\n"
+       "    credit_limit REAL DEFAULT 0.0,\n"
+       "    payment_terms TEXT DEFAULT 'MONTHLY',\n"
+       "    current_balance REAL DEFAULT 0.0,\n"
+       "    is_active INTEGER DEFAULT 1,\n"
+       "    notes TEXT DEFAULT '',\n"
+       "    created_at INTEGER NOT NULL,\n"
+       "    updated_at INTEGER NOT NULL\n"
+       ");\n"
+       "CREATE INDEX IF NOT EXISTS idx_b2b_clients_type ON b2b_clients(client_type, is_active);\n"
+       "CREATE TABLE IF NOT EXISTS b2b_price_rules (\n"
+       "    id INTEGER PRIMARY KEY AUTOINCREMENT,\n"
+       "    b2b_client_id INTEGER NOT NULL REFERENCES b2b_clients(id) ON DELETE CASCADE,\n"
+       "    item_type TEXT NOT NULL,\n"
+       "    item_id INTEGER NOT NULL,\n"
+       "    custom_price REAL NOT NULL,\n"
+       "    commission_amount REAL DEFAULT 0.0,\n"
+       "    commission_pct REAL DEFAULT 0.0,\n"
+       "    is_active INTEGER DEFAULT 1,\n"
+       "    updated_at INTEGER NOT NULL,\n"
+       "    UNIQUE(b2b_client_id, item_type, item_id)\n"
+       ");\n"
+       "CREATE INDEX IF NOT EXISTS idx_b2b_price_rules_client ON b2b_price_rules(b2b_client_id);\n"
+       "CREATE TABLE IF NOT EXISTS b2b_transactions (\n"
+       "    id INTEGER PRIMARY KEY AUTOINCREMENT,\n"
+       "    transaction_id TEXT UNIQUE NOT NULL,\n"
+       "    b2b_client_id INTEGER NOT NULL REFERENCES b2b_clients(id),\n"
+       "    order_id TEXT DEFAULT '',\n"
+       "    transaction_type TEXT NOT NULL,\n"
+       "    debit REAL DEFAULT 0.0,\n"
+       "    credit REAL DEFAULT 0.0,\n"
+       "    running_balance REAL NOT NULL,\n"
+       "    payment_method TEXT DEFAULT '',\n"
+       "    reference_no TEXT DEFAULT '',\n"
+       "    notes TEXT DEFAULT '',\n"
+       "    recorded_by TEXT NOT NULL,\n"
+       "    created_at INTEGER NOT NULL\n"
+       ");\n"
+       "CREATE INDEX IF NOT EXISTS idx_b2b_tx_client ON b2b_transactions(b2b_client_id, created_at);\n"
+       "CREATE TABLE IF NOT EXISTS home_visit_bookings (\n"
+       "    id INTEGER PRIMARY KEY AUTOINCREMENT,\n"
+       "    visit_code TEXT UNIQUE NOT NULL,\n"
+       "    patient_name TEXT NOT NULL,\n"
+       "    patient_phone TEXT NOT NULL,\n"
+       "    patient_address TEXT NOT NULL,\n"
+       "    landmark TEXT DEFAULT '',\n"
+       "    scheduled_date TEXT NOT NULL,\n"
+       "    scheduled_time_slot TEXT NOT NULL,\n"
+       "    requested_tests TEXT NOT NULL,\n"
+       "    assigned_phlebotomist TEXT DEFAULT '',\n"
+       "    visit_fee REAL DEFAULT 0.0,\n"
+       "    status TEXT DEFAULT 'PENDING',\n"
+       "    order_id TEXT DEFAULT '',\n"
+       "    notes TEXT DEFAULT '',\n"
+       "    created_at INTEGER NOT NULL,\n"
+       "    updated_at INTEGER NOT NULL\n"
+       ");\n"
+       "CREATE INDEX IF NOT EXISTS idx_home_visits_date ON home_visit_bookings(scheduled_date, status);\n"
+       "INSERT OR IGNORE INTO b2b_clients (id, client_code, name_ar, name_en, client_type, contact_person, phone, default_discount_pct, default_commission_pct, payment_terms, created_at, updated_at) "
+       "VALUES (1, 'HOSP-001', 'مستشفى الأمل التخصصي', 'Al-Amal Specialized Hospital', 'HOSPITAL', 'Dr. Mahmoud Fawzy', '01012345678', 20.0, 0.0, 'MONTHLY', 1700000000, 1700000000);\n"
+       "INSERT OR IGNORE INTO b2b_clients (id, client_code, name_ar, name_en, client_type, contact_person, phone, default_discount_pct, default_commission_pct, payment_terms, created_at, updated_at) "
+       "VALUES (2, 'CLN-002', 'مجمع عيادات النور التخصصية', 'El-Nour Medical Center', 'CLINIC', 'Dr. Salma Ezzat', '01123456789', 15.0, 0.0, 'NET_30', 1700000000, 1700000000);\n"
+       "INSERT OR IGNORE INTO b2b_clients (id, client_code, name_ar, name_en, client_type, contact_person, phone, default_discount_pct, default_commission_pct, payment_terms, created_at, updated_at) "
+       "VALUES (3, 'DOC-003', 'د. أحمد منصور (استشاري باطنة وسكر)', 'Dr. Ahmed Mansour (Internal Med)', 'DOCTOR', 'Dr. Ahmed Mansour', '01234567890', 0.0, 15.0, 'MONTHLY', 1700000000, 1700000000);\n"
+       "INSERT OR IGNORE INTO b2b_clients (id, client_code, name_ar, name_en, client_type, contact_person, phone, default_discount_pct, default_commission_pct, payment_terms, created_at, updated_at) "
+       "VALUES (4, 'LAB-004', 'معمل الشروق الشريك (Outsource)', 'Al-Shorouk Lab Partner', 'LAB_PARTNER', 'Chem. Tarek Adel', '01512345678', 0.0, 0.0, 'WEEKLY', 1700000000, 1700000000);"}
   };
   return migrations;
 }
@@ -1400,6 +1605,22 @@ bool Database::runMigrations() {
           LOG_ERROR("[Migration] ERROR adding clinical_title to users: {}", alterErr ? alterErr : "unknown");
           sqlite3_free(alterErr);
           return false;
+        }
+      }
+    }
+    if (migration.version == 34) {
+      if (!columnExists(db_, "orders", "b2b_client_id")) {
+        char *alterErr = nullptr;
+        if (sqlite3_exec(db_, "ALTER TABLE orders ADD COLUMN b2b_client_id INTEGER DEFAULT 0;", nullptr, nullptr, &alterErr) != SQLITE_OK) {
+          LOG_ERROR("[Migration] ERROR adding b2b_client_id to orders: {}", alterErr ? alterErr : "unknown");
+          sqlite3_free(alterErr);
+        }
+      }
+      if (!columnExists(db_, "orders", "b2b_commission_amount")) {
+        char *alterErr = nullptr;
+        if (sqlite3_exec(db_, "ALTER TABLE orders ADD COLUMN b2b_commission_amount REAL DEFAULT 0.0;", nullptr, nullptr, &alterErr) != SQLITE_OK) {
+          LOG_ERROR("[Migration] ERROR adding b2b_commission_amount to orders: {}", alterErr ? alterErr : "unknown");
+          sqlite3_free(alterErr);
         }
       }
     }
@@ -3401,11 +3622,16 @@ bool Database::createOrder(const core::Order &order, const std::string &actor) {
     return false;
   }
 
+  core::Order orderCopy = order;
+  orderCopy.calculateNetPrice();
+
   const char *insertSQL = R"(
         INSERT INTO orders (order_id, sample_id, test_type, status, priority,
                            requested_date, completed_date, requested_by, notes,
-                           test_definition_id, visit_id, patient_id, price)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+                           test_definition_id, visit_id, patient_id, price,
+                           discount_type, discount_value, net_price,
+                           b2b_client_id, b2b_commission_amount)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
     )";
 
   sqlite3_stmt *rawStmt = nullptr;
@@ -3419,38 +3645,182 @@ bool Database::createOrder(const core::Order &order, const std::string &actor) {
   }
   auto stmt = makeStatement(rawStmt);
 
-  sqlite3_bind_text(stmt.get(), 1, order.getOrderId().c_str(), -1, SQLITE_TRANSIENT);
-  sqlite3_bind_text(stmt.get(), 2, order.getSampleId().c_str(), -1, SQLITE_TRANSIENT);
-  sqlite3_bind_text(stmt.get(), 3, order.getTestType().c_str(), -1, SQLITE_TRANSIENT);
-  sqlite3_bind_text(stmt.get(), 4, order.getStatusString().c_str(), -1, SQLITE_TRANSIENT);
-  sqlite3_bind_text(stmt.get(), 5, order.getPriorityString().c_str(), -1, SQLITE_TRANSIENT);
-  sqlite3_bind_int64(stmt.get(), 6, static_cast<sqlite3_int64>(order.getRequestedDate()));
-  sqlite3_bind_int64(stmt.get(), 7, static_cast<sqlite3_int64>(order.getCompletedDate()));
-  sqlite3_bind_text(stmt.get(), 8, order.getRequestedBy().c_str(), -1, SQLITE_TRANSIENT);
-  sqlite3_bind_text(stmt.get(), 9, order.getNotes().c_str(), -1, SQLITE_TRANSIENT);
-  sqlite3_bind_int(stmt.get(), 10, order.getTestDefinitionId());
-  sqlite3_bind_int(stmt.get(), 11, order.getVisitId());
-  sqlite3_bind_int(stmt.get(), 12, order.getPatientId());
-  sqlite3_bind_double(stmt.get(), 13, order.getPrice());
+  sqlite3_bind_text(stmt.get(), 1, orderCopy.getOrderId().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt.get(), 2, orderCopy.getSampleId().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt.get(), 3, orderCopy.getTestType().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt.get(), 4, orderCopy.getStatusString().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt.get(), 5, orderCopy.getPriorityString().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_int64(stmt.get(), 6, static_cast<sqlite3_int64>(orderCopy.getRequestedDate()));
+  sqlite3_bind_int64(stmt.get(), 7, static_cast<sqlite3_int64>(orderCopy.getCompletedDate()));
+  sqlite3_bind_text(stmt.get(), 8, orderCopy.getRequestedBy().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt.get(), 9, orderCopy.getNotes().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_int(stmt.get(), 10, orderCopy.getTestDefinitionId());
+  sqlite3_bind_int(stmt.get(), 11, orderCopy.getVisitId());
+  sqlite3_bind_int(stmt.get(), 12, orderCopy.getPatientId());
+  sqlite3_bind_double(stmt.get(), 13, orderCopy.getPrice());
+  sqlite3_bind_text(stmt.get(), 14, orderCopy.getDiscountType().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_double(stmt.get(), 15, orderCopy.getDiscountValue());
+  sqlite3_bind_double(stmt.get(), 16, orderCopy.getNetPrice());
+  sqlite3_bind_int(stmt.get(), 17, orderCopy.getB2bClientId());
+  sqlite3_bind_double(stmt.get(), 18, orderCopy.getB2bCommissionAmount());
 
   rc = sqlite3_step(stmt.get());
 
   if (rc != SQLITE_DONE) {
     {const std::string _rbErr = sqlite3_errmsg(db_);
     sqlite3_exec(db_, "ROLLBACK;", nullptr, nullptr, nullptr);
-        setError("Fehler beim EinfÃ¼gen des Auftrags: " +
+        setError("Fehler beim Einfügen des Auftrags: " +
              std::string(_rbErr));}
     return false;
   }
 
+  // Auto-record B2B institutional transaction in ledger if B2B client selected
+  if (orderCopy.getB2bClientId() > 0) {
+    sqlite3_stmt *clientStmt = nullptr;
+    const char *selClientSql = "SELECT client_type, current_balance FROM b2b_clients WHERE id = ? LIMIT 1;";
+    if (sqlite3_prepare_v2(db_, selClientSql, -1, &clientStmt, nullptr) == SQLITE_OK) {
+      sqlite3_bind_int(clientStmt, 1, orderCopy.getB2bClientId());
+      if (sqlite3_step(clientStmt) == SQLITE_ROW) {
+        const auto *cTypeRaw = sqlite3_column_text(clientStmt, 0);
+        std::string cType = cTypeRaw ? reinterpret_cast<const char*>(cTypeRaw) : "";
+        double curBal = sqlite3_column_double(clientStmt, 1);
+        double debit = 0.0;
+        double credit = 0.0;
+        std::string txType = "ORDER_CHARGE";
+        std::string txNotes = "Order charge #" + orderCopy.getOrderId();
+        if (cType == "DOCTOR") {
+          txType = "COMMISSION_ACCRUED";
+          credit = orderCopy.getB2bCommissionAmount();
+          curBal += credit; // Lab owes commission to doctor
+          txNotes = "Referral commission for order #" + orderCopy.getOrderId();
+        } else {
+          debit = orderCopy.getNetPrice();
+          curBal += debit; // Institutional client owes order fee to lab
+        }
+        sqlite3_finalize(clientStmt);
+
+        // Update client running balance
+        sqlite3_stmt *updClientStmt = nullptr;
+        if (sqlite3_prepare_v2(db_, "UPDATE b2b_clients SET current_balance = ?, updated_at = ? WHERE id = ?;", -1, &updClientStmt, nullptr) == SQLITE_OK) {
+          sqlite3_bind_double(updClientStmt, 1, curBal);
+          sqlite3_bind_int64(updClientStmt, 2, static_cast<int64_t>(std::time(nullptr)));
+          sqlite3_bind_int(updClientStmt, 3, orderCopy.getB2bClientId());
+          sqlite3_step(updClientStmt);
+          sqlite3_finalize(updClientStmt);
+        }
+
+        // Insert ledger transaction entry
+        sqlite3_stmt *txStmt = nullptr;
+        const std::string txId = "TX-" + std::to_string(std::time(nullptr)) + "-" + orderCopy.getOrderId();
+        const char *insTxSql = 
+            "INSERT INTO b2b_transactions (transaction_id, b2b_client_id, order_id, transaction_type, "
+            "debit, credit, running_balance, payment_method, notes, recorded_by, created_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, 'ACCOUNT', ?, ?, ?);";
+        if (sqlite3_prepare_v2(db_, insTxSql, -1, &txStmt, nullptr) == SQLITE_OK) {
+          sqlite3_bind_text(txStmt, 1, txId.c_str(), -1, SQLITE_TRANSIENT);
+          sqlite3_bind_int(txStmt, 2, orderCopy.getB2bClientId());
+          sqlite3_bind_text(txStmt, 3, orderCopy.getOrderId().c_str(), -1, SQLITE_TRANSIENT);
+          sqlite3_bind_text(txStmt, 4, txType.c_str(), -1, SQLITE_TRANSIENT);
+          sqlite3_bind_double(txStmt, 5, debit);
+          sqlite3_bind_double(txStmt, 6, credit);
+          sqlite3_bind_double(txStmt, 7, curBal);
+          sqlite3_bind_text(txStmt, 8, txNotes.c_str(), -1, SQLITE_TRANSIENT);
+          sqlite3_bind_text(txStmt, 9, actor.empty() ? "system" : actor.c_str(), -1, SQLITE_TRANSIENT);
+          sqlite3_bind_int64(txStmt, 10, static_cast<int64_t>(std::time(nullptr)));
+          sqlite3_step(txStmt);
+          sqlite3_finalize(txStmt);
+        }
+      } else {
+        sqlite3_finalize(clientStmt);
+      }
+    }
+  }
+
+  // Automatically record financial transaction in invoices table
+  int visitId = orderCopy.getVisitId();
+  if (visitId <= 0) {
+    sqlite3_stmt *vStmt = nullptr;
+    if (sqlite3_prepare_v2(db_, "SELECT visit_id FROM samples WHERE sample_id = ? LIMIT 1;", -1, &vStmt, nullptr) == SQLITE_OK) {
+      sqlite3_bind_text(vStmt, 1, orderCopy.getSampleId().c_str(), -1, SQLITE_TRANSIENT);
+      if (sqlite3_step(vStmt) == SQLITE_ROW) {
+        visitId = sqlite3_column_int(vStmt, 0);
+      }
+      sqlite3_finalize(vStmt);
+    }
+  }
+  if (visitId > 0 && orderCopy.getNetPrice() > 0.0) {
+    const std::string invNumber = "INV-" + orderCopy.getOrderId();
+    sqlite3_stmt *invStmt = nullptr;
+    const char *invSql =
+        "INSERT OR IGNORE INTO invoices (invoice_number, visit_id, subtotal, discount_type, "
+        "discount_value, net_total, paid, balance, status, created_at) "
+        "VALUES (?, ?, ?, ?, ?, ?, 0.0, ?, 'UNPAID', ?);";
+    if (sqlite3_prepare_v2(db_, invSql, -1, &invStmt, nullptr) == SQLITE_OK) {
+      sqlite3_bind_text(invStmt, 1, invNumber.c_str(), -1, SQLITE_TRANSIENT);
+      sqlite3_bind_int(invStmt, 2, visitId);
+      sqlite3_bind_double(invStmt, 3, orderCopy.getPrice());
+      sqlite3_bind_text(invStmt, 4, orderCopy.getDiscountType().c_str(), -1, SQLITE_TRANSIENT);
+      sqlite3_bind_double(invStmt, 5, orderCopy.getDiscountValue());
+      sqlite3_bind_double(invStmt, 6, orderCopy.getNetPrice());
+      sqlite3_bind_double(invStmt, 7, orderCopy.getNetPrice());
+      sqlite3_bind_int64(invStmt, 8, static_cast<int64_t>(std::time(nullptr)));
+      sqlite3_step(invStmt);
+      sqlite3_finalize(invStmt);
+    }
+  }
+
+  // Auto-deduct consumable tube/container from inventory
+  std::string testName = orderCopy.getTestType();
+  std::string container = "";
+  if (orderCopy.getTestDefinitionId() > 0) {
+    sqlite3_stmt *tdStmt = nullptr;
+    if (sqlite3_prepare_v2(db_, "SELECT test_code, name_en, container FROM test_definitions WHERE id = ? LIMIT 1;", -1, &tdStmt, nullptr) == SQLITE_OK) {
+      sqlite3_bind_int(tdStmt, 1, orderCopy.getTestDefinitionId());
+      if (sqlite3_step(tdStmt) == SQLITE_ROW) {
+        const auto *cCode = sqlite3_column_text(tdStmt, 0);
+        const auto *cCont = sqlite3_column_text(tdStmt, 2);
+        if (cCode) testName = reinterpret_cast<const char*>(cCode);
+        if (cCont) container = reinterpret_cast<const char*>(cCont);
+      }
+      sqlite3_finalize(tdStmt);
+    }
+  }
+
+  std::string invPattern = "%SST%";
+  if (container.find("EDTA") != std::string::npos || testName.find("CBC") != std::string::npos || testName.find("Hemoglobin") != std::string::npos) {
+    invPattern = "%EDTA%";
+  } else if (container.find("Citrate") != std::string::npos || testName.find("PT") != std::string::npos || testName.find("INR") != std::string::npos || testName.find("APTT") != std::string::npos) {
+    invPattern = "%Citrate%";
+  } else if (container.find("Fluoride") != std::string::npos || testName.find("Glucose") != std::string::npos) {
+    invPattern = "%Fluoride%";
+  } else if (testName.find("Urine") != std::string::npos || testName.find("Stool") != std::string::npos) {
+    invPattern = "%Container%";
+  }
+
+  sqlite3_stmt *deductStmt = nullptr;
+  const char *deductSql = "UPDATE inventory_items SET quantity = MAX(0, quantity - 1) WHERE id = (SELECT id FROM inventory_items WHERE name LIKE ? AND status != 'DELETED' AND quantity > 0 ORDER BY id ASC LIMIT 1);";
+  if (sqlite3_prepare_v2(db_, deductSql, -1, &deductStmt, nullptr) == SQLITE_OK) {
+    sqlite3_bind_text(deductStmt, 1, invPattern.c_str(), -1, SQLITE_TRANSIENT);
+    if (sqlite3_step(deductStmt) == SQLITE_DONE && sqlite3_changes(db_) > 0) {
+      core::AuditEntry invEntry(core::AuditEntry::ActionType::UPDATE,
+                                core::AuditEntry::EntityType::INVENTORY,
+                                invPattern, normalizeActor(actor),
+                                "Auto-deducted 1 consumable unit for order " + orderCopy.getOrderId() + " (" + testName + ")");
+      logAudit(invEntry);
+    }
+    sqlite3_finalize(deductStmt);
+  }
+
   std::ostringstream details;
-  details << "Proben-ID: " << order.getSampleId()
-          << "; Testtyp: " << order.getTestType()
-          << "; Status: " << order.getStatusString()
-          << "; PrioritÃ¤t: " << order.getPriorityString();
+  details << "Proben-ID: " << orderCopy.getSampleId()
+          << "; Testtyp: " << orderCopy.getTestType()
+          << "; Status: " << orderCopy.getStatusString()
+          << "; Priorität: " << orderCopy.getPriorityString()
+          << "; Preis: " << orderCopy.getPrice()
+          << "; Netto: " << orderCopy.getNetPrice();
   core::AuditEntry entry(core::AuditEntry::ActionType::CREATE,
                          core::AuditEntry::EntityType::ORDER,
-                         order.getOrderId(), normalizeActor(actor),
+                         orderCopy.getOrderId(), normalizeActor(actor),
                          details.str());
   if (!logAudit(entry)) {
     sqlite3_exec(db_, "ROLLBACK;", nullptr, nullptr, nullptr);
@@ -3481,7 +3851,9 @@ std::unique_ptr<core::Order> Database::getOrder(int id) {
   const char *selectSQL = R"(
         SELECT id, order_id, sample_id, test_type, status, priority,
                requested_date, completed_date, requested_by, notes,
-               test_definition_id, visit_id, patient_id, price
+               test_definition_id, visit_id, patient_id, price,
+               COALESCE(discount_type, 'NONE'), COALESCE(discount_value, 0.0), COALESCE(net_price, price),
+               COALESCE(b2b_client_id, 0), COALESCE(b2b_commission_amount, 0.0)
         FROM orders WHERE id = ?;
     )";
 
@@ -3529,7 +3901,9 @@ Database::getOrderByOrderId(const std::string &orderId) {
   const char *selectSQL = R"(
         SELECT id, order_id, sample_id, test_type, status, priority,
                requested_date, completed_date, requested_by, notes,
-               test_definition_id, visit_id, patient_id, price
+               test_definition_id, visit_id, patient_id, price,
+               COALESCE(discount_type, 'NONE'), COALESCE(discount_value, 0.0), COALESCE(net_price, price),
+               COALESCE(b2b_client_id, 0), COALESCE(b2b_commission_amount, 0.0)
         FROM orders WHERE order_id = ?;
     )";
 
@@ -3579,7 +3953,9 @@ Database::getOrdersBySampleId(const std::string &sampleId) {
   const char *selectSQL = R"(
         SELECT id, order_id, sample_id, test_type, status, priority,
                requested_date, completed_date, requested_by, notes,
-               test_definition_id, visit_id, patient_id, price
+               test_definition_id, visit_id, patient_id, price,
+               COALESCE(discount_type, 'NONE'), COALESCE(discount_value, 0.0), COALESCE(net_price, price),
+               COALESCE(b2b_client_id, 0), COALESCE(b2b_commission_amount, 0.0)
         FROM orders WHERE sample_id = ? ORDER BY requested_date DESC;
     )";
 
@@ -3628,7 +4004,9 @@ std::vector<std::unique_ptr<core::Order>> Database::getAllOrders() {
   const char *selectSQL = R"(
         SELECT id, order_id, sample_id, test_type, status, priority,
                requested_date, completed_date, requested_by, notes,
-               test_definition_id, visit_id, patient_id, price
+               test_definition_id, visit_id, patient_id, price,
+               COALESCE(discount_type, 'NONE'), COALESCE(discount_value, 0.0), COALESCE(net_price, price),
+               COALESCE(b2b_client_id, 0), COALESCE(b2b_commission_amount, 0.0)
         FROM orders ORDER BY requested_date DESC;
     )";
 
@@ -3677,7 +4055,9 @@ Database::getOrdersByFilter(const OrderFilter &filter) {
   query << R"(
         SELECT id, order_id, sample_id, test_type, status, priority,
                requested_date, completed_date, requested_by, notes,
-               test_definition_id, visit_id, patient_id, price
+               test_definition_id, visit_id, patient_id, price,
+               COALESCE(discount_type, 'NONE'), COALESCE(discount_value, 0.0), COALESCE(net_price, price),
+               COALESCE(b2b_client_id, 0), COALESCE(b2b_commission_amount, 0.0)
         FROM orders
         WHERE 1=1
     )";
@@ -3825,6 +4205,9 @@ bool Database::updateOrder(const core::Order &order, const std::string &actor) {
     return false;
   }
 
+  core::Order orderCopy = order;
+  orderCopy.calculateNetPrice();
+
   const char *updateSQL = R"(
         UPDATE orders SET
             order_id = ?,
@@ -3839,7 +4222,10 @@ bool Database::updateOrder(const core::Order &order, const std::string &actor) {
             test_definition_id = ?,
             visit_id = ?,
             patient_id = ?,
-            price = ?
+            price = ?,
+            discount_type = ?,
+            discount_value = ?,
+            net_price = ?
         WHERE id = ?;
     )";
 
@@ -3856,20 +4242,23 @@ bool Database::updateOrder(const core::Order &order, const std::string &actor) {
 
   auto stmt = makeStatement(rawStmt);
 
-  sqlite3_bind_text(stmt.get(), 1, order.getOrderId().c_str(), -1, SQLITE_TRANSIENT);
-  sqlite3_bind_text(stmt.get(), 2, order.getSampleId().c_str(), -1, SQLITE_TRANSIENT);
-  sqlite3_bind_text(stmt.get(), 3, order.getTestType().c_str(), -1, SQLITE_TRANSIENT);
-  sqlite3_bind_text(stmt.get(), 4, order.getStatusString().c_str(), -1, SQLITE_TRANSIENT);
-  sqlite3_bind_text(stmt.get(), 5, order.getPriorityString().c_str(), -1, SQLITE_TRANSIENT);
-  sqlite3_bind_int64(stmt.get(), 6, static_cast<sqlite3_int64>(order.getRequestedDate()));
-  sqlite3_bind_int64(stmt.get(), 7, static_cast<sqlite3_int64>(order.getCompletedDate()));
-  sqlite3_bind_text(stmt.get(), 8, order.getRequestedBy().c_str(), -1, SQLITE_TRANSIENT);
-  sqlite3_bind_text(stmt.get(), 9, order.getNotes().c_str(), -1, SQLITE_TRANSIENT);
-  sqlite3_bind_int(stmt.get(), 10, order.getTestDefinitionId());
-  sqlite3_bind_int(stmt.get(), 11, order.getVisitId());
-  sqlite3_bind_int(stmt.get(), 12, order.getPatientId());
-  sqlite3_bind_double(stmt.get(), 13, order.getPrice());
-  sqlite3_bind_int(stmt.get(), 14, order.getId());
+  sqlite3_bind_text(stmt.get(), 1, orderCopy.getOrderId().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt.get(), 2, orderCopy.getSampleId().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt.get(), 3, orderCopy.getTestType().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt.get(), 4, orderCopy.getStatusString().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt.get(), 5, orderCopy.getPriorityString().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_int64(stmt.get(), 6, static_cast<sqlite3_int64>(orderCopy.getRequestedDate()));
+  sqlite3_bind_int64(stmt.get(), 7, static_cast<sqlite3_int64>(orderCopy.getCompletedDate()));
+  sqlite3_bind_text(stmt.get(), 8, orderCopy.getRequestedBy().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt.get(), 9, orderCopy.getNotes().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_int(stmt.get(), 10, orderCopy.getTestDefinitionId());
+  sqlite3_bind_int(stmt.get(), 11, orderCopy.getVisitId());
+  sqlite3_bind_int(stmt.get(), 12, orderCopy.getPatientId());
+  sqlite3_bind_double(stmt.get(), 13, orderCopy.getPrice());
+  sqlite3_bind_text(stmt.get(), 14, orderCopy.getDiscountType().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_double(stmt.get(), 15, orderCopy.getDiscountValue());
+  sqlite3_bind_double(stmt.get(), 16, orderCopy.getNetPrice());
+  sqlite3_bind_int(stmt.get(), 17, orderCopy.getId());
 
   rc = sqlite3_step(stmt.get());
 
@@ -10647,6 +11036,294 @@ int Database::getLowStockCount() {
   return count;
 }
 
+// -----------------------------------------------------------------------
+// Financial Accounting & Expenses
+// -----------------------------------------------------------------------
+
+bool Database::createExpense(const core::Expense &expense, const std::string &actor) {
+  std::lock_guard<std::recursive_mutex> lock(dbMutex_);
+  clearError();
+  if (!isOpen_ || db_ == nullptr) {
+    setError("Database not open");
+    return false;
+  }
+
+  const char *sql = R"(
+    INSERT INTO expenses (expense_number, category, amount, payment_method, payee, description, receipt_ref, recorded_by, recorded_at, status)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+  )";
+
+  sqlite3_stmt *stmt = nullptr;
+  if (sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr) != SQLITE_OK) {
+    setError(std::string("Failed to prepare create expense statement: ") + sqlite3_errmsg(db_));
+    return false;
+  }
+
+  const int64_t nowTs = expense.getRecordedAt() > 0 ? static_cast<int64_t>(expense.getRecordedAt()) : static_cast<int64_t>(std::time(nullptr));
+
+  sqlite3_bind_text(stmt, 1, expense.getExpenseNumber().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 2, expense.getCategory().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_double(stmt, 3, expense.getAmount());
+  sqlite3_bind_text(stmt, 4, expense.getPaymentMethod().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 5, expense.getPayee().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 6, expense.getDescription().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 7, expense.getReceiptRef().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 8, expense.getRecordedBy().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_int64(stmt, 9, nowTs);
+  sqlite3_bind_text(stmt, 10, expense.getStatus().c_str(), -1, SQLITE_TRANSIENT);
+
+  if (sqlite3_step(stmt) != SQLITE_DONE) {
+    setError(std::string("Failed to insert expense: ") + sqlite3_errmsg(db_));
+    sqlite3_finalize(stmt);
+    return false;
+  }
+
+  sqlite3_finalize(stmt);
+
+  core::AuditEntry entry(core::AuditEntry::ActionType::CREATE,
+                         core::AuditEntry::EntityType::SYSTEM,
+                         expense.getExpenseNumber(), normalizeActor(actor),
+                         "Created expense [" + expense.getCategory() + "]: " + std::to_string(expense.getAmount()) + " EGP to " + expense.getPayee());
+  logAudit(entry);
+  return true;
+}
+
+std::unique_ptr<core::Expense> Database::getExpense(int id) {
+  std::lock_guard<std::recursive_mutex> lock(dbMutex_);
+  clearError();
+  if (!isOpen_ || db_ == nullptr) return nullptr;
+
+  const char *sql = "SELECT id, expense_number, category, amount, payment_method, payee, description, receipt_ref, recorded_by, recorded_at, status FROM expenses WHERE id = ?;";
+  sqlite3_stmt *stmt = nullptr;
+  if (sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr) != SQLITE_OK) {
+    setError("Failed to prepare get expense statement");
+    return nullptr;
+  }
+
+  sqlite3_bind_int(stmt, 1, id);
+
+  std::unique_ptr<core::Expense> exp = nullptr;
+  if (sqlite3_step(stmt) == SQLITE_ROW) {
+    exp = std::make_unique<core::Expense>();
+    exp->setId(sqlite3_column_int(stmt, 0));
+    exp->setExpenseNumber(columnText(stmt, 1));
+    exp->setCategory(columnText(stmt, 2));
+    exp->setAmount(sqlite3_column_double(stmt, 3));
+    exp->setPaymentMethod(columnText(stmt, 4));
+    exp->setPayee(columnText(stmt, 5));
+    exp->setDescription(columnText(stmt, 6));
+    exp->setReceiptRef(columnText(stmt, 7));
+    exp->setRecordedBy(columnText(stmt, 8));
+    exp->setRecordedAt(static_cast<std::time_t>(sqlite3_column_int64(stmt, 9)));
+    exp->setStatus(columnText(stmt, 10));
+  }
+  sqlite3_finalize(stmt);
+  return exp;
+}
+
+std::vector<std::unique_ptr<core::Expense>> Database::listExpenses(const std::string &category, std::time_t from, std::time_t to, int limit, int offset) {
+  std::lock_guard<std::recursive_mutex> lock(dbMutex_);
+  clearError();
+  std::vector<std::unique_ptr<core::Expense>> result;
+  if (!isOpen_ || db_ == nullptr) return result;
+
+  std::ostringstream sql;
+  sql << "SELECT id, expense_number, category, amount, payment_method, payee, description, receipt_ref, recorded_by, recorded_at, status FROM expenses WHERE status != 'DELETED'";
+  if (!category.empty()) {
+    sql << " AND category = ?";
+  }
+  if (from > 0) {
+    sql << " AND recorded_at >= ?";
+  }
+  if (to > 0) {
+    sql << " AND recorded_at <= ?";
+  }
+  sql << " ORDER BY recorded_at DESC LIMIT ? OFFSET ?;";
+
+  sqlite3_stmt *stmt = nullptr;
+  if (sqlite3_prepare_v2(db_, sql.str().c_str(), -1, &stmt, nullptr) != SQLITE_OK) {
+    setError("Failed to prepare list expenses statement");
+    return result;
+  }
+
+  int bindIdx = 1;
+  if (!category.empty()) {
+    sqlite3_bind_text(stmt, bindIdx++, category.c_str(), -1, SQLITE_TRANSIENT);
+  }
+  if (from > 0) {
+    sqlite3_bind_int64(stmt, bindIdx++, static_cast<sqlite3_int64>(from));
+  }
+  if (to > 0) {
+    sqlite3_bind_int64(stmt, bindIdx++, static_cast<sqlite3_int64>(to));
+  }
+  sqlite3_bind_int(stmt, bindIdx++, limit > 0 ? limit : 100);
+  sqlite3_bind_int(stmt, bindIdx++, offset >= 0 ? offset : 0);
+
+  while (sqlite3_step(stmt) == SQLITE_ROW) {
+    auto exp = std::make_unique<core::Expense>();
+    exp->setId(sqlite3_column_int(stmt, 0));
+    exp->setExpenseNumber(columnText(stmt, 1));
+    exp->setCategory(columnText(stmt, 2));
+    exp->setAmount(sqlite3_column_double(stmt, 3));
+    exp->setPaymentMethod(columnText(stmt, 4));
+    exp->setPayee(columnText(stmt, 5));
+    exp->setDescription(columnText(stmt, 6));
+    exp->setReceiptRef(columnText(stmt, 7));
+    exp->setRecordedBy(columnText(stmt, 8));
+    exp->setRecordedAt(static_cast<std::time_t>(sqlite3_column_int64(stmt, 9)));
+    exp->setStatus(columnText(stmt, 10));
+    result.push_back(std::move(exp));
+  }
+  sqlite3_finalize(stmt);
+  return result;
+}
+
+int Database::getExpensesCount(const std::string &category, std::time_t from, std::time_t to) {
+  std::lock_guard<std::recursive_mutex> lock(dbMutex_);
+  clearError();
+  if (!isOpen_ || db_ == nullptr) return 0;
+
+  std::ostringstream sql;
+  sql << "SELECT COUNT(*) FROM expenses WHERE status != 'DELETED'";
+  if (!category.empty()) sql << " AND category = ?";
+  if (from > 0) sql << " AND recorded_at >= ?";
+  if (to > 0) sql << " AND recorded_at <= ?";
+  sql << ";";
+
+  sqlite3_stmt *stmt = nullptr;
+  if (sqlite3_prepare_v2(db_, sql.str().c_str(), -1, &stmt, nullptr) != SQLITE_OK) {
+    return 0;
+  }
+  int bindIdx = 1;
+  if (!category.empty()) sqlite3_bind_text(stmt, bindIdx++, category.c_str(), -1, SQLITE_TRANSIENT);
+  if (from > 0) sqlite3_bind_int64(stmt, bindIdx++, static_cast<sqlite3_int64>(from));
+  if (to > 0) sqlite3_bind_int64(stmt, bindIdx++, static_cast<sqlite3_int64>(to));
+
+  int count = 0;
+  if (sqlite3_step(stmt) == SQLITE_ROW) {
+    count = sqlite3_column_int(stmt, 0);
+  }
+  sqlite3_finalize(stmt);
+  return count;
+}
+
+bool Database::deleteExpense(int id, const std::string &actor) {
+  std::lock_guard<std::recursive_mutex> lock(dbMutex_);
+  clearError();
+  if (!isOpen_ || db_ == nullptr) return false;
+
+  const char *sql = "UPDATE expenses SET status = 'CANCELLED' WHERE id = ?;";
+  sqlite3_stmt *stmt = nullptr;
+  if (sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr) != SQLITE_OK) {
+    setError("Failed to prepare delete expense statement");
+    return false;
+  }
+  sqlite3_bind_int(stmt, 1, id);
+  if (sqlite3_step(stmt) != SQLITE_DONE) {
+    setError("Failed to cancel expense");
+    sqlite3_finalize(stmt);
+    return false;
+  }
+  sqlite3_finalize(stmt);
+
+  core::AuditEntry entry(core::AuditEntry::ActionType::DELETE,
+                         core::AuditEntry::EntityType::SYSTEM,
+                         std::to_string(id), normalizeActor(actor),
+                         "Cancelled expense id " + std::to_string(id));
+  logAudit(entry);
+  return true;
+}
+
+IDatabase::FinancialSummary Database::getFinancialSummary(std::time_t from, std::time_t to) {
+  std::lock_guard<std::recursive_mutex> lock(dbMutex_);
+  clearError();
+  FinancialSummary summary;
+  if (!isOpen_ || db_ == nullptr) return summary;
+
+  // 1. Invoices Revenue
+  std::ostringstream invSql;
+  invSql << "SELECT COALESCE(SUM(net_total), 0.0), COALESCE(SUM(paid), 0.0), COALESCE(SUM(balance), 0.0) FROM invoices WHERE status != 'CANCELLED'";
+  if (from > 0) invSql << " AND created_at >= ?";
+  if (to > 0) invSql << " AND created_at <= ?";
+  invSql << ";";
+
+  sqlite3_stmt *invStmt = nullptr;
+  if (sqlite3_prepare_v2(db_, invSql.str().c_str(), -1, &invStmt, nullptr) == SQLITE_OK) {
+    int bIdx = 1;
+    if (from > 0) sqlite3_bind_int64(invStmt, bIdx++, static_cast<sqlite3_int64>(from));
+    if (to > 0) sqlite3_bind_int64(invStmt, bIdx++, static_cast<sqlite3_int64>(to));
+    if (sqlite3_step(invStmt) == SQLITE_ROW) {
+      summary.totalRevenue = sqlite3_column_double(invStmt, 0);
+      summary.totalCollected = sqlite3_column_double(invStmt, 1);
+      summary.accountsReceivable = sqlite3_column_double(invStmt, 2);
+    }
+    sqlite3_finalize(invStmt);
+  }
+
+  // 2. Invoices by Status
+  std::ostringstream stSql;
+  stSql << "SELECT status, COALESCE(SUM(net_total), 0.0) FROM invoices WHERE status != 'CANCELLED'";
+  if (from > 0) stSql << " AND created_at >= ?";
+  if (to > 0) stSql << " AND created_at <= ?";
+  stSql << " GROUP BY status;";
+
+  sqlite3_stmt *stStmt = nullptr;
+  if (sqlite3_prepare_v2(db_, stSql.str().c_str(), -1, &stStmt, nullptr) == SQLITE_OK) {
+    int bIdx = 1;
+    if (from > 0) sqlite3_bind_int64(stStmt, bIdx++, static_cast<sqlite3_int64>(from));
+    if (to > 0) sqlite3_bind_int64(stStmt, bIdx++, static_cast<sqlite3_int64>(to));
+    while (sqlite3_step(stStmt) == SQLITE_ROW) {
+      const std::string st = columnText(stStmt, 0);
+      const double amt = sqlite3_column_double(stStmt, 1);
+      summary.revenueByStatus[st] = amt;
+    }
+    sqlite3_finalize(stStmt);
+  }
+
+  // 3. Expenses Total
+  std::ostringstream expSql;
+  expSql << "SELECT COALESCE(SUM(amount), 0.0) FROM expenses WHERE status != 'CANCELLED'";
+  if (from > 0) expSql << " AND recorded_at >= ?";
+  if (to > 0) expSql << " AND recorded_at <= ?";
+  expSql << ";";
+
+  sqlite3_stmt *expStmt = nullptr;
+  if (sqlite3_prepare_v2(db_, expSql.str().c_str(), -1, &expStmt, nullptr) == SQLITE_OK) {
+    int bIdx = 1;
+    if (from > 0) sqlite3_bind_int64(expStmt, bIdx++, static_cast<sqlite3_int64>(from));
+    if (to > 0) sqlite3_bind_int64(expStmt, bIdx++, static_cast<sqlite3_int64>(to));
+    if (sqlite3_step(expStmt) == SQLITE_ROW) {
+      summary.totalExpenses = sqlite3_column_double(expStmt, 0);
+    }
+    sqlite3_finalize(expStmt);
+  }
+
+  // 4. Expenses by Category
+  std::ostringstream catSql;
+  catSql << "SELECT category, COALESCE(SUM(amount), 0.0) FROM expenses WHERE status != 'CANCELLED'";
+  if (from > 0) catSql << " AND recorded_at >= ?";
+  if (to > 0) catSql << " AND recorded_at <= ?";
+  catSql << " GROUP BY category;";
+
+  sqlite3_stmt *catStmt = nullptr;
+  if (sqlite3_prepare_v2(db_, catSql.str().c_str(), -1, &catStmt, nullptr) == SQLITE_OK) {
+    int bIdx = 1;
+    if (from > 0) sqlite3_bind_int64(catStmt, bIdx++, static_cast<sqlite3_int64>(from));
+    if (to > 0) sqlite3_bind_int64(catStmt, bIdx++, static_cast<sqlite3_int64>(to));
+    while (sqlite3_step(catStmt) == SQLITE_ROW) {
+      const std::string cat = columnText(catStmt, 0);
+      const double amt = sqlite3_column_double(catStmt, 1);
+      summary.expensesByCategory[cat] = amt;
+    }
+    sqlite3_finalize(catStmt);
+  }
+
+  // 5. Net Profit
+  summary.netProfit = summary.totalCollected - summary.totalExpenses;
+
+  return summary;
+}
+
 
 
 
@@ -12800,7 +13477,1167 @@ std::vector<core::InterpretationTemplate> Database::getInterpretationTemplates(
   return results;
 }
 
+// -----------------------------------------------------------------------
+// Quality Control & Levey-Jennings / Westgard Engine (ISO 15189)
+// -----------------------------------------------------------------------
+
+bool Database::createQcLot(const core::QcLot &lot, int &outId) {
+  std::lock_guard<std::recursive_mutex> _dbLock(dbMutex_);
+  clearError();
+  if (!isOpen_) return false;
+
+  const char *sql = R"(
+      INSERT INTO qc_lots (test_code, control_name, lot_number, level, target_mean,
+                           target_sd, unit, expiration_date, is_active, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+  )";
+  sqlite3_stmt *stmt = nullptr;
+  if (sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr) != SQLITE_OK) {
+    setError("Failed to prepare QC lot insert: " + std::string(sqlite3_errmsg(db_)));
+    return false;
+  }
+  auto handle = makeStatement(stmt);
+  const int64_t now = (lot.createdAt > 0) ? lot.createdAt : static_cast<int64_t>(std::time(nullptr));
+
+  sqlite3_bind_text(stmt, 1, lot.testCode.c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 2, lot.controlName.c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 3, lot.lotNumber.c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_int(stmt, 4, lot.level);
+  sqlite3_bind_double(stmt, 5, lot.targetMean);
+  sqlite3_bind_double(stmt, 6, lot.targetSd);
+  sqlite3_bind_text(stmt, 7, lot.unit.c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 8, lot.expirationDate.c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_int(stmt, 9, lot.isActive ? 1 : 0);
+  sqlite3_bind_int64(stmt, 10, now);
+
+  if (sqlite3_step(stmt) != SQLITE_DONE) {
+    setError("Failed to insert QC lot: " + std::string(sqlite3_errmsg(db_)));
+    return false;
+  }
+  outId = static_cast<int>(sqlite3_last_insert_rowid(db_));
+
+  logAudit(core::AuditEntry(
+      core::AuditEntry::ActionType::CREATE, core::AuditEntry::EntityType::ORDER,
+      std::to_string(outId), "SYSTEM",
+      "Created QC Control Lot " + lot.lotNumber + " for analyte " + lot.testCode));
+
+  return true;
+}
+
+std::unique_ptr<core::QcLot> Database::getQcLot(int id) {
+  std::lock_guard<std::recursive_mutex> _dbLock(dbMutex_);
+  clearError();
+  if (!isOpen_) return nullptr;
+
+  const char *sql = R"(
+      SELECT id, test_code, control_name, lot_number, level, target_mean,
+             target_sd, unit, expiration_date, is_active, created_at
+      FROM qc_lots WHERE id = ?;
+  )";
+  sqlite3_stmt *stmt = nullptr;
+  if (sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr) != SQLITE_OK) return nullptr;
+  auto handle = makeStatement(stmt);
+  sqlite3_bind_int(stmt, 1, id);
+
+  if (sqlite3_step(stmt) == SQLITE_ROW) {
+    auto lot = std::make_unique<core::QcLot>();
+    lot->id = sqlite3_column_int(stmt, 0);
+    lot->testCode = columnText(stmt, 1);
+    lot->controlName = columnText(stmt, 2);
+    lot->lotNumber = columnText(stmt, 3);
+    lot->level = sqlite3_column_int(stmt, 4);
+    lot->targetMean = sqlite3_column_double(stmt, 5);
+    lot->targetSd = sqlite3_column_double(stmt, 6);
+    lot->unit = columnText(stmt, 7);
+    lot->expirationDate = columnText(stmt, 8);
+    lot->isActive = (sqlite3_column_int(stmt, 9) != 0);
+    lot->createdAt = sqlite3_column_int64(stmt, 10);
+    return lot;
+  }
+  return nullptr;
+}
+
+std::vector<core::QcLot> Database::getQcLots(const std::string &testCode, bool onlyActive) {
+  std::lock_guard<std::recursive_mutex> _dbLock(dbMutex_);
+  clearError();
+  std::vector<core::QcLot> results;
+  if (!isOpen_) return results;
+
+  std::string sql = R"(
+      SELECT id, test_code, control_name, lot_number, level, target_mean,
+             target_sd, unit, expiration_date, is_active, created_at
+      FROM qc_lots WHERE 1=1
+  )";
+  if (!testCode.empty()) {
+    sql += " AND test_code = ?";
+  }
+  if (onlyActive) {
+    sql += " AND is_active = 1";
+  }
+  sql += " ORDER BY test_code, level, id;";
+
+  sqlite3_stmt *stmt = nullptr;
+  if (sqlite3_prepare_v2(db_, sql.c_str(), -1, &stmt, nullptr) != SQLITE_OK) return results;
+  auto handle = makeStatement(stmt);
+
+  if (!testCode.empty()) {
+    sqlite3_bind_text(stmt, 1, testCode.c_str(), -1, SQLITE_TRANSIENT);
+  }
+
+  while (sqlite3_step(stmt) == SQLITE_ROW) {
+    core::QcLot lot;
+    lot.id = sqlite3_column_int(stmt, 0);
+    lot.testCode = columnText(stmt, 1);
+    lot.controlName = columnText(stmt, 2);
+    lot.lotNumber = columnText(stmt, 3);
+    lot.level = sqlite3_column_int(stmt, 4);
+    lot.targetMean = sqlite3_column_double(stmt, 5);
+    lot.targetSd = sqlite3_column_double(stmt, 6);
+    lot.unit = columnText(stmt, 7);
+    lot.expirationDate = columnText(stmt, 8);
+    lot.isActive = (sqlite3_column_int(stmt, 9) != 0);
+    lot.createdAt = sqlite3_column_int64(stmt, 10);
+    results.push_back(lot);
+  }
+  return results;
+}
+
+bool Database::recordQcRun(const core::QcRun &run, int &outId, const std::string &actor) {
+  std::lock_guard<std::recursive_mutex> _dbLock(dbMutex_);
+  clearError();
+  if (!isOpen_) return false;
+
+  auto lot = getQcLot(run.lotId);
+  if (!lot) {
+    setError("QC lot not found");
+    return false;
+  }
+
+  // Fetch prior Z-scores for this lot in chronological order
+  std::vector<double> priorZScores;
+  const char *zSql = "SELECT z_score FROM qc_runs WHERE lot_id = ? ORDER BY run_time ASC, id ASC;";
+  sqlite3_stmt *zStmt = nullptr;
+  if (sqlite3_prepare_v2(db_, zSql, -1, &zStmt, nullptr) == SQLITE_OK) {
+    auto zHandle = makeStatement(zStmt);
+    sqlite3_bind_int(zStmt, 1, run.lotId);
+    while (sqlite3_step(zStmt) == SQLITE_ROW) {
+      priorZScores.push_back(sqlite3_column_double(zStmt, 0));
+    }
+  }
+
+  // Automatic Westgard Multi-Rule Evaluation
+  const auto eval = core::WestgardEngine::evaluate(run.value, lot->targetMean, lot->targetSd, priorZScores);
+
+  std::string finalStatus = eval.status;
+  std::string violatedStr;
+  for (size_t i = 0; i < eval.violatedRules.size(); ++i) {
+    if (i > 0) violatedStr += ",";
+    violatedStr += eval.violatedRules[i];
+  }
+
+  const int64_t now = (run.runTime > 0) ? run.runTime : static_cast<int64_t>(std::time(nullptr));
+  const std::string op = run.operatorUser.empty() ? (actor.empty() ? "admin" : actor) : run.operatorUser;
+
+  const char *insertSql = R"(
+      INSERT INTO qc_runs (lot_id, value, z_score, status, violated_rules, operator, corrective_action, run_time)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+  )";
+  sqlite3_stmt *stmt = nullptr;
+  if (sqlite3_prepare_v2(db_, insertSql, -1, &stmt, nullptr) != SQLITE_OK) {
+    setError("Failed to prepare QC run insert: " + std::string(sqlite3_errmsg(db_)));
+    return false;
+  }
+  auto handle = makeStatement(stmt);
+  sqlite3_bind_int(stmt, 1, run.lotId);
+  sqlite3_bind_double(stmt, 2, run.value);
+  sqlite3_bind_double(stmt, 3, eval.zScore);
+  sqlite3_bind_text(stmt, 4, finalStatus.c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 5, violatedStr.c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 6, op.c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 7, run.correctiveAction.c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_int64(stmt, 8, now);
+
+  if (sqlite3_step(stmt) != SQLITE_DONE) {
+    setError("Failed to insert QC run: " + std::string(sqlite3_errmsg(db_)));
+    return false;
+  }
+  outId = static_cast<int>(sqlite3_last_insert_rowid(db_));
+
+  // ISO 15189 Immutable Quality Audit Log
+  logAudit(core::AuditEntry(
+      core::AuditEntry::ActionType::CREATE, core::AuditEntry::EntityType::RESULT,
+      std::to_string(outId), op,
+      "QC run recorded for " + lot->testCode + " (" + lot->controlName + "): value=" +
+          std::to_string(run.value) + " (Z=" + std::to_string(eval.zScore) + ") Status: " + finalStatus +
+          (violatedStr.empty() ? "" : " Violations: " + violatedStr)));
+
+  return true;
+}
+
+std::vector<core::QcRun> Database::getQcRuns(int lotId, int limit) {
+  std::lock_guard<std::recursive_mutex> _dbLock(dbMutex_);
+  clearError();
+  std::vector<core::QcRun> results;
+  if (!isOpen_) return results;
+
+  const char *sql = R"(
+      SELECT id, lot_id, value, z_score, status, violated_rules, operator, corrective_action, run_time
+      FROM qc_runs WHERE lot_id = ?
+      ORDER BY run_time ASC, id ASC
+      LIMIT ?;
+  )";
+  sqlite3_stmt *stmt = nullptr;
+  if (sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr) != SQLITE_OK) return results;
+  auto handle = makeStatement(stmt);
+  sqlite3_bind_int(stmt, 1, lotId);
+  sqlite3_bind_int(stmt, 2, limit > 0 ? limit : 50);
+
+  while (sqlite3_step(stmt) == SQLITE_ROW) {
+    core::QcRun r;
+    r.id = sqlite3_column_int(stmt, 0);
+    r.lotId = sqlite3_column_int(stmt, 1);
+    r.value = sqlite3_column_double(stmt, 2);
+    r.zScore = sqlite3_column_double(stmt, 3);
+    r.status = columnText(stmt, 4);
+    r.violatedRules = columnText(stmt, 5);
+    r.operatorUser = columnText(stmt, 6);
+    r.correctiveAction = columnText(stmt, 7);
+    r.runTime = sqlite3_column_int64(stmt, 8);
+    results.push_back(r);
+  }
+  return results;
+}
+
+bool Database::recordQcCorrectiveAction(int runId, const std::string &action, const std::string &actor) {
+  std::lock_guard<std::recursive_mutex> _dbLock(dbMutex_);
+  clearError();
+  if (!isOpen_) return false;
+
+  const char *sql = "UPDATE qc_runs SET corrective_action = ? WHERE id = ?;";
+  sqlite3_stmt *stmt = nullptr;
+  if (sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr) != SQLITE_OK) {
+    setError("Failed to prepare CAPA update: " + std::string(sqlite3_errmsg(db_)));
+    return false;
+  }
+  auto handle = makeStatement(stmt);
+  sqlite3_bind_text(stmt, 1, action.c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_int(stmt, 2, runId);
+
+  if (sqlite3_step(stmt) != SQLITE_DONE) {
+    setError("Failed to update CAPA: " + std::string(sqlite3_errmsg(db_)));
+    return false;
+  }
+
+  logAudit(core::AuditEntry(
+      core::AuditEntry::ActionType::UPDATE, core::AuditEntry::EntityType::RESULT,
+      std::to_string(runId), actor.empty() ? "admin" : actor,
+      "CAPA Corrective Action recorded for QC run #" + std::to_string(runId) + ": " + action));
+
+  return true;
+}
+
+bool Database::deleteQcLot(int id, const std::string &actor) {
+  std::lock_guard<std::recursive_mutex> _dbLock(dbMutex_);
+  clearError();
+  if (!isOpen_) return false;
+
+  const char *sql = "DELETE FROM qc_lots WHERE id = ?;";
+  sqlite3_stmt *stmt = nullptr;
+  if (sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr) != SQLITE_OK) return false;
+  auto handle = makeStatement(stmt);
+  sqlite3_bind_int(stmt, 1, id);
+
+  if (sqlite3_step(stmt) != SQLITE_DONE) return false;
+
+  logAudit(core::AuditEntry(
+      core::AuditEntry::ActionType::DELETE, core::AuditEntry::EntityType::ORDER,
+      std::to_string(id), actor.empty() ? "admin" : actor,
+      "Deleted QC Control Lot #" + std::to_string(id)));
+
+  return true;
+}
+
+// -----------------------------------------------------------------------
+// Laboratory Analyzer Interfacing & ASTM 1394 Queue
+// -----------------------------------------------------------------------
+
+bool Database::createAnalyzerDevice(const core::AnalyzerDevice &device, int &outId) {
+  std::lock_guard<std::recursive_mutex> _dbLock(dbMutex_);
+  clearError();
+  if (!isOpen_) return false;
+
+  const char *sql = R"(
+      INSERT INTO analyzer_devices (name, model, protocol, connection_type, host_ip, port, com_port, baud_rate, is_enabled, status, last_heartbeat)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+  )";
+  sqlite3_stmt *stmt = nullptr;
+  if (sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr) != SQLITE_OK) {
+    setError("Failed to prepare analyzer device insert: " + std::string(sqlite3_errmsg(db_)));
+    return false;
+  }
+  auto handle = makeStatement(stmt);
+  sqlite3_bind_text(stmt, 1, device.name.c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 2, device.model.c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 3, device.protocol.c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 4, device.connectionType.c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 5, device.hostIp.c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_int(stmt, 6, device.port);
+  sqlite3_bind_text(stmt, 7, device.comPort.c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_int(stmt, 8, device.baudRate);
+  sqlite3_bind_int(stmt, 9, device.isEnabled ? 1 : 0);
+  sqlite3_bind_text(stmt, 10, device.status.c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_int64(stmt, 11, static_cast<sqlite3_int64>(std::time(nullptr)));
+
+  if (sqlite3_step(stmt) != SQLITE_DONE) {
+    setError("Failed to insert analyzer device: " + std::string(sqlite3_errmsg(db_)));
+    return false;
+  }
+  outId = static_cast<int>(sqlite3_last_insert_rowid(db_));
+  return true;
+}
+
+std::vector<core::AnalyzerDevice> Database::getAnalyzerDevices(bool onlyActive) {
+  std::lock_guard<std::recursive_mutex> _dbLock(dbMutex_);
+  clearError();
+  std::vector<core::AnalyzerDevice> results;
+  if (!isOpen_) return results;
+
+  std::string sql = R"(
+      SELECT id, name, model, protocol, connection_type, host_ip, port, com_port, baud_rate, is_enabled, status, last_heartbeat
+      FROM analyzer_devices
+  )";
+  if (onlyActive) {
+    sql += " WHERE is_enabled = 1";
+  }
+  sql += " ORDER BY id ASC;";
+
+  sqlite3_stmt *stmt = nullptr;
+  if (sqlite3_prepare_v2(db_, sql.c_str(), -1, &stmt, nullptr) != SQLITE_OK) return results;
+  auto handle = makeStatement(stmt);
+
+  while (sqlite3_step(stmt) == SQLITE_ROW) {
+    core::AnalyzerDevice dev;
+    dev.id = sqlite3_column_int(stmt, 0);
+    dev.name = columnText(stmt, 1);
+    dev.model = columnText(stmt, 2);
+    dev.protocol = columnText(stmt, 3);
+    dev.connectionType = columnText(stmt, 4);
+    dev.hostIp = columnText(stmt, 5);
+    dev.port = sqlite3_column_int(stmt, 6);
+    dev.comPort = columnText(stmt, 7);
+    dev.baudRate = sqlite3_column_int(stmt, 8);
+    dev.isEnabled = (sqlite3_column_int(stmt, 9) != 0);
+    dev.status = columnText(stmt, 10);
+    dev.lastHeartbeat = sqlite3_column_int64(stmt, 11);
+    results.push_back(dev);
+  }
+  return results;
+}
+
+bool Database::updateAnalyzerStatus(int id, const std::string &status) {
+  std::lock_guard<std::recursive_mutex> _dbLock(dbMutex_);
+  clearError();
+  if (!isOpen_) return false;
+
+  const char *sql = "UPDATE analyzer_devices SET status = ?, last_heartbeat = ? WHERE id = ?;";
+  sqlite3_stmt *stmt = nullptr;
+  if (sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr) != SQLITE_OK) return false;
+  auto handle = makeStatement(stmt);
+  sqlite3_bind_text(stmt, 1, status.c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_int64(stmt, 2, static_cast<sqlite3_int64>(std::time(nullptr)));
+  sqlite3_bind_int(stmt, 3, id);
+  return sqlite3_step(stmt) == SQLITE_DONE;
+}
+
+bool Database::stageAnalyzerResult(const core::AnalyzerResultRecord &rec, int &outId) {
+  std::lock_guard<std::recursive_mutex> _dbLock(dbMutex_);
+  clearError();
+  if (!isOpen_) return false;
+
+  const char *sql = R"(
+      INSERT INTO analyzer_inbox (analyzer_name, sample_barcode, test_code, result_value, unit, flag, raw_packet, received_at, status, order_id)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+  )";
+  sqlite3_stmt *stmt = nullptr;
+  if (sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr) != SQLITE_OK) {
+    setError("Failed to prepare analyzer inbox insert: " + std::string(sqlite3_errmsg(db_)));
+    return false;
+  }
+  auto handle = makeStatement(stmt);
+  const int64_t now = (rec.receivedAt > 0) ? rec.receivedAt : static_cast<int64_t>(std::time(nullptr));
+
+  sqlite3_bind_text(stmt, 1, rec.analyzerName.c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 2, rec.sampleBarcode.c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 3, rec.testCode.c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 4, rec.resultValue.c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 5, rec.unit.c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 6, rec.flag.c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 7, rec.rawPacket.c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_int64(stmt, 8, now);
+  sqlite3_bind_text(stmt, 9, rec.status.c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_int(stmt, 10, rec.orderId);
+
+  if (sqlite3_step(stmt) != SQLITE_DONE) {
+    setError("Failed to stage analyzer result: " + std::string(sqlite3_errmsg(db_)));
+    return false;
+  }
+  outId = static_cast<int>(sqlite3_last_insert_rowid(db_));
+  return true;
+}
+
+std::vector<core::AnalyzerResultRecord> Database::getPendingAnalyzerResults(const std::string &barcode) {
+  std::lock_guard<std::recursive_mutex> _dbLock(dbMutex_);
+  clearError();
+  std::vector<core::AnalyzerResultRecord> results;
+  if (!isOpen_) return results;
+
+  std::string sql = R"(
+      SELECT id, analyzer_name, sample_barcode, test_code, result_value, unit, flag, raw_packet, received_at, status, order_id
+      FROM analyzer_inbox
+      WHERE status = 'PENDING'
+  )";
+  if (!barcode.empty()) {
+    sql += " AND sample_barcode = ?";
+  }
+  sql += " ORDER BY received_at DESC LIMIT 100;";
+
+  sqlite3_stmt *stmt = nullptr;
+  if (sqlite3_prepare_v2(db_, sql.c_str(), -1, &stmt, nullptr) != SQLITE_OK) return results;
+  auto handle = makeStatement(stmt);
+
+  if (!barcode.empty()) {
+    sqlite3_bind_text(stmt, 1, barcode.c_str(), -1, SQLITE_TRANSIENT);
+  }
+
+  while (sqlite3_step(stmt) == SQLITE_ROW) {
+    core::AnalyzerResultRecord rec;
+    rec.id = sqlite3_column_int(stmt, 0);
+    rec.analyzerName = columnText(stmt, 1);
+    rec.sampleBarcode = columnText(stmt, 2);
+    rec.testCode = columnText(stmt, 3);
+    rec.resultValue = columnText(stmt, 4);
+    rec.unit = columnText(stmt, 5);
+    rec.flag = columnText(stmt, 6);
+    rec.rawPacket = columnText(stmt, 7);
+    rec.receivedAt = sqlite3_column_int64(stmt, 8);
+    rec.status = columnText(stmt, 9);
+    rec.orderId = sqlite3_column_int(stmt, 10);
+    results.push_back(rec);
+  }
+  return results;
+}
+
+bool Database::matchAnalyzerResult(int inboxId, int orderId, const std::string &actor) {
+  std::lock_guard<std::recursive_mutex> _dbLock(dbMutex_);
+  clearError();
+  if (!isOpen_) return false;
+
+  const char *sql = "UPDATE analyzer_inbox SET status = 'MATCHED', order_id = ? WHERE id = ?;";
+  sqlite3_stmt *stmt = nullptr;
+  if (sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr) != SQLITE_OK) return false;
+  auto handle = makeStatement(stmt);
+  sqlite3_bind_int(stmt, 1, orderId);
+  sqlite3_bind_int(stmt, 2, inboxId);
+
+  if (sqlite3_step(stmt) != SQLITE_DONE) return false;
+
+  logAudit(core::AuditEntry(
+      core::AuditEntry::ActionType::UPDATE, core::AuditEntry::EntityType::RESULT,
+      std::to_string(inboxId), actor.empty() ? "admin" : actor,
+      "Matched staged analyzer result #" + std::to_string(inboxId) + " to order #" + std::to_string(orderId)));
+
+  return true;
+}
+
+bool Database::dismissAnalyzerResult(int inboxId, const std::string &actor) {
+  std::lock_guard<std::recursive_mutex> _dbLock(dbMutex_);
+  clearError();
+  if (!isOpen_) return false;
+
+  const char *sql = "UPDATE analyzer_inbox SET status = 'DISMISSED' WHERE id = ?;";
+  sqlite3_stmt *stmt = nullptr;
+  if (sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr) != SQLITE_OK) return false;
+  auto handle = makeStatement(stmt);
+  sqlite3_bind_int(stmt, 1, inboxId);
+
+  if (sqlite3_step(stmt) != SQLITE_DONE) return false;
+
+  logAudit(core::AuditEntry(
+      core::AuditEntry::ActionType::UPDATE, core::AuditEntry::EntityType::RESULT,
+      std::to_string(inboxId), actor.empty() ? "admin" : actor,
+      "Dismissed staged analyzer result #" + std::to_string(inboxId)));
+
+  return true;
+}
+
+// ============================================================================
+// B2B Partner & Institutional Client Management (ISO 15189)
+// ============================================================================
+
+static core::B2bClient b2bClientFromRow(sqlite3_stmt *stmt) {
+  core::B2bClient c;
+  c.setId(sqlite3_column_int(stmt, 0));
+  c.setClientCode(columnText(stmt, 1));
+  c.setNameAr(columnText(stmt, 2));
+  c.setNameEn(columnText(stmt, 3));
+  c.setClientType(columnText(stmt, 4));
+  c.setContactPerson(columnText(stmt, 5));
+  c.setPhone(columnText(stmt, 6));
+  c.setWhatsapp(columnText(stmt, 7));
+  c.setEmail(columnText(stmt, 8));
+  c.setAddress(columnText(stmt, 9));
+  c.setTaxRegistration(columnText(stmt, 10));
+  c.setPricingModel(columnText(stmt, 11));
+  c.setDefaultDiscountPct(sqlite3_column_double(stmt, 12));
+  c.setDefaultCommissionPct(sqlite3_column_double(stmt, 13));
+  c.setCreditLimit(sqlite3_column_double(stmt, 14));
+  c.setPaymentTerms(columnText(stmt, 15));
+  c.setCurrentBalance(sqlite3_column_double(stmt, 16));
+  c.setIsActive(sqlite3_column_int(stmt, 17) != 0);
+  c.setNotes(columnText(stmt, 18));
+  c.setCreatedAt(sqlite3_column_int64(stmt, 19));
+  c.setUpdatedAt(sqlite3_column_int64(stmt, 20));
+  return c;
+}
+
+static core::B2bPriceRule b2bPriceRuleFromRow(sqlite3_stmt *stmt) {
+  core::B2bPriceRule r;
+  r.setId(sqlite3_column_int(stmt, 0));
+  r.setB2bClientId(sqlite3_column_int(stmt, 1));
+  r.setItemType(columnText(stmt, 2));
+  r.setItemId(sqlite3_column_int(stmt, 3));
+  r.setCustomPrice(sqlite3_column_double(stmt, 4));
+  r.setCommissionAmount(sqlite3_column_double(stmt, 5));
+  r.setCommissionPct(sqlite3_column_double(stmt, 6));
+  r.setIsActive(sqlite3_column_int(stmt, 7) != 0);
+  r.setUpdatedAt(sqlite3_column_int64(stmt, 8));
+  return r;
+}
+
+static core::B2bTransaction b2bTxFromRow(sqlite3_stmt *stmt) {
+  core::B2bTransaction t;
+  t.setId(sqlite3_column_int(stmt, 0));
+  t.setTransactionId(columnText(stmt, 1));
+  t.setB2bClientId(sqlite3_column_int(stmt, 2));
+  t.setOrderId(columnText(stmt, 3));
+  t.setTransactionType(columnText(stmt, 4));
+  t.setDebit(sqlite3_column_double(stmt, 5));
+  t.setCredit(sqlite3_column_double(stmt, 6));
+  t.setRunningBalance(sqlite3_column_double(stmt, 7));
+  t.setPaymentMethod(columnText(stmt, 8));
+  t.setReferenceNo(columnText(stmt, 9));
+  t.setNotes(columnText(stmt, 10));
+  t.setRecordedBy(columnText(stmt, 11));
+  t.setCreatedAt(sqlite3_column_int64(stmt, 12));
+  return t;
+}
+
+static core::HomeVisitBooking homeVisitFromRow(sqlite3_stmt *stmt) {
+  core::HomeVisitBooking v;
+  v.setId(sqlite3_column_int(stmt, 0));
+  v.setVisitCode(columnText(stmt, 1));
+  v.setPatientName(columnText(stmt, 2));
+  v.setPatientPhone(columnText(stmt, 3));
+  v.setPatientAddress(columnText(stmt, 4));
+  v.setLandmark(columnText(stmt, 5));
+  v.setScheduledDate(columnText(stmt, 6));
+  v.setScheduledTimeSlot(columnText(stmt, 7));
+  v.setRequestedTests(columnText(stmt, 8));
+  v.setAssignedPhlebotomist(columnText(stmt, 9));
+  v.setVisitFee(sqlite3_column_double(stmt, 10));
+  v.setStatus(columnText(stmt, 11));
+  v.setOrderId(columnText(stmt, 12));
+  v.setNotes(columnText(stmt, 13));
+  v.setCreatedAt(sqlite3_column_int64(stmt, 14));
+  v.setUpdatedAt(sqlite3_column_int64(stmt, 15));
+  return v;
+}
+
+bool Database::addB2bClient(const core::B2bClient &client, int &outId, const std::string &actor) {
+  std::lock_guard<std::recursive_mutex> _dbLock(dbMutex_);
+  clearError();
+  if (!isOpen_) return false;
+
+  const char *sql = 
+      "INSERT INTO b2b_clients (client_code, name_ar, name_en, client_type, contact_person, "
+      "phone, whatsapp, email, address, tax_registration, pricing_model, default_discount_pct, "
+      "default_commission_pct, credit_limit, payment_terms, current_balance, is_active, notes, "
+      "created_at, updated_at) "
+      "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);";
+  sqlite3_stmt *stmt = nullptr;
+  if (sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr) != SQLITE_OK) return false;
+  auto handle = makeStatement(stmt);
+
+  int64_t now = static_cast<int64_t>(std::time(nullptr));
+  sqlite3_bind_text(stmt, 1, client.getClientCode().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 2, client.getNameAr().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 3, client.getNameEn().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 4, client.getClientType().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 5, client.getContactPerson().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 6, client.getPhone().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 7, client.getWhatsapp().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 8, client.getEmail().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 9, client.getAddress().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 10, client.getTaxRegistration().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 11, client.getPricingModel().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_double(stmt, 12, client.getDefaultDiscountPct());
+  sqlite3_bind_double(stmt, 13, client.getDefaultCommissionPct());
+  sqlite3_bind_double(stmt, 14, client.getCreditLimit());
+  sqlite3_bind_text(stmt, 15, client.getPaymentTerms().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_double(stmt, 16, client.getCurrentBalance());
+  sqlite3_bind_int(stmt, 17, client.isActive() ? 1 : 0);
+  sqlite3_bind_text(stmt, 18, client.getNotes().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_int64(stmt, 19, client.getCreatedAt() > 0 ? client.getCreatedAt() : now);
+  sqlite3_bind_int64(stmt, 20, now);
+
+  if (sqlite3_step(stmt) != SQLITE_DONE) return false;
+  outId = static_cast<int>(sqlite3_last_insert_rowid(db_));
+
+  logAudit(core::AuditEntry(
+      core::AuditEntry::ActionType::CREATE, core::AuditEntry::EntityType::ORDER,
+      std::to_string(outId), actor.empty() ? "admin" : actor,
+      "Registered B2B Partner: " + client.getNameEn() + " (" + client.getClientCode() + ")"));
+  return true;
+}
+
+std::unique_ptr<core::B2bClient> Database::getB2bClient(int id) {
+  std::lock_guard<std::recursive_mutex> _dbLock(dbMutex_);
+  clearError();
+  if (!isOpen_) return nullptr;
+
+  const char *sql = 
+      "SELECT id, client_code, name_ar, name_en, client_type, contact_person, phone, whatsapp, "
+      "email, address, tax_registration, pricing_model, default_discount_pct, default_commission_pct, "
+      "credit_limit, payment_terms, current_balance, is_active, notes, created_at, updated_at "
+      "FROM b2b_clients WHERE id = ? LIMIT 1;";
+  sqlite3_stmt *stmt = nullptr;
+  if (sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr) != SQLITE_OK) return nullptr;
+  auto handle = makeStatement(stmt);
+  sqlite3_bind_int(stmt, 1, id);
+
+  if (sqlite3_step(stmt) != SQLITE_ROW) return nullptr;
+  return std::make_unique<core::B2bClient>(b2bClientFromRow(stmt));
+}
+
+std::unique_ptr<core::B2bClient> Database::getB2bClientByCode(const std::string &clientCode) {
+  std::lock_guard<std::recursive_mutex> _dbLock(dbMutex_);
+  clearError();
+  if (!isOpen_) return nullptr;
+
+  const char *sql = 
+      "SELECT id, client_code, name_ar, name_en, client_type, contact_person, phone, whatsapp, "
+      "email, address, tax_registration, pricing_model, default_discount_pct, default_commission_pct, "
+      "credit_limit, payment_terms, current_balance, is_active, notes, created_at, updated_at "
+      "FROM b2b_clients WHERE client_code = ? LIMIT 1;";
+  sqlite3_stmt *stmt = nullptr;
+  if (sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr) != SQLITE_OK) return nullptr;
+  auto handle = makeStatement(stmt);
+  sqlite3_bind_text(stmt, 1, clientCode.c_str(), -1, SQLITE_TRANSIENT);
+
+  if (sqlite3_step(stmt) != SQLITE_ROW) return nullptr;
+  return std::make_unique<core::B2bClient>(b2bClientFromRow(stmt));
+}
+
+bool Database::updateB2bClient(const core::B2bClient &client, const std::string &actor) {
+  std::lock_guard<std::recursive_mutex> _dbLock(dbMutex_);
+  clearError();
+  if (!isOpen_) return false;
+
+  const char *sql = 
+      "UPDATE b2b_clients SET client_code = ?, name_ar = ?, name_en = ?, client_type = ?, "
+      "contact_person = ?, phone = ?, whatsapp = ?, email = ?, address = ?, tax_registration = ?, "
+      "pricing_model = ?, default_discount_pct = ?, default_commission_pct = ?, credit_limit = ?, "
+      "payment_terms = ?, current_balance = ?, is_active = ?, notes = ?, updated_at = ? "
+      "WHERE id = ?;";
+  sqlite3_stmt *stmt = nullptr;
+  if (sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr) != SQLITE_OK) return false;
+  auto handle = makeStatement(stmt);
+
+  int64_t now = static_cast<int64_t>(std::time(nullptr));
+  sqlite3_bind_text(stmt, 1, client.getClientCode().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 2, client.getNameAr().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 3, client.getNameEn().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 4, client.getClientType().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 5, client.getContactPerson().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 6, client.getPhone().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 7, client.getWhatsapp().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 8, client.getEmail().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 9, client.getAddress().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 10, client.getTaxRegistration().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 11, client.getPricingModel().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_double(stmt, 12, client.getDefaultDiscountPct());
+  sqlite3_bind_double(stmt, 13, client.getDefaultCommissionPct());
+  sqlite3_bind_double(stmt, 14, client.getCreditLimit());
+  sqlite3_bind_text(stmt, 15, client.getPaymentTerms().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_double(stmt, 16, client.getCurrentBalance());
+  sqlite3_bind_int(stmt, 17, client.isActive() ? 1 : 0);
+  sqlite3_bind_text(stmt, 18, client.getNotes().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_int64(stmt, 19, now);
+  sqlite3_bind_int(stmt, 20, client.getId());
+
+  if (sqlite3_step(stmt) != SQLITE_DONE) return false;
+
+  logAudit(core::AuditEntry(
+      core::AuditEntry::ActionType::UPDATE, core::AuditEntry::EntityType::ORDER,
+      std::to_string(client.getId()), actor.empty() ? "admin" : actor,
+      "Updated B2B Partner: " + client.getNameEn()));
+  return true;
+}
+
+bool Database::deleteB2bClient(int id, const std::string &actor) {
+  std::lock_guard<std::recursive_mutex> _dbLock(dbMutex_);
+  clearError();
+  if (!isOpen_) return false;
+
+  const char *sql = "UPDATE b2b_clients SET is_active = 0, updated_at = ? WHERE id = ?;";
+  sqlite3_stmt *stmt = nullptr;
+  if (sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr) != SQLITE_OK) return false;
+  auto handle = makeStatement(stmt);
+  sqlite3_bind_int64(stmt, 1, static_cast<int64_t>(std::time(nullptr)));
+  sqlite3_bind_int(stmt, 2, id);
+
+  if (sqlite3_step(stmt) != SQLITE_DONE) return false;
+
+  logAudit(core::AuditEntry(
+      core::AuditEntry::ActionType::DELETE, core::AuditEntry::EntityType::ORDER,
+      std::to_string(id), actor.empty() ? "admin" : actor,
+      "Deactivated B2B Partner ID #" + std::to_string(id)));
+  return true;
+}
+
+std::vector<core::B2bClient> Database::getB2bClients(const std::string &type, bool onlyActive) {
+  std::lock_guard<std::recursive_mutex> _dbLock(dbMutex_);
+  std::vector<core::B2bClient> clients;
+  clearError();
+  if (!isOpen_) return clients;
+
+  std::string sql = 
+      "SELECT id, client_code, name_ar, name_en, client_type, contact_person, phone, whatsapp, "
+      "email, address, tax_registration, pricing_model, default_discount_pct, default_commission_pct, "
+      "credit_limit, payment_terms, current_balance, is_active, notes, created_at, updated_at "
+      "FROM b2b_clients WHERE 1=1";
+  if (!type.empty()) {
+    sql += " AND client_type = ?";
+  }
+  if (onlyActive) {
+    sql += " AND is_active = 1";
+  }
+  sql += " ORDER BY name_en ASC, id ASC;";
+
+  sqlite3_stmt *stmt = nullptr;
+  if (sqlite3_prepare_v2(db_, sql.c_str(), -1, &stmt, nullptr) != SQLITE_OK) return clients;
+  auto handle = makeStatement(stmt);
+
+  int bindIdx = 1;
+  if (!type.empty()) {
+    sqlite3_bind_text(stmt, bindIdx++, type.c_str(), -1, SQLITE_TRANSIENT);
+  }
+
+  while (sqlite3_step(stmt) == SQLITE_ROW) {
+    clients.push_back(b2bClientFromRow(stmt));
+  }
+  return clients;
+}
+
+bool Database::setB2bPriceRule(const core::B2bPriceRule &rule, const std::string &actor) {
+  std::lock_guard<std::recursive_mutex> _dbLock(dbMutex_);
+  clearError();
+  if (!isOpen_) return false;
+
+  const char *sql = 
+      "INSERT INTO b2b_price_rules (b2b_client_id, item_type, item_id, custom_price, "
+      "commission_amount, commission_pct, is_active, updated_at) "
+      "VALUES (?, ?, ?, ?, ?, ?, ?, ?) "
+      "ON CONFLICT(b2b_client_id, item_type, item_id) DO UPDATE SET "
+      "custom_price = excluded.custom_price, commission_amount = excluded.commission_amount, "
+      "commission_pct = excluded.commission_pct, is_active = excluded.is_active, "
+      "updated_at = excluded.updated_at;";
+  sqlite3_stmt *stmt = nullptr;
+  if (sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr) != SQLITE_OK) return false;
+  auto handle = makeStatement(stmt);
+
+  sqlite3_bind_int(stmt, 1, rule.getB2bClientId());
+  sqlite3_bind_text(stmt, 2, rule.getItemType().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_int(stmt, 3, rule.getItemId());
+  sqlite3_bind_double(stmt, 4, rule.getCustomPrice());
+  sqlite3_bind_double(stmt, 5, rule.getCommissionAmount());
+  sqlite3_bind_double(stmt, 6, rule.getCommissionPct());
+  sqlite3_bind_int(stmt, 7, rule.isActive() ? 1 : 0);
+  sqlite3_bind_int64(stmt, 8, static_cast<int64_t>(std::time(nullptr)));
+
+  if (sqlite3_step(stmt) != SQLITE_DONE) return false;
+
+  logAudit(core::AuditEntry(
+      core::AuditEntry::ActionType::UPDATE, core::AuditEntry::EntityType::ORDER,
+      std::to_string(rule.getB2bClientId()), actor.empty() ? "admin" : actor,
+      "Updated B2B price rule for client #" + std::to_string(rule.getB2bClientId()) + " item " + std::to_string(rule.getItemId())));
+  return true;
+}
+
+std::vector<core::B2bPriceRule> Database::getB2bPriceRules(int b2bClientId) {
+  std::lock_guard<std::recursive_mutex> _dbLock(dbMutex_);
+  std::vector<core::B2bPriceRule> rules;
+  clearError();
+  if (!isOpen_) return rules;
+
+  const char *sql = 
+      "SELECT id, b2b_client_id, item_type, item_id, custom_price, commission_amount, "
+      "commission_pct, is_active, updated_at "
+      "FROM b2b_price_rules WHERE b2b_client_id = ? ORDER BY id ASC;";
+  sqlite3_stmt *stmt = nullptr;
+  if (sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr) != SQLITE_OK) return rules;
+  auto handle = makeStatement(stmt);
+  sqlite3_bind_int(stmt, 1, b2bClientId);
+
+  while (sqlite3_step(stmt) == SQLITE_ROW) {
+    rules.push_back(b2bPriceRuleFromRow(stmt));
+  }
+  return rules;
+}
+
+bool Database::deleteB2bPriceRule(int id, const std::string &actor) {
+  std::lock_guard<std::recursive_mutex> _dbLock(dbMutex_);
+  clearError();
+  if (!isOpen_) return false;
+
+  const char *sql = "DELETE FROM b2b_price_rules WHERE id = ?;";
+  sqlite3_stmt *stmt = nullptr;
+  if (sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr) != SQLITE_OK) return false;
+  auto handle = makeStatement(stmt);
+  sqlite3_bind_int(stmt, 1, id);
+
+  if (sqlite3_step(stmt) != SQLITE_DONE) return false;
+
+  logAudit(core::AuditEntry(
+      core::AuditEntry::ActionType::DELETE, core::AuditEntry::EntityType::ORDER,
+      std::to_string(id), actor.empty() ? "admin" : actor,
+      "Deleted B2B price rule #" + std::to_string(id)));
+  return true;
+}
+
+Database::B2bPricingResult Database::calculateB2bPricing(
+    int b2bClientId, const std::vector<int> &testDefIds, const std::vector<int> &profileIds) {
+  std::lock_guard<std::recursive_mutex> _dbLock(dbMutex_);
+  B2bPricingResult res;
+  res.pricingModel = "STANDARD";
+  if (!isOpen_) return res;
+
+  auto client = getB2bClient(b2bClientId);
+  if (client) {
+    res.pricingModel = client->getPricingModel();
+  }
+
+  // Pre-fetch price rules for client
+  std::unordered_map<int, core::B2bPriceRule> testRules;
+  std::unordered_map<int, core::B2bPriceRule> profileRules;
+  if (b2bClientId > 0) {
+    auto rules = getB2bPriceRules(b2bClientId);
+    for (const auto &r : rules) {
+      if (!r.isActive()) continue;
+      if (r.getItemType() == "TEST") testRules[r.getItemId()] = r;
+      else if (r.getItemType() == "PROFILE") profileRules[r.getItemId()] = r;
+    }
+  }
+
+  // Process Test Definitions
+  for (int tid : testDefIds) {
+    double stdPrice = 0.0;
+    sqlite3_stmt *tdStmt = nullptr;
+    if (sqlite3_prepare_v2(db_, "SELECT COALESCE(price, 0.0) FROM test_definitions WHERE id = ? LIMIT 1;", -1, &tdStmt, nullptr) == SQLITE_OK) {
+      sqlite3_bind_int(tdStmt, 1, tid);
+      if (sqlite3_step(tdStmt) == SQLITE_ROW) {
+        stdPrice = sqlite3_column_double(tdStmt, 0);
+      }
+      sqlite3_finalize(tdStmt);
+    }
+    res.totalStandardPrice += stdPrice;
+
+    double itemPrice = stdPrice;
+    double itemCommission = 0.0;
+
+    auto it = testRules.find(tid);
+    if (it != testRules.end()) {
+      itemPrice = it->second.getCustomPrice();
+      itemCommission = it->second.getCommissionAmount() + (itemPrice * it->second.getCommissionPct() / 100.0);
+    } else if (client && client->getDefaultDiscountPct() > 0.0) {
+      itemPrice = stdPrice * (1.0 - (client->getDefaultDiscountPct() / 100.0));
+      itemCommission = itemPrice * (client->getDefaultCommissionPct() / 100.0);
+    } else if (client && client->getDefaultCommissionPct() > 0.0) {
+      itemCommission = stdPrice * (client->getDefaultCommissionPct() / 100.0);
+    }
+
+    res.totalContractPrice += itemPrice;
+    res.totalCommissionAmount += itemCommission;
+  }
+
+  // Process Test Profiles
+  for (int pid : profileIds) {
+    double stdPrice = 0.0;
+    sqlite3_stmt *pStmt = nullptr;
+    if (sqlite3_prepare_v2(db_, "SELECT COALESCE(price, 0.0) FROM test_profiles WHERE id = ? LIMIT 1;", -1, &pStmt, nullptr) == SQLITE_OK) {
+      sqlite3_bind_int(pStmt, 1, pid);
+      if (sqlite3_step(pStmt) == SQLITE_ROW) {
+        stdPrice = sqlite3_column_double(pStmt, 0);
+      }
+      sqlite3_finalize(pStmt);
+    }
+    res.totalStandardPrice += stdPrice;
+
+    double itemPrice = stdPrice;
+    double itemCommission = 0.0;
+
+    auto it = profileRules.find(pid);
+    if (it != profileRules.end()) {
+      itemPrice = it->second.getCustomPrice();
+      itemCommission = it->second.getCommissionAmount() + (itemPrice * it->second.getCommissionPct() / 100.0);
+    } else if (client && client->getDefaultDiscountPct() > 0.0) {
+      itemPrice = stdPrice * (1.0 - (client->getDefaultDiscountPct() / 100.0));
+      itemCommission = itemPrice * (client->getDefaultCommissionPct() / 100.0);
+    } else if (client && client->getDefaultCommissionPct() > 0.0) {
+      itemCommission = stdPrice * (client->getDefaultCommissionPct() / 100.0);
+    }
+
+    res.totalContractPrice += itemPrice;
+    res.totalCommissionAmount += itemCommission;
+  }
+
+  res.totalDiscountAmount = std::max(0.0, res.totalStandardPrice - res.totalContractPrice);
+  return res;
+}
+
+bool Database::addB2bTransaction(const core::B2bTransaction &tx, int &outId, const std::string &actor) {
+  std::lock_guard<std::recursive_mutex> _dbLock(dbMutex_);
+  clearError();
+  if (!isOpen_) return false;
+
+  auto client = getB2bClient(tx.getB2bClientId());
+  if (!client) {
+    setError("B2B client not found");
+    return false;
+  }
+
+  double curBal = client->getCurrentBalance();
+  if (tx.getTransactionType() == "PAYMENT_RECEIVED") {
+    double paid = tx.getCredit() > 0 ? tx.getCredit() : tx.getDebit();
+    curBal -= paid;
+  } else if (tx.getTransactionType() == "COMMISSION_PAYOUT") {
+    double payout = tx.getDebit() > 0 ? tx.getDebit() : tx.getCredit();
+    curBal -= payout;
+  } else if (tx.getTransactionType() == "COMMISSION_ACCRUED") {
+    curBal += tx.getCredit();
+  } else {
+    curBal += tx.getDebit() - tx.getCredit();
+  }
+
+  // Update running balance on client
+  client->setCurrentBalance(curBal);
+  client->setUpdatedAt(std::time(nullptr));
+  updateB2bClient(*client, actor);
+
+  const char *sql = 
+      "INSERT INTO b2b_transactions (transaction_id, b2b_client_id, order_id, transaction_type, "
+      "debit, credit, running_balance, payment_method, reference_no, notes, recorded_by, created_at) "
+      "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);";
+  sqlite3_stmt *stmt = nullptr;
+  if (sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr) != SQLITE_OK) return false;
+  auto handle = makeStatement(stmt);
+
+  std::string txId = tx.getTransactionId();
+  if (txId.empty()) {
+    txId = "TX-" + std::to_string(std::time(nullptr)) + "-" + std::to_string(rand() % 1000);
+  }
+
+  sqlite3_bind_text(stmt, 1, txId.c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_int(stmt, 2, tx.getB2bClientId());
+  sqlite3_bind_text(stmt, 3, tx.getOrderId().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 4, tx.getTransactionType().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_double(stmt, 5, tx.getDebit());
+  sqlite3_bind_double(stmt, 6, tx.getCredit());
+  sqlite3_bind_double(stmt, 7, curBal);
+  sqlite3_bind_text(stmt, 8, tx.getPaymentMethod().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 9, tx.getReferenceNo().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 10, tx.getNotes().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 11, actor.empty() ? "admin" : actor.c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_int64(stmt, 12, tx.getCreatedAt() > 0 ? tx.getCreatedAt() : static_cast<int64_t>(std::time(nullptr)));
+
+  if (sqlite3_step(stmt) != SQLITE_DONE) return false;
+  outId = static_cast<int>(sqlite3_last_insert_rowid(db_));
+
+  logAudit(core::AuditEntry(
+      core::AuditEntry::ActionType::CREATE, core::AuditEntry::EntityType::ORDER,
+      txId, actor.empty() ? "admin" : actor,
+      "Recorded B2B transaction " + txId + " (" + tx.getTransactionType() + ") for client #" + std::to_string(tx.getB2bClientId())));
+  return true;
+}
+
+std::vector<core::B2bTransaction> Database::getB2bTransactions(
+    int b2bClientId, int64_t fromTs, int64_t toTs, int limit) {
+  std::lock_guard<std::recursive_mutex> _dbLock(dbMutex_);
+  std::vector<core::B2bTransaction> txs;
+  clearError();
+  if (!isOpen_) return txs;
+
+  std::string sql = 
+      "SELECT id, transaction_id, b2b_client_id, order_id, transaction_type, debit, credit, "
+      "running_balance, payment_method, reference_no, notes, recorded_by, created_at "
+      "FROM b2b_transactions WHERE b2b_client_id = ?";
+  if (fromTs > 0) sql += " AND created_at >= ?";
+  if (toTs > 0) sql += " AND created_at <= ?";
+  sql += " ORDER BY created_at DESC, id DESC LIMIT ?;";
+
+  sqlite3_stmt *stmt = nullptr;
+  if (sqlite3_prepare_v2(db_, sql.c_str(), -1, &stmt, nullptr) != SQLITE_OK) return txs;
+  auto handle = makeStatement(stmt);
+
+  int bindIdx = 1;
+  sqlite3_bind_int(stmt, bindIdx++, b2bClientId);
+  if (fromTs > 0) sqlite3_bind_int64(stmt, bindIdx++, fromTs);
+  if (toTs > 0) sqlite3_bind_int64(stmt, bindIdx++, toTs);
+  sqlite3_bind_int(stmt, bindIdx++, limit > 0 ? limit : 100);
+
+  while (sqlite3_step(stmt) == SQLITE_ROW) {
+    txs.push_back(b2bTxFromRow(stmt));
+  }
+  return txs;
+}
+
+bool Database::addHomeVisitBooking(const core::HomeVisitBooking &booking, int &outId, const std::string &actor) {
+  std::lock_guard<std::recursive_mutex> _dbLock(dbMutex_);
+  clearError();
+  if (!isOpen_) return false;
+
+  const char *sql = 
+      "INSERT INTO home_visit_bookings (visit_code, patient_name, patient_phone, patient_address, "
+      "landmark, scheduled_date, scheduled_time_slot, requested_tests, assigned_phlebotomist, "
+      "visit_fee, status, order_id, notes, created_at, updated_at) "
+      "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);";
+  sqlite3_stmt *stmt = nullptr;
+  if (sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr) != SQLITE_OK) return false;
+  auto handle = makeStatement(stmt);
+
+  int64_t now = static_cast<int64_t>(std::time(nullptr));
+  std::string vCode = booking.getVisitCode();
+  if (vCode.empty()) {
+    vCode = "HV-" + std::to_string(now) + "-" + std::to_string(rand() % 1000);
+  }
+
+  sqlite3_bind_text(stmt, 1, vCode.c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 2, booking.getPatientName().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 3, booking.getPatientPhone().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 4, booking.getPatientAddress().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 5, booking.getLandmark().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 6, booking.getScheduledDate().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 7, booking.getScheduledTimeSlot().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 8, booking.getRequestedTests().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 9, booking.getAssignedPhlebotomist().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_double(stmt, 10, booking.getVisitFee());
+  sqlite3_bind_text(stmt, 11, booking.getStatus().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 12, booking.getOrderId().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 13, booking.getNotes().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_int64(stmt, 14, booking.getCreatedAt() > 0 ? booking.getCreatedAt() : now);
+  sqlite3_bind_int64(stmt, 15, now);
+
+  if (sqlite3_step(stmt) != SQLITE_DONE) return false;
+  outId = static_cast<int>(sqlite3_last_insert_rowid(db_));
+
+  logAudit(core::AuditEntry(
+      core::AuditEntry::ActionType::CREATE, core::AuditEntry::EntityType::ORDER,
+      vCode, actor.empty() ? "admin" : actor,
+      "Booked Home Visit for patient " + booking.getPatientName() + " on " + booking.getScheduledDate()));
+  return true;
+}
+
+std::unique_ptr<core::HomeVisitBooking> Database::getHomeVisitBooking(int id) {
+  std::lock_guard<std::recursive_mutex> _dbLock(dbMutex_);
+  clearError();
+  if (!isOpen_) return nullptr;
+
+  const char *sql = 
+      "SELECT id, visit_code, patient_name, patient_phone, patient_address, landmark, "
+      "scheduled_date, scheduled_time_slot, requested_tests, assigned_phlebotomist, visit_fee, "
+      "status, order_id, notes, created_at, updated_at "
+      "FROM home_visit_bookings WHERE id = ? LIMIT 1;";
+  sqlite3_stmt *stmt = nullptr;
+  if (sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr) != SQLITE_OK) return nullptr;
+  auto handle = makeStatement(stmt);
+  sqlite3_bind_int(stmt, 1, id);
+
+  if (sqlite3_step(stmt) != SQLITE_ROW) return nullptr;
+  return std::make_unique<core::HomeVisitBooking>(homeVisitFromRow(stmt));
+}
+
+bool Database::updateHomeVisitBooking(const core::HomeVisitBooking &booking, const std::string &actor) {
+  std::lock_guard<std::recursive_mutex> _dbLock(dbMutex_);
+  clearError();
+  if (!isOpen_) return false;
+
+  const char *sql = 
+      "UPDATE home_visit_bookings SET visit_code = ?, patient_name = ?, patient_phone = ?, "
+      "patient_address = ?, landmark = ?, scheduled_date = ?, scheduled_time_slot = ?, "
+      "requested_tests = ?, assigned_phlebotomist = ?, visit_fee = ?, status = ?, order_id = ?, "
+      "notes = ?, updated_at = ? WHERE id = ?;";
+  sqlite3_stmt *stmt = nullptr;
+  if (sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr) != SQLITE_OK) return false;
+  auto handle = makeStatement(stmt);
+
+  int64_t now = static_cast<int64_t>(std::time(nullptr));
+  sqlite3_bind_text(stmt, 1, booking.getVisitCode().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 2, booking.getPatientName().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 3, booking.getPatientPhone().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 4, booking.getPatientAddress().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 5, booking.getLandmark().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 6, booking.getScheduledDate().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 7, booking.getScheduledTimeSlot().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 8, booking.getRequestedTests().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 9, booking.getAssignedPhlebotomist().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_double(stmt, 10, booking.getVisitFee());
+  sqlite3_bind_text(stmt, 11, booking.getStatus().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 12, booking.getOrderId().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 13, booking.getNotes().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_int64(stmt, 14, now);
+  sqlite3_bind_int(stmt, 15, booking.getId());
+
+  if (sqlite3_step(stmt) != SQLITE_DONE) return false;
+
+  logAudit(core::AuditEntry(
+      core::AuditEntry::ActionType::UPDATE, core::AuditEntry::EntityType::ORDER,
+      booking.getVisitCode(), actor.empty() ? "admin" : actor,
+      "Updated Home Visit " + booking.getVisitCode() + " status: " + booking.getStatus()));
+  return true;
+}
+
+std::vector<core::HomeVisitBooking> Database::getHomeVisitBookings(
+    const std::string &scheduledDate, const std::string &status) {
+  std::lock_guard<std::recursive_mutex> _dbLock(dbMutex_);
+  std::vector<core::HomeVisitBooking> bookings;
+  clearError();
+  if (!isOpen_) return bookings;
+
+  std::string sql = 
+      "SELECT id, visit_code, patient_name, patient_phone, patient_address, landmark, "
+      "scheduled_date, scheduled_time_slot, requested_tests, assigned_phlebotomist, visit_fee, "
+      "status, order_id, notes, created_at, updated_at "
+      "FROM home_visit_bookings WHERE 1=1";
+  if (!scheduledDate.empty()) sql += " AND scheduled_date = ?";
+  if (!status.empty()) sql += " AND status = ?";
+  sql += " ORDER BY scheduled_date ASC, id ASC;";
+
+  sqlite3_stmt *stmt = nullptr;
+  if (sqlite3_prepare_v2(db_, sql.c_str(), -1, &stmt, nullptr) != SQLITE_OK) return bookings;
+  auto handle = makeStatement(stmt);
+
+  int bindIdx = 1;
+  if (!scheduledDate.empty()) sqlite3_bind_text(stmt, bindIdx++, scheduledDate.c_str(), -1, SQLITE_TRANSIENT);
+  if (!status.empty()) sqlite3_bind_text(stmt, bindIdx++, status.c_str(), -1, SQLITE_TRANSIENT);
+
+  while (sqlite3_step(stmt) == SQLITE_ROW) {
+    bookings.push_back(homeVisitFromRow(stmt));
+  }
+  return bookings;
+}
+
 } // namespace db
 } // namespace opensylab
+
 
 

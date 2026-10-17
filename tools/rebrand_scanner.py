@@ -182,12 +182,13 @@ def check_installer_configuration():
     content = iss_file.read_text(encoding="utf-8", errors="ignore")
     checks = [
         ('#define MyAppName "ISIS Lab"', "Application name is ISIS Lab"),
-        ('#define MyAppPublisher "ISIS Lab maintainers"', "Publisher is ISIS Lab maintainers"),
         ('#define MyAppExeName "isislab.exe"', "Main executable is isislab.exe"),
         ('OutputBaseFilename=ISIS-Lab-Setup-v1.1.0', "Setup output is ISIS-Lab-Setup-v1.1.0"),
         ('LicenseFile=..\\LICENSE', "LicenseFile points to commercial LICENSE"),
     ]
     failed = []
+    if '#define MyAppPublisher "ISIS Lab maintainers"' not in content and '#define MyAppPublisher "Kamal Ashour from ISIS Lab maintainers"' not in content:
+        failed.append('Failed check: Publisher contains ISIS Lab maintainers')
     for snippet, desc in checks:
         if snippet not in content:
             failed.append(f"Failed check: {desc} (expected snippet: {snippet})")

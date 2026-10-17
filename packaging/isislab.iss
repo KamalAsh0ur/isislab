@@ -1,6 +1,6 @@
 #define MyAppName "ISIS Lab"
 #define MyAppVersion "1.1.0"
-#define MyAppPublisher "ISIS Lab maintainers"
+#define MyAppPublisher "Kamal Ashour from ISIS Lab maintainers"
 #define MyAppURL "https://github.com/KamalAsh0ur/isislab"
 #define MyAppExeName "isislab.exe"
 
@@ -22,12 +22,17 @@ Compression=lzma
 SolidCompression=yes
 SetupIconFile=..\favicon.ico
 WizardStyle=modern
+WizardImageFile=wizard_large.bmp
+WizardSmallImageFile=wizard_small.bmp
+AppContact=Kamal Ashour ([removed])
 ; Commercial EULA presentation during installation
 LicenseFile=..\LICENSE
 VersionInfoCompany={#MyAppPublisher}
 VersionInfoDescription=ISIS Lab Clinical LIMS Desktop Installer
+VersionInfoProductName={#MyAppName}
+VersionInfoOriginalFileName=ISIS-Lab-Setup-v1.1.0.exe
 VersionInfoVersion={#MyAppVersion}
-VersionInfoCopyright=Copyright (C) 2026 ISIS Lab maintainers. All rights reserved in ISIS Lab-owned original materials and modifications, subject to applicable third-party licenses.
+VersionInfoCopyright=Copyright (C) 2026 Kamal Ashour from ISIS Lab maintainers. All rights reserved.
 ; Do NOT remove user data on uninstall
 UninstallFilesDir={app}\uninstall
 

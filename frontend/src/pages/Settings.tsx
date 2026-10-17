@@ -306,12 +306,21 @@ export const Settings: React.FC = () => {
                   </p>
                 </div>
               </div>
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <a
+                  href="https://wa.me/2[removed]"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow-md transition-all transform hover:-translate-y-0.5"
+                >
+                  <span>💬</span>
+                  <span>WhatsApp: [removed]</span>
+                </a>
                 <a
                   href="https://github.com/KamalAsh0ur/isislab"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold shadow-md transition-all transform hover:-translate-y-0.5"
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold shadow-md transition-all transform hover:-translate-y-0.5"
                 >
                   <span>{t('settings.visitWebsite') || 'Visit Official Website'}</span>
                   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -445,13 +454,14 @@ export const Settings: React.FC = () => {
                 </span>
                 <div className="flex items-center justify-between gap-1 mt-1">
                   <span className="text-xs font-mono font-bold text-slate-800 truncate select-all">
-                    {licenseData?.workstation_id || 'Checking...'}
+                    {licenseData?.hwid || licenseData?.device_id || (licenseData as any)?.workstation_id || 'Checking...'}
                   </span>
-                  {licenseData?.workstation_id && (
+                  {(licenseData?.hwid || licenseData?.device_id || (licenseData as any)?.workstation_id) && (
                     <button
                       type="button"
                       onClick={() => {
-                        navigator.clipboard.writeText(licenseData.workstation_id);
+                        const code = licenseData?.hwid || licenseData?.device_id || (licenseData as any)?.workstation_id || '';
+                        navigator.clipboard.writeText(code);
                         showToast('تم نسخ معرّف المحطة (HWID) للحافظة', 'success');
                       }}
                       className="p-1 text-slate-400 hover:text-blue-600 rounded transition-colors"
@@ -463,7 +473,20 @@ export const Settings: React.FC = () => {
                     </button>
                   )}
                 </div>
-                <span className="text-[10px] text-slate-400 block mt-0.5">مربوط بالعتاد الفيزيائي للمعمل</span>
+                <div className="flex items-center justify-between mt-1">
+                  <span className="text-[10px] text-slate-400">مربوط بالعتاد الفيزيائي للمعمل</span>
+                  <a
+                    href={`https://wa.me/2[removed]?text=${encodeURIComponent(
+                      `طلب ترخيص/تفعيل لنظام ISIS Lab.\nكود الجهاز التعريفي:\n${licenseData?.hwid || licenseData?.device_id || (licenseData as any)?.workstation_id || ''}`
+                    )}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-[10px] text-emerald-600 hover:text-emerald-700 font-semibold inline-flex items-center gap-0.5"
+                  >
+                    <span>واتساب المطور</span>
+                    <span>↗</span>
+                  </a>
+                </div>
               </div>
 
               <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
@@ -920,7 +943,7 @@ export const Settings: React.FC = () => {
 
                     <h4 className="font-bold text-slate-900 text-base">2. ترخيص المصادر المفتوحة ومكونات الطرف الثالث</h4>
                     <p className="text-xs text-slate-600">
-                      يشتمل البرنامج على برمجيات مفتوحة المصدر مرخصة بموجب تراخيص قياسية دولية (مثل OpenSylab بموجب ترخيص MIT، ومحرك SQLite في النطاق العام، ومكتبة OpenSSL). تسري الشروط التجارية الاحتكارية الواردة في هذه الاتفاقية حصراً على البرمجيات والتطويرات الأصلية الصادرة عن شركة ISIS Lab maintainers دون الانتقاص من حقوق المصادر المفتوحة.
+                      يشتمل البرنامج على برمجيات ومكتبات مفتوحة المصدر مرخصة بموجب تراخيص قياسية دولية (مثل محرك SQLite في النطاق العام، ومكتبة OpenSSL). تسري الشروط التجارية الاحتكارية الواردة في هذه الاتفاقية حصراً على البرمجيات والتطويرات الأصلية الصادرة عن شركة ISIS Lab maintainers دون الانتقاص من حقوق المصادر المفتوحة.
                     </p>
 
                     <h4 className="font-bold text-slate-900 text-base">3. سيادة وسرية بيانات المعمل الطبية (Data Sovereignty)</h4>
@@ -949,7 +972,7 @@ export const Settings: React.FC = () => {
 
                     <h4 className="font-bold text-slate-900 text-base">2. Third-Party &amp; Open-Source Attribution</h4>
                     <p className="text-xs text-slate-600">
-                      The product incorporates upstream open-source components including OpenSylab (MIT License), SQLite (Public Domain), and OpenSSL (Apache 2.0). Commercial restrictions apply solely to ISIS Lab original materials and modifications.
+                      The product incorporates standard open-source components including SQLite (Public Domain), and OpenSSL (Apache 2.0). Commercial restrictions apply solely to ISIS Lab maintainers original materials and clinical architectures.
                     </p>
 
                     <h4 className="font-bold text-slate-900 text-base">3. Data Sovereignty &amp; Zero Cloud Leakage</h4>
@@ -1014,25 +1037,38 @@ export const Settings: React.FC = () => {
                 </span>
                 <div className="flex items-center justify-between gap-2 mt-1">
                   <span className="font-mono text-xs font-bold text-blue-700 bg-blue-50 px-2 py-1 rounded select-all break-all">
-                    {licenseData?.workstation_id || 'Checking...'}
+                    {licenseData?.hwid || licenseData?.device_id || (licenseData as any)?.workstation_id || 'Checking...'}
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (licenseData?.workstation_id) {
-                        navigator.clipboard.writeText(licenseData.workstation_id);
-                        showToast('تم نسخ معرّف المحطة إلى الحافظة', 'success');
-                      }
-                    }}
-                    className="px-2.5 py-1 text-xs bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 rounded font-medium cursor-pointer shrink-0"
-                  >
-                    {isRTL ? 'نسخ' : 'Copy'}
-                  </button>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const code = licenseData?.hwid || licenseData?.device_id || (licenseData as any)?.workstation_id;
+                        if (code) {
+                          navigator.clipboard.writeText(code);
+                          showToast('تم نسخ معرّف المحطة إلى الحافظة', 'success');
+                        }
+                      }}
+                      className="px-2.5 py-1 text-xs bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 rounded font-medium cursor-pointer shrink-0"
+                    >
+                      {isRTL ? 'نسخ' : 'Copy'}
+                    </button>
+                    <a
+                      href={`https://wa.me/2[removed]?text=${encodeURIComponent(
+                        `طلب تفعيل نظام ISIS Lab.\nكود الجهاز التعريفي:\n${licenseData?.hwid || licenseData?.device_id || (licenseData as any)?.workstation_id || ''}`
+                      )}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-2.5 py-1 text-xs bg-emerald-600 hover:bg-emerald-700 text-white rounded font-medium cursor-pointer shrink-0 inline-flex items-center gap-1"
+                    >
+                      <span>واتساب</span>
+                    </a>
+                  </div>
                 </div>
                 <p className="text-[11px] text-slate-500 mt-2">
                   {isRTL
-                    ? 'يرجى تزويد شركة ISIS Lab maintainers بمعرّف المحطة أعلاه لإصدار ملف ترخيص معتمد.'
-                    : 'Provide this Workstation ID to ISIS Lab maintainers to generate an authorized license.'}
+                    ? 'يرجى تزويد المطور كمال عاشور (ISIS Lab maintainers: [removed]) بمعرّف المحطة أعلاه لإصدار كود التفعيل المعتمد.'
+                    : 'Provide this Workstation ID to Kamal Ashour (ISIS Lab maintainers: [removed]) to generate an authorized license.'}
                 </p>
               </div>
 

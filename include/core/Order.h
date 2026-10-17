@@ -56,6 +56,9 @@ public:
   int getVisitId() const { return visitId_; }
   int getPatientId() const { return patientId_; }
   double getPrice() const { return price_; }
+  const std::string &getDiscountType() const { return discountType_; }
+  double getDiscountValue() const { return discountValue_; }
+  double getNetPrice() const { return netPrice_; }
   Status getStatus() const { return status_; }
   Priority getPriority() const { return priority_; }
   std::time_t getRequestedDate() const { return requestedDate_; }
@@ -71,13 +74,22 @@ public:
   void setTestDefinitionId(int id) { testDefinitionId_ = id; }
   void setVisitId(int id) { visitId_ = id; }
   void setPatientId(int id) { patientId_ = id; }
-  void setPrice(double p) { price_ = p; }
+  void setPrice(double p) { price_ = p; calculateNetPrice(); }
+  void setDiscountType(const std::string &dt) { discountType_ = dt; calculateNetPrice(); }
+  void setDiscountValue(double dv) { discountValue_ = dv; calculateNetPrice(); }
+  void setNetPrice(double np) { netPrice_ = np; }
+  void calculateNetPrice();
   void setStatus(Status status) { status_ = status; }
   void setPriority(Priority priority) { priority_ = priority; }
   void setRequestedDate(std::time_t date) { requestedDate_ = date; }
   void setCompletedDate(std::time_t date) { completedDate_ = date; }
   void setRequestedBy(const std::string &user) { requestedBy_ = user; }
   void setNotes(const std::string &notes) { notes_ = notes; }
+
+  int getB2bClientId() const { return b2bClientId_; }
+  void setB2bClientId(int id) { b2bClientId_ = id; }
+  double getB2bCommissionAmount() const { return b2bCommissionAmount_; }
+  void setB2bCommissionAmount(double amt) { b2bCommissionAmount_ = amt; }
 
   // Hilfsfunktionen für Status
   std::string getStatusString() const;
@@ -100,6 +112,11 @@ private:
   int visitId_;               // Referenz zum Visit
   int patientId_;             // Referenz zum Patient
   double price_;              // Preis des Auftrags
+  std::string discountType_{"NONE"}; // Discount Typ: NONE, PERCENTAGE, FIXED
+  double discountValue_{0.0}; // Discount Betrag oder Prozent
+  double netPrice_{0.0};      // Nettopreis nach Rabatt
+  int b2bClientId_{0};        // Referenz zum B2B Client (Hospital, Clinic, Referral Doc)
+  double b2bCommissionAmount_{0.0}; // Berechnete Provision für Arzt/Partner
   Status status_;             // Aktueller Status
   Priority priority_;         // Priorität
   std::time_t requestedDate_; // Anforderungsdatum

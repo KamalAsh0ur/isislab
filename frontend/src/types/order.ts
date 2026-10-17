@@ -15,12 +15,17 @@ export interface Order {
   visit_id: number;
   patient_id: number;
   price: number;
+  discount_type?: 'NONE' | 'PERCENTAGE' | 'FIXED';
+  discount_value?: number;
+  net_price?: number;
   status: OrderStatus;
   priority: OrderPriority;
   requested_date: string;
   completed_date: string;
   requested_by: string;
   notes: string;
+  b2b_client_id?: number;
+  b2b_commission_amount?: number;
   items?: OrderItem[];
 }
 

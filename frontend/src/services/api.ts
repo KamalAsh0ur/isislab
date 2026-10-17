@@ -39,8 +39,11 @@ api.interceptors.request.use((config) => {
 
  // The login request must never be blocked by a stale/expired token lingering
  // in localStorage (e.g. from another tab) — it carries no auth of its own.
- if ((config.url ??'').includes('/auth/login')) {
- return config;
+ if ((config.url ?? '').includes('/auth/login') || (config.url ?? '').includes('/system/license')) {
+   const hasToken = localStorage.getItem(JWT_TOKEN_STORAGE_KEY) || localStorage.getItem(LEGACY_JWT_TOKEN_STORAGE_KEY);
+   if (!hasToken) {
+     return config;
+   }
  }
  // Try JWT token first
  const jwtToken = localStorage.getItem(JWT_TOKEN_STORAGE_KEY) || localStorage.getItem(LEGACY_JWT_TOKEN_STORAGE_KEY);
@@ -96,8 +99,8 @@ api.interceptors.response.use(
  // Only 401 signals a truly expired/invalid token — clear the session.
  // 403 means the token is valid but the role is insufficient (RBAC denial);
  // logging out on 403 would boot authenticated VIEWER/CUSTOM users.
- const isLoginEndpoint = (error.config?.url ??'').includes('/auth/login');
- if (status === 401 && !isLoginEndpoint) {
+ const isPublicAuth = (error.config?.url ??'').includes('/auth/login') || (error.config?.url ??'').includes('/system/license');
+ if (status === 401 && !isPublicAuth) {
  // Session expired — clear auth and signal React to navigate.
  localStorage.removeItem(JWT_TOKEN_STORAGE_KEY);
  localStorage.removeItem(LEGACY_JWT_TOKEN_STORAGE_KEY);

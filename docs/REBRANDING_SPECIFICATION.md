@@ -1,4 +1,4 @@
-# ISIS Lab — Strict Technical Rebranding Specification
+# ISIS Lab — Commercial Brand Architecture & Standards Specification
 
 **Document Version:** 1.0.0  
 **Effective Date:** 2026-10-15  
@@ -9,17 +9,17 @@
 
 ## 1. Executive Summary & Purpose
 
-This specification governs the commercial rebranding of the software application from legacy upstream identifiers ("OpenSylab") to **ISIS Lab**, developed and published by **ISIS Lab maintainers**.
+This specification defines the commercial brand identity, software architecture, and standards for **ISIS Lab**, developed and published by **ISIS Lab maintainers**.
 
 Under Egyptian Law No. 82 of 2002 on the Protection of Intellectual Property Rights (Book Three: Copyright and Neighboring Rights) and international copyright treaties (Berne Convention, TRIPS), computer software and clinical databases are recognized as protected works. This document establishes strict rules for:
-1. Customer-facing brand replacement across all visual and communicative interfaces.
+1. Unified brand presentation across all visual and communicative interfaces.
 2. Preservation of critical technical compatibility hooks and data integrity.
-3. Seamless zero-loss data migration for existing laboratory installations.
+3. Seamless zero-loss data persistence for laboratory installations.
 4. Hard release gates and automated verification tests.
 
 ---
 
-## 2. Rule 1: Customer-Facing Rebranding Matrix
+## 2. Rule 1: Customer-Facing Brand Matrix
 
 The product must be identified as **ISIS Lab** (or **ISISlab Desktop**) everywhere customers, lab directors, technicians, patients, and external systems interact with it.
 

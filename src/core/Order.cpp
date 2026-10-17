@@ -9,6 +9,7 @@ namespace core {
 Order::Order()
     : id_(0), orderId_(""), sampleId_(""), testType_(""),
       testDefinitionId_(0), visitId_(0), patientId_(0), price_(0.0),
+      discountType_("NONE"), discountValue_(0.0), netPrice_(0.0),
       status_(Status::REQUESTED), priority_(Priority::NORMAL),
       requestedDate_(std::time(nullptr)), completedDate_(0), requestedBy_(""),
       notes_("") {}
@@ -16,6 +17,7 @@ Order::Order()
 Order::Order(const std::string &orderId)
     : id_(0), orderId_(orderId), sampleId_(""), testType_(""),
       testDefinitionId_(0), visitId_(0), patientId_(0), price_(0.0),
+      discountType_("NONE"), discountValue_(0.0), netPrice_(0.0),
       status_(Status::REQUESTED), priority_(Priority::NORMAL),
       requestedDate_(std::time(nullptr)), completedDate_(0), requestedBy_(""),
       notes_("") {}
@@ -24,9 +26,23 @@ Order::Order(const std::string &orderId, const std::string &sampleId,
              const std::string &testType)
     : id_(0), orderId_(orderId), sampleId_(sampleId), testType_(testType),
       testDefinitionId_(0), visitId_(0), patientId_(0), price_(0.0),
+      discountType_("NONE"), discountValue_(0.0), netPrice_(0.0),
       status_(Status::REQUESTED), priority_(Priority::NORMAL),
       requestedDate_(std::time(nullptr)), completedDate_(0), requestedBy_(""),
       notes_("") {}
+
+void Order::calculateNetPrice() {
+  if (discountType_ == "PERCENTAGE") {
+    const double factor = (discountValue_ >= 0.0 && discountValue_ <= 100.0)
+                              ? (1.0 - (discountValue_ / 100.0))
+                              : 0.0;
+    netPrice_ = std::max(0.0, price_ * factor);
+  } else if (discountType_ == "FIXED") {
+    netPrice_ = std::max(0.0, price_ - discountValue_);
+  } else {
+    netPrice_ = price_;
+  }
+}
 
 // Status-Hilfsfunktionen
 std::string Order::getStatusString() const { return statusToString(status_); }

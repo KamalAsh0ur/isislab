@@ -52,14 +52,6 @@ internal Local Area Network (LAN) at Licensee's physical clinical facility.
    Licensee's clinical data. The Software operates completely offline without 
    telemetry or cloud dependence.
 
-4. THIRD-PARTY & UPSTREAM OPEN-SOURCE LICENSES:
-   This Software incorporates upstream open-source components, notably 
-   the OpenSylab base project (MIT License) and third-party libraries 
-   (SQLite, OpenSSL, jwt-cpp, nlohmann/json, spdlog). This commercial agreement 
-   applies strictly to the original works, architectures, and enhancements 
-   authored by ISIS Lab maintainers. All rights granted under applicable 
-   open-source licenses are preserved and documented in THIRD_PARTY_LICENSES.md.
-
 5. MEDICAL ACCOUNTABILITY:
    The Software is an administrative and diagnostic data management system. 
    Final clinical validation, report sign-off, reference interval suitability, 

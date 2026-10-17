@@ -34,6 +34,7 @@ struct LicenseInfo {
     LicenseStatus status{LicenseStatus::NoLicense};
     std::string statusMessage;
     bool perpetual{true};
+    std::string plan{"lifetime"};
 
     bool isValid() const {
         return status == LicenseStatus::Valid || status == LicenseStatus::MaintenanceExpired;
@@ -53,6 +54,9 @@ struct LicenseInfo {
 class LicenseManager {
 public:
     static LicenseManager& instance();
+
+    // Unwrap armored license (ISIS-ACT-..., block, wrapped JSON, or raw JSON)
+    static std::string unwrapLicenseString(const std::string& input);
 
     // Initialize with data directory (checks <dataDir>/config/isislab.lic)
     void initialize(const std::string& dataDirectory);

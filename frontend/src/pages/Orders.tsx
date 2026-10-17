@@ -201,6 +201,9 @@ export const Orders = () => {
  <th className="px-3 md:px-6 py-3 text-left text-[10px] font-bold text-slate-500 uppercase tracking-wider border-b border-slate-200">
  {t('orders.requestedDate')}
  </th>
+ <th className="px-3 md:px-6 py-3 text-left text-[10px] font-bold text-slate-500 uppercase tracking-wider border-b border-slate-200">
+ السعر / الصافي
+ </th>
  <th className="px-3 md:px-6 py-3 text-right text-[10px] font-bold text-slate-500 uppercase tracking-wider border-b border-slate-200">
  {t('common.actions')}
  </th>
@@ -249,6 +252,18 @@ export const Orders = () => {
  </td>
  <td className="px-3 md:px-6 py-2 md:py-2.5 whitespace-nowrap text-sm font-mono text-slate-500 border-b border-slate-200">
  {new Date(order.requested_date).toLocaleDateString('de-DE')}
+ </td>
+ <td className="px-3 md:px-6 py-2 md:py-2.5 whitespace-nowrap text-sm font-mono border-b border-slate-200">
+ <div className="flex flex-col">
+   <span className="font-bold text-slate-900">
+     {(order.net_price !== undefined ? order.net_price : (order.price || 0)).toFixed(2)} EGP
+   </span>
+   {order.discount_type && order.discount_type !== 'NONE' && (
+     <span className="text-[10px] text-emerald-600 font-sans">
+       خصم {order.discount_type === 'PERCENTAGE' ? `${order.discount_value}%` : `${order.discount_value} ج.م`}
+     </span>
+   )}
+ </div>
  </td>
  <td className="px-3 md:px-6 py-2 md:py-4 whitespace-nowrap text-right text-sm font-medium">
  <div className="flex items-center justify-end gap-2">
@@ -490,6 +505,9 @@ export const Orders = () => {
  { label: t('orders.orderId'), value: detailOrder.order_id, mono: true },
  { label: t('orders.sampleId'), value: detailOrder.sample_id, mono: true },
  { label: t('orders.testType'), value: detailOrder.test_type },
+ { label: 'السعر الأساسي (Base Price)', value: `${(detailOrder.price || 0).toFixed(2)} EGP`, mono: true },
+ { label: 'الخصم المطبق (Discount)', value: detailOrder.discount_type && detailOrder.discount_type !== 'NONE' ? `${detailOrder.discount_value} (${detailOrder.discount_type})` : 'لا يوجد خصم' },
+ { label: 'الصافي المستحق (Net Payable)', value: `${(detailOrder.net_price !== undefined ? detailOrder.net_price : (detailOrder.price || 0)).toFixed(2)} EGP`, mono: true },
  { label: t('common.status'), value: detailOrder.status },
  { label: t('orders.priority'), value: detailOrder.priority },
  { label: t('orders.requestedBy'), value: detailOrder.requested_by },

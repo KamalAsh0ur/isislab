@@ -114,6 +114,21 @@ public:
   [[nodiscard]] std::vector<std::unique_ptr<core::Payment>>
   getPaymentsByInvoice(int invoiceId) override;
 
+  // Expenses and Financial Accounting
+  [[nodiscard]] bool createExpense(const core::Expense &expense,
+                                   const std::string &actor = "") override;
+  [[nodiscard]] std::unique_ptr<core::Expense> getExpense(int id) override;
+  [[nodiscard]] std::vector<std::unique_ptr<core::Expense>>
+  listExpenses(const std::string &category = "", std::time_t from = 0,
+               std::time_t to = 0, int limit = 100, int offset = 0) override;
+  [[nodiscard]] int getExpensesCount(const std::string &category = "",
+                                     std::time_t from = 0,
+                                     std::time_t to = 0) override;
+  [[nodiscard]] bool deleteExpense(int id,
+                                   const std::string &actor = "") override;
+  [[nodiscard]] FinancialSummary
+  getFinancialSummary(std::time_t from = 0, std::time_t to = 0) override;
+
   // -----------------------------------------------------------------------
   // Inventory
   // -----------------------------------------------------------------------
@@ -569,6 +584,51 @@ public:
   [[nodiscard]] std::unique_ptr<core::InterpretationTemplate> getInterpretationTemplate(int id) override;
   [[nodiscard]] std::unique_ptr<core::InterpretationTemplate> getInterpretationTemplateByCode(const std::string &code) override;
   [[nodiscard]] std::vector<core::InterpretationTemplate> getInterpretationTemplates(const std::string &discipline = "", bool onlyActive = false) override;
+
+  // -----------------------------------------------------------------------
+  // Quality Control & Levey-Jennings / Westgard Engine (ISO 15189)
+  // -----------------------------------------------------------------------
+  [[nodiscard]] bool createQcLot(const core::QcLot &lot, int &outId) override;
+  [[nodiscard]] std::unique_ptr<core::QcLot> getQcLot(int id) override;
+  [[nodiscard]] std::vector<core::QcLot> getQcLots(const std::string &testCode = "", bool onlyActive = false) override;
+  [[nodiscard]] bool recordQcRun(const core::QcRun &run, int &outId, const std::string &actor = "") override;
+  [[nodiscard]] std::vector<core::QcRun> getQcRuns(int lotId, int limit = 50) override;
+  [[nodiscard]] bool recordQcCorrectiveAction(int runId, const std::string &action, const std::string &actor = "") override;
+  [[nodiscard]] bool deleteQcLot(int id, const std::string &actor = "") override;
+
+  // -----------------------------------------------------------------------
+  // Laboratory Analyzer Interfacing & ASTM 1394 Queue
+  // -----------------------------------------------------------------------
+  [[nodiscard]] bool createAnalyzerDevice(const core::AnalyzerDevice &device, int &outId) override;
+  [[nodiscard]] std::vector<core::AnalyzerDevice> getAnalyzerDevices(bool onlyActive = false) override;
+  [[nodiscard]] bool updateAnalyzerStatus(int id, const std::string &status) override;
+  [[nodiscard]] bool stageAnalyzerResult(const core::AnalyzerResultRecord &rec, int &outId) override;
+  [[nodiscard]] std::vector<core::AnalyzerResultRecord> getPendingAnalyzerResults(const std::string &barcode = "") override;
+  [[nodiscard]] bool matchAnalyzerResult(int inboxId, int orderId, const std::string &actor = "") override;
+  [[nodiscard]] bool dismissAnalyzerResult(int inboxId, const std::string &actor = "") override;
+
+  // -----------------------------------------------------------------------
+  // B2B Partner & Institutional Client Management (ISO 15189)
+  // -----------------------------------------------------------------------
+  [[nodiscard]] bool addB2bClient(const core::B2bClient &client, int &outId, const std::string &actor = "") override;
+  [[nodiscard]] std::unique_ptr<core::B2bClient> getB2bClient(int id) override;
+  [[nodiscard]] std::unique_ptr<core::B2bClient> getB2bClientByCode(const std::string &clientCode) override;
+  [[nodiscard]] bool updateB2bClient(const core::B2bClient &client, const std::string &actor = "") override;
+  [[nodiscard]] bool deleteB2bClient(int id, const std::string &actor = "") override;
+  [[nodiscard]] std::vector<core::B2bClient> getB2bClients(const std::string &type = "", bool onlyActive = false) override;
+
+  [[nodiscard]] bool setB2bPriceRule(const core::B2bPriceRule &rule, const std::string &actor = "") override;
+  [[nodiscard]] std::vector<core::B2bPriceRule> getB2bPriceRules(int b2bClientId) override;
+  [[nodiscard]] bool deleteB2bPriceRule(int id, const std::string &actor = "") override;
+  [[nodiscard]] B2bPricingResult calculateB2bPricing(int b2bClientId, const std::vector<int> &testDefIds, const std::vector<int> &profileIds) override;
+
+  [[nodiscard]] bool addB2bTransaction(const core::B2bTransaction &tx, int &outId, const std::string &actor = "") override;
+  [[nodiscard]] std::vector<core::B2bTransaction> getB2bTransactions(int b2bClientId, int64_t fromTs = 0, int64_t toTs = 0, int limit = 100) override;
+
+  [[nodiscard]] bool addHomeVisitBooking(const core::HomeVisitBooking &booking, int &outId, const std::string &actor = "") override;
+  [[nodiscard]] std::unique_ptr<core::HomeVisitBooking> getHomeVisitBooking(int id) override;
+  [[nodiscard]] bool updateHomeVisitBooking(const core::HomeVisitBooking &booking, const std::string &actor = "") override;
+  [[nodiscard]] std::vector<core::HomeVisitBooking> getHomeVisitBookings(const std::string &scheduledDate = "", const std::string &status = "") override;
 };
 
 } // namespace db

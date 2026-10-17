@@ -1,9 +1,9 @@
 # ISIS Lab — Roadmap & TODO
 
-**Current version:** v1.1.0 (2026-10-14)
-**Owner & Developer:** [ISIS Lab maintainers](https://github.com/KamalAsh0ur/isislab)
+**Current version:** v1.1.0 (2026-10-17)
+**Owner & Developer:** [ISIS Lab maintainers](https://github.com/KamalAsh0ur/isislab) — Kamal Ashour ([removed])
 **Branch:** main
-**Test Suite:** 265 C++ unit/integration tests passing · 103 Vitest tests passing
+**Test Suite:** 278 C++ unit/integration tests passing · 127 Vitest tests passing (100% clean)
 
 ---
 
@@ -13,7 +13,19 @@ Verified against the actual codebase. All core clinical LIMS requirements under 
 
 ### 🔴 P0 — Core Medical Features (Complete)
 
-- [x] **ISIS Lab Commercial Rebrand & Licensing Pack** — Complete commercial transformation adhering to ISIS Lab maintainers proprietary ownership, statutory protection under Egyptian Law No. 82 of 2002, and upstream OpenSylab MIT attribution. Packaged with English Commercial EULA (`docs/COMMERCIAL_EULA_EN.md`), Arabic Egyptian-market EULA (`docs/COMMERCIAL_EULA_AR.md`), strict technical rebranding specification (`docs/REBRANDING_SPECIFICATION.md`), release acceptance test checklist (`docs/RELEASE_ACCEPTANCE_TESTS.md`), and automated compliance verification scanner (`tools/rebrand_scanner.py`). Windows native executable metadata (`packaging/isislab.rc`) compiled into `isislab.exe` with dual executable bundle, Inno Setup installer rebranding (`ISIS-Lab-Setup-v1.1.0`), dual environment/registry/storage backward-compatible migration chains, and in-app legal declarations strip in System Settings.
+- [x] **ISO 15189 Quality Control & Westgard Multi-Rules Engine** — Comprehensive statistical quality control engine (`include/core/QualityControl.h`, `Database.cpp` Migration 32). Automated Levey-Jennings charts ($\pm 1\sigma, \pm 2\sigma, \pm 3\sigma$), real-time Westgard multi-rules evaluation ($1_{2s}$ warning, $1_{3s}$ random error rejection, $2_{2s}$ systematic rejection, $R_{4s}$ range rejection, $4_{1s}$ trend rejection, $10_{\bar{x}}$ shift rejection), immutable ISO 15189 CAPA corrective action logging, and high-performance interactive frontend dashboard (`/qc`).
+- [x] **Clinical Analyzer Interfacing & ASTM 1394-97 / HL7 Staging Queue** — High-reliability instrument interface engine (`include/core/AnalyzerDevice.h`, `Database.cpp` Migration 33). Native ASTM 1394-97 and HL7 v2 frame parser, dual TCP/IP and Serial RS-232 COM support, staged results queue, auto-matching to pending orders by sample barcode, and interactive frontend dashboard (`/analyzers`) with built-in Mindray BC-5000, Sysmex XP-300, and Dirui CS-T240 packet simulator.
+- [x] **Authenticode Code Signing & Windows Trust Pack** — Authenticode code signing engine (`tools/sign_installer.ps1`) signing application binaries with SHA-256 Authenticode signature under `CN=Kamal Ashour from ISIS Lab maintainers`, with local trusted publisher installer script (`packaging/Trust-Publisher.cmd`).
+- [x] **B2B Partner & Institutional Client Management (Hospitals, Clinics, Doctor Referrals, Home Visiting, Lab Partners)** — Full enterprise institutional relationship and financial accounting engine:
+  - Multi-tier B2B Registry (Hospitals, Clinics, Referring Doctors, Home Visiting Phlebotomy, Lab-to-Lab Partners, Insurance).
+  - Custom Pricing Matrix per test and per client with priority resolution (`b2b_price_rules` overrides > default client discount > standard catalog rate).
+  - Referral Doctor Commission tracking (percentage or fixed per-test fee).
+  - Double-Entry B2B Ledger & Running Balances (`b2b_transactions`), credit limits, and payment terms.
+  - Periodic Claims & Statement of Account Generator (official printable PDF / Excel invoices with lab stamp).
+  - Home Visiting Booking & Mobile Phlebotomy Dispatch calendar.
+  - Clinical Order Intake Integration (`OrderCreateModal.tsx`) with instant rate resolution.
+  - Zero Cloud Offline Windows architecture with ISO 15189 immutable audit trail.
+- [x] **ISIS Lab Commercial Brand & Licensing Pack** — Complete commercial architecture adhering to ISIS Lab maintainers proprietary ownership, statutory protection under Egyptian Law No. 82 of 2002, and complete ISIS Lab IP governance. Packaged with English Commercial EULA (`docs/COMMERCIAL_EULA_EN.md`), Arabic Egyptian-market EULA (`docs/COMMERCIAL_EULA_AR.md`), technical branding specification (`docs/BRANDING_SPECIFICATION.md`), release acceptance test checklist (`docs/RELEASE_ACCEPTANCE_TESTS.md`), and automated compliance verification scanner (`tools/rebrand_scanner.py`). Windows native executable metadata (`packaging/isislab.rc`) compiled into `isislab.exe` with dual executable bundle, Inno Setup installer packaging (`ISIS-Lab-Setup-v1.1.0`), dual environment/registry/storage backward-compatible migration chains, and in-app legal declarations strip in System Settings.
 - [x] **Independent Lab Data Layer Architecture & Offline Desktop Storage Engine** — Complete decoupling of application binaries (`%ProgramFiles%\ISIS lab`) from clinical data (`D:\ISISlabData`). Multi-tier data directory manager (`CLI` > `ENV` > `opensylab.conf` > Windows Registry `HKLM\SOFTWARE\ISISlab\DataDir`), automatic directory scaffolding (`database/`, `files/`, `config/secrets/`, `audit/`, `temp/`), laboratory manifest (`isislab_data.manifest`), live disk space gauges (`GetDiskFreeSpaceExA`), online WAL-consistent SQLite backup API (`BackupManager`), SHA-256 integrity verification, safe-swap database restore with automatic rollback, uninstallation data protection in Inno Setup (`packaging/opensylab.iss`), and frontend System Settings management dashboard.
 - [x] **High-Performance Architecture & Sub-50ms Response Times** — Migrations 28 & 29 (covering indexes on `test_results(flag, status, order_id)`, `orders(patient_id, status)`, `samples(status)`, and `patients(created_at)`), Windows socket shutdown & TCP_NODELAY optimization, SQLite PRAGMA memory tuning (NORMAL sync, 64MB cache, 256MB mmap), capping unbounded queries, and eliminating N×M cartesian join bottleneck in `getPatientHistory` (reduced runtime from ~389s to 38ms, an 8,900x speedup).
 - [x] **Specimen Tube Barcode Generator & Medical Thermal Label Engine** — Cryptographic backend generator (`GET /api/v1/samples/generate-barcode`), thermal presets (50×25mm, 50×30mm, 40×20mm, 30×15mm, A4), Zebra ZPL II stream generator (203/300 DPI), zero-margin `@page` print styles, color dots, batch printing.

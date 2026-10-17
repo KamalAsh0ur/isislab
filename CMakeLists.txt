@@ -129,6 +129,8 @@ set(CORE_SOURCES
     src/core/ClinicalInterpretationVersion.cpp
     src/core/InterpretationTemplate.cpp
     src/core/LicenseManager.cpp
+    src/core/Expense.cpp
+    src/core/B2bClient.cpp
 )
 
 set(DB_SOURCES
@@ -196,8 +198,23 @@ if(WIN32)
     install(FILES $<TARGET_FILE_DIR:${PROJECT_NAME}>/OpenSylab.exe DESTINATION bin OPTIONAL)
 endif()
 
+# Compatibility alias for build targets
+add_custom_target(OpenSylab DEPENDS isislab)
+
+# Standalone ISIS Lab Key Generator Tool (@keygen)
+add_executable(keygen tools/keygen.cpp)
+target_include_directories(keygen PRIVATE ${CMAKE_SOURCE_DIR}/include)
+target_link_libraries(keygen PRIVATE
+    OpenSSL::Crypto
+    nlohmann_json::nlohmann_json
+)
+if(WIN32)
+    target_link_libraries(keygen PRIVATE ws2_32 crypt32 bcrypt advapi32)
+    target_compile_definitions(keygen PRIVATE WIN32_LEAN_AND_MEAN)
+endif()
+
 # Installation
-install(TARGETS ${PROJECT_NAME} DESTINATION bin)
+install(TARGETS ${PROJECT_NAME} keygen DESTINATION bin)
 install(DIRECTORY config/ DESTINATION share/${PROJECT_NAME}/config)
 install(DIRECTORY docs/ DESTINATION share/${PROJECT_NAME}/docs)
 

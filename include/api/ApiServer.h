@@ -47,6 +47,7 @@ public:
   static std::string sampleToJson(const core::Sample &sample);
   static std::string orderToJson(const core::Order &order);
   static std::string resultToJson(const core::TestResult &result, const std::string &orderIdStr = "");
+  static std::string expenseToJson(const core::Expense &expense);
 
 private:
   // Authentication handlers
@@ -169,7 +170,7 @@ private:
       const RouteContext &ctx,
       const std::unordered_map<std::string, std::string> &payload) const;
 
-  // Billing
+  // Billing & Finance
   ApiResponse handleCreateInvoice(
       const RouteContext &ctx,
       std::unordered_map<std::string, std::string> &payload) const;
@@ -177,6 +178,12 @@ private:
   ApiResponse handleListInvoices(const RouteContext &ctx) const;
   ApiResponse handleListInvoicesByVisit(const RouteContext &ctx) const;
   ApiResponse handleListPaymentsByInvoice(const RouteContext &ctx) const;
+  ApiResponse handleCreateExpense(
+      const RouteContext &ctx,
+      std::unordered_map<std::string, std::string> &payload) const;
+  ApiResponse handleListExpenses(const RouteContext &ctx) const;
+  ApiResponse handleDeleteExpense(const RouteContext &ctx) const;
+  ApiResponse handleGetFinancialSummary(const RouteContext &ctx) const;
 
   // Reports
   ApiResponse handleListReports(const RouteContext &ctx) const;
@@ -294,6 +301,49 @@ private:
   // License Management Endpoints
   ApiResponse handleGetLicense(const RouteContext &ctx) const;
   ApiResponse handleActivateLicense(const RouteContext &ctx, const std::string &body) const;
+
+  // Quality Control (ISO 15189 Westgard & Levey-Jennings)
+  ApiResponse handleGetQcLots(const RouteContext &ctx) const;
+  ApiResponse handleCreateQcLot(const RouteContext &ctx,
+                                std::unordered_map<std::string, std::string> &payload) const;
+  ApiResponse handleGetQcRuns(const RouteContext &ctx) const;
+  ApiResponse handleRecordQcRun(const RouteContext &ctx,
+                                std::unordered_map<std::string, std::string> &payload) const;
+  ApiResponse handleRecordQcCapa(const RouteContext &ctx,
+                                 std::unordered_map<std::string, std::string> &payload) const;
+
+  // Analyzer Interfacing & Queue
+  ApiResponse handleGetAnalyzers(const RouteContext &ctx) const;
+  ApiResponse handleCreateAnalyzer(const RouteContext &ctx,
+                                   std::unordered_map<std::string, std::string> &payload) const;
+  ApiResponse handleGetAnalyzerInbox(const RouteContext &ctx) const;
+  ApiResponse handleSimulateAnalyzerPacket(const RouteContext &ctx,
+                                           std::unordered_map<std::string, std::string> &payload) const;
+  ApiResponse handleMatchAnalyzerResult(const RouteContext &ctx,
+                                        std::unordered_map<std::string, std::string> &payload) const;
+  ApiResponse handleDismissAnalyzerResult(const RouteContext &ctx) const;
+
+  // B2B Partner & Institutional Client Management (ISO 15189)
+  ApiResponse handleGetB2bClients(const RouteContext &ctx) const;
+  ApiResponse handleCreateB2bClient(const RouteContext &ctx,
+                                    std::unordered_map<std::string, std::string> &payload) const;
+  ApiResponse handleGetB2bClient(const RouteContext &ctx) const;
+  ApiResponse handleUpdateB2bClient(const RouteContext &ctx,
+                                    std::unordered_map<std::string, std::string> &payload) const;
+  ApiResponse handleDeleteB2bClient(const RouteContext &ctx) const;
+  ApiResponse handleGetB2bPriceRules(const RouteContext &ctx) const;
+  ApiResponse handleUpdateB2bPriceRules(const RouteContext &ctx,
+                                        const std::string &body) const;
+  ApiResponse handleCalculateB2bPricing(const RouteContext &ctx,
+                                        std::unordered_map<std::string, std::string> &payload) const;
+  ApiResponse handleGetB2bTransactions(const RouteContext &ctx) const;
+  ApiResponse handleCreateB2bPayment(const RouteContext &ctx,
+                                     std::unordered_map<std::string, std::string> &payload) const;
+  ApiResponse handleGetHomeVisits(const RouteContext &ctx) const;
+  ApiResponse handleCreateHomeVisit(const RouteContext &ctx,
+                                    std::unordered_map<std::string, std::string> &payload) const;
+  ApiResponse handleUpdateHomeVisit(const RouteContext &ctx,
+                                    std::unordered_map<std::string, std::string> &payload) const;
 
   // JWT validation helper
   std::optional<auth::JwtAuth::TokenPayload>

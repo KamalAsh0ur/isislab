@@ -53,6 +53,8 @@ extern void registerAuditChainTests();
 extern void registerReferenceEngineTests();
 extern void registerClinicalInterpretationTests();
 extern void registerDataDirectoryAndBackupTests();
+extern void registerQualityControlAndAnalyzerTests();
+extern void registerB2bManagementTests();
 
 int main() {
 #ifdef _WIN32
@@ -93,6 +95,8 @@ int main() {
   registerReferenceEngineTests();
   registerClinicalInterpretationTests();
   registerDataDirectoryAndBackupTests();
+  registerQualityControlAndAnalyzerTests();
+  registerB2bManagementTests();
 
   int passed = 0;
   int failed = 0;

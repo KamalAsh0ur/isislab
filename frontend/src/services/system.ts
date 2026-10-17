@@ -117,7 +117,15 @@ export interface LicenseData {
   status_message: string;
   is_valid: boolean;
   perpetual: boolean;
+  plan?: 'lifetime' | 'trial' | 'subscription' | string;
   hwid?: string;
+  developer?: {
+    name: string;
+    company: string;
+    phone: string;
+    whatsapp: string;
+    website: string;
+  };
 }
 
 export const getLicenseInfo = async (): Promise<LicenseData> => {
@@ -125,8 +133,8 @@ export const getLicenseInfo = async (): Promise<LicenseData> => {
   return response.data;
 };
 
-export const activateLicense = async (licenseJson: string): Promise<{ status: string; message: string; license: LicenseData }> => {
-  const response = await api.post('/system/license/activate', { license: licenseJson });
+export const activateLicense = async (licenseKey: string): Promise<{ status: string; message: string; license: LicenseData }> => {
+  const response = await api.post('/system/license/activate', { license: licenseKey, key: licenseKey });
   return response.data;
 };
 

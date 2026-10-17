@@ -33,19 +33,30 @@ const char* const ISISLAB_EMBEDDED_PUBKEY =
 "-----END PUBLIC KEY-----\n";
 
 std::vector<unsigned char> base64Decode(const std::string& input) {
+    if (input.empty()) return {};
     BIO* bio = BIO_new_mem_buf(input.data(), static_cast<int>(input.size()));
     BIO* b64 = BIO_new(BIO_f_base64());
     BIO_set_flags(b64, BIO_FLAGS_BASE64_NO_NL);
     bio = BIO_push(b64, bio);
 
-    std::vector<unsigned char> output(input.size());
-    int decodedLength = BIO_read(bio, output.data(), static_cast<int>(output.size()));
+    std::vector<unsigned char> output(input.size() + 256);
+    int totalRead = 0;
+    while (true) {
+        if (totalRead >= static_cast<int>(output.size())) {
+            output.resize(output.size() * 2);
+        }
+        int bytesRead = BIO_read(bio, output.data() + totalRead, static_cast<int>(output.size() - totalRead));
+        if (bytesRead <= 0) {
+            break;
+        }
+        totalRead += bytesRead;
+    }
     BIO_free_all(bio);
 
-    if (decodedLength < 0) {
+    if (totalRead <= 0) {
         return {};
     }
-    output.resize(static_cast<size_t>(decodedLength));
+    output.resize(static_cast<size_t>(totalRead));
     return output;
 }
 
@@ -77,7 +88,15 @@ nlohmann::json LicenseInfo::toJson() const {
         {"status", statusStr},
         {"status_message", statusMessage},
         {"is_valid", isValid()},
-        {"perpetual", perpetual}
+        {"perpetual", perpetual},
+        {"plan", plan},
+        {"developer", {
+            {"name", "Kamal Ashour"},
+            {"company", "ISIS Lab maintainers"},
+            {"phone", "[removed]"},
+            {"whatsapp", "[removed]"},
+            {"website", "https://github.com/KamalAsh0ur/isislab"}
+        }}
     };
 }
 
@@ -177,16 +196,80 @@ std::string LicenseManager::getMachineFingerprint() {
     return ss.str();
 }
 
+std::string LicenseManager::unwrapLicenseString(const std::string& input) {
+    std::string s = input;
+    // Trim whitespace
+    size_t first = s.find_first_not_of(" \t\r\n");
+    if (first == std::string::npos) return "";
+    size_t last = s.find_last_not_of(" \t\r\n");
+    s = s.substr(first, (last - first + 1));
+
+    // Case 1: Armored key with prefix ISIS-ACT- or ISIS-KEY-
+    if (s.rfind("ISIS-ACT-", 0) == 0 || s.rfind("ISIS-KEY-", 0) == 0) {
+        std::string b64 = s.substr(9);
+        std::vector<unsigned char> decoded = base64Decode(b64);
+        if (!decoded.empty()) {
+            return std::string(reinterpret_cast<const char*>(decoded.data()), decoded.size());
+        }
+    }
+
+    // Case 2: Armored block: -----BEGIN ISIS LAB ACTIVATION KEY----- ... -----END ...-----
+    size_t beginPos = s.find("-----BEGIN");
+    if (beginPos != std::string::npos) {
+        size_t headerEnd = s.find("-----", beginPos + 10);
+        if (headerEnd != std::string::npos) {
+            headerEnd += 5;
+            size_t endPos = s.find("-----END", headerEnd);
+            if (endPos != std::string::npos) {
+                std::string body = s.substr(headerEnd, endPos - headerEnd);
+                std::string cleanBody;
+                cleanBody.reserve(body.size());
+                for (char c : body) {
+                    if (!std::isspace(static_cast<unsigned char>(c))) {
+                        cleanBody.push_back(c);
+                    }
+                }
+                std::vector<unsigned char> decoded = base64Decode(cleanBody);
+                if (!decoded.empty()) {
+                    return std::string(reinterpret_cast<const char*>(decoded.data()), decoded.size());
+                }
+            }
+        }
+    }
+
+    // Case 3: JSON object with wrapper field: { "license": "..." } or { "key": "..." } or { "activation_key": "..." }
+    try {
+        auto parsed = nlohmann::json::parse(s);
+        if (parsed.is_object()) {
+            if (parsed.contains("license") && parsed["license"].is_string()) {
+                return unwrapLicenseString(parsed["license"].get<std::string>());
+            }
+            if (parsed.contains("key") && parsed["key"].is_string()) {
+                return unwrapLicenseString(parsed["key"].get<std::string>());
+            }
+            if (parsed.contains("activation_key") && parsed["activation_key"].is_string()) {
+                return unwrapLicenseString(parsed["activation_key"].get<std::string>());
+            }
+            if (parsed.contains("product") && parsed.contains("signature")) {
+                return s;
+            }
+        }
+    } catch (...) {}
+
+    return s;
+}
+
 LicenseInfo LicenseManager::verifyLicenseJson(const std::string& licenseJson) const {
     LicenseInfo info;
-    info.rawJson = licenseJson;
+    std::string unwrapped = unwrapLicenseString(licenseJson);
+    info.rawJson = unwrapped;
 
     nlohmann::json j;
     try {
-        j = nlohmann::json::parse(licenseJson);
+        j = nlohmann::json::parse(unwrapped);
     } catch (const std::exception& e) {
         info.status = LicenseStatus::MalformedPayload;
-        info.statusMessage = std::string("Malformed license JSON: ") + e.what();
+        info.statusMessage = std::string("Malformed license payload: ") + e.what();
         return info;
     }
 
@@ -206,6 +289,7 @@ LicenseInfo LicenseManager::verifyLicenseJson(const std::string& licenseJson) co
     info.maxWorkstations = j.value("max_workstations", 1);
     info.deviceId = j.value("device_id", "ANY");
     info.perpetual = j.value("perpetual", true);
+    info.plan = j.value("plan", info.perpetual ? "lifetime" : "subscription");
 
     if (j.contains("features") && j["features"].is_array()) {
         for (const auto& feat : j["features"]) {
@@ -224,7 +308,7 @@ LicenseInfo LicenseManager::verifyLicenseJson(const std::string& licenseJson) co
 
     // Verify cryptographic signature
     std::string signature = j.value("signature", "");
-    std::string canonical = canonicalizePayload(licenseJson);
+    std::string canonical = canonicalizePayload(unwrapped);
 
     if (!verifySignature(canonical, signature)) {
         info.status = LicenseStatus::InvalidSignature;
@@ -308,6 +392,7 @@ LicenseInfo LicenseManager::loadLicenseFile(const std::string& filepath) {
 }
 
 bool LicenseManager::activateLicense(const std::string& licenseJson, std::string& outError) {
+    outError.clear();
     LicenseInfo verified = verifyLicenseJson(licenseJson);
     if (verified.status != LicenseStatus::Valid && verified.status != LicenseStatus::MaintenanceExpired) {
         outError = verified.statusMessage;
@@ -321,7 +406,7 @@ bool LicenseManager::activateLicense(const std::string& licenseJson, std::string
     std::string targetPath = m_licenseFilePath.empty() ? "config/isislab.lic" : m_licenseFilePath;
     std::ofstream out(targetPath);
     if (out.is_open()) {
-        out << licenseJson;
+        out << verified.rawJson;
         out.close();
         spdlog::info("[LicenseManager] Successfully activated and saved license to {}", targetPath);
     } else {

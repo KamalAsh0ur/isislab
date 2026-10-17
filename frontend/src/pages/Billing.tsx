@@ -28,6 +28,8 @@ import { billingService } from '../services/billing';
 import { Invoice, Payment, InvoiceStatus, DiscountType, PaymentMethod } from '../types/billing';
 import { generateInvoiceReceiptPdf } from '../utils/invoicePdf';
 import { toast } from 'react-hot-toast';
+import { ExpensesList } from '../components/Finance/ExpensesList';
+import { FinancialReportView } from '../components/Finance/FinancialReportView';
 
 export default function Billing() {
   const { t, isRTL } = useTranslation();
@@ -36,6 +38,7 @@ export default function Billing() {
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [mainTab, setMainTab] = useState<'INVOICES' | 'EXPENSES' | 'FINANCE_P_L'>('INVOICES');
 
   // Filters & Search
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
@@ -329,8 +332,49 @@ export default function Billing() {
           </div>
         </div>
 
-        {/* KPI Summary Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* Accounting & Financial Management Tabs */}
+        <div className="flex border-b border-slate-200 gap-2 bg-white px-4 pt-2 rounded-xl shadow-xs">
+          <button
+            onClick={() => setMainTab('INVOICES')}
+            className={`flex items-center gap-2 px-5 py-3 text-sm font-bold border-b-2 transition-all ${
+              mainTab === 'INVOICES'
+                ? 'border-teal-600 text-teal-700 bg-teal-50/50 rounded-t-lg'
+                : 'border-transparent text-slate-500 hover:text-slate-700 hover:bg-slate-50'
+            }`}
+          >
+            <Receipt className="w-4 h-4" />
+            <span>الفواتير والمقبوضات (Invoices & Billing)</span>
+          </button>
+
+          <button
+            onClick={() => setMainTab('EXPENSES')}
+            className={`flex items-center gap-2 px-5 py-3 text-sm font-bold border-b-2 transition-all ${
+              mainTab === 'EXPENSES'
+                ? 'border-rose-600 text-rose-700 bg-rose-50/50 rounded-t-lg'
+                : 'border-transparent text-slate-500 hover:text-slate-700 hover:bg-slate-50'
+            }`}
+          >
+            <Banknote className="w-4 h-4" />
+            <span>المصروفات التشغيلية (Operating Expenses)</span>
+          </button>
+
+          <button
+            onClick={() => setMainTab('FINANCE_P_L')}
+            className={`flex items-center gap-2 px-5 py-3 text-sm font-bold border-b-2 transition-all ${
+              mainTab === 'FINANCE_P_L'
+                ? 'border-indigo-600 text-indigo-700 bg-indigo-50/50 rounded-t-lg'
+                : 'border-transparent text-slate-500 hover:text-slate-700 hover:bg-slate-50'
+            }`}
+          >
+            <TrendingUp className="w-4 h-4" />
+            <span>التقرير المالي وقائمة الأرباح (P&L Statements)</span>
+          </button>
+        </div>
+
+        {mainTab === 'INVOICES' && (
+          <>
+            {/* KPI Summary Cards */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <Card className="border-slate-200 shadow-sm">
             <CardContent className="p-5">
               <div className="flex items-center justify-between">
@@ -621,6 +665,16 @@ export default function Billing() {
             )}
           </div>
         </Card>
+          </>
+        )}
+
+        {mainTab === 'EXPENSES' && (
+          <ExpensesList onExpenseChanged={fetchInvoices} />
+        )}
+
+        {mainTab === 'FINANCE_P_L' && (
+          <FinancialReportView />
+        )}
 
         {/* Modal: Create Invoice */}
         {isCreateModalOpen && (

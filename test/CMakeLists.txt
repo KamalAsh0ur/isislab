@@ -19,6 +19,8 @@ set(TEST_SOURCES
     unit/test_audit_chain.cpp
     unit/test_clinical_interpretations.cpp
     unit/test_data_directory_and_backup.cpp
+    unit/test_quality_control_and_analyzers.cpp
+    unit/test_b2b_management.cpp
     unit/test_runner.cpp
 )
 
@@ -54,6 +56,8 @@ target_sources(isislab_tests PRIVATE
     ${PROJECT_SOURCE_DIR}/src/core/ClinicalInterpretationVersion.cpp
     ${PROJECT_SOURCE_DIR}/src/core/InterpretationTemplate.cpp
     ${PROJECT_SOURCE_DIR}/src/core/LicenseManager.cpp
+    ${PROJECT_SOURCE_DIR}/src/core/Expense.cpp
+    ${PROJECT_SOURCE_DIR}/src/core/B2bClient.cpp
     ${PROJECT_SOURCE_DIR}/src/db/Database.cpp
     ${PROJECT_SOURCE_DIR}/src/api/ApiServer.cpp
     ${PROJECT_SOURCE_DIR}/src/api/TlsContext.cpp

@@ -99,8 +99,105 @@ const STANDARD_ANTIBIOTICS = [
   'Doxycycline'
 ];
 
+export interface MultiTestItem {
+  id: string;
+  test_parameter: string;
+  value: string;
+  unit: string;
+  ref: string;
+  low: number;
+  high: number;
+  flag: TestResult['flag'];
+}
+
 export const ResultCreateModal = ({ isOpen, onClose, onSuccess, onOpenPrint }: ResultCreateModalProps) => {
   const { t, isRTL } = useTranslation();
+
+  // Multi-Test Entry Batch Mode (Roadmap Item 5)
+  const [isMultiTestMode, setIsMultiTestMode] = useState(false);
+  const [multiTestList, setMultiTestList] = useState<MultiTestItem[]>([
+    { id: '1', test_parameter: 'ALT (SGPT)', value: '', unit: 'U/L', ref: '7 - 56', low: 7, high: 56, flag: 'NORMAL' },
+    { id: '2', test_parameter: 'AST (SGOT)', value: '', unit: 'U/L', ref: '10 - 40', low: 10, high: 40, flag: 'NORMAL' },
+  ]);
+
+  const loadPresetPanel = (panelKey: string) => {
+    if (panelKey === 'LIVER') {
+      setMultiTestList([
+        { id: '1', test_parameter: 'ALT (SGPT)', value: '', unit: 'U/L', ref: '7 - 56', low: 7, high: 56, flag: 'NORMAL' },
+        { id: '2', test_parameter: 'AST (SGOT)', value: '', unit: 'U/L', ref: '10 - 40', low: 10, high: 40, flag: 'NORMAL' },
+        { id: '3', test_parameter: 'Total Bilirubin', value: '', unit: 'mg/dL', ref: '0.2 - 1.2', low: 0.2, high: 1.2, flag: 'NORMAL' },
+        { id: '4', test_parameter: 'Direct Bilirubin', value: '', unit: 'mg/dL', ref: '0.0 - 0.3', low: 0.0, high: 0.3, flag: 'NORMAL' },
+        { id: '5', test_parameter: 'Serum Albumin', value: '', unit: 'g/dL', ref: '3.5 - 5.2', low: 3.5, high: 5.2, flag: 'NORMAL' },
+        { id: '6', test_parameter: 'Total Protein', value: '', unit: 'g/dL', ref: '6.4 - 8.3', low: 6.4, high: 8.3, flag: 'NORMAL' },
+        { id: '7', test_parameter: 'Alkaline Phosphatase (ALP)', value: '', unit: 'U/L', ref: '44 - 147', low: 44, high: 147, flag: 'NORMAL' },
+      ]);
+    } else if (panelKey === 'KIDNEY') {
+      setMultiTestList([
+        { id: '1', test_parameter: 'Serum Creatinine', value: '', unit: 'mg/dL', ref: '0.6 - 1.3', low: 0.6, high: 1.3, flag: 'NORMAL' },
+        { id: '2', test_parameter: 'Blood Urea', value: '', unit: 'mg/dL', ref: '15 - 45', low: 15, high: 45, flag: 'NORMAL' },
+        { id: '3', test_parameter: 'Blood Urea Nitrogen (BUN)', value: '', unit: 'mg/dL', ref: '7 - 20', low: 7, high: 20, flag: 'NORMAL' },
+        { id: '4', test_parameter: 'Serum Uric Acid', value: '', unit: 'mg/dL', ref: '3.5 - 7.2', low: 3.5, high: 7.2, flag: 'NORMAL' },
+      ]);
+    } else if (panelKey === 'LIPID') {
+      setMultiTestList([
+        { id: '1', test_parameter: 'Total Cholesterol', value: '', unit: 'mg/dL', ref: '125 - 200', low: 125, high: 200, flag: 'NORMAL' },
+        { id: '2', test_parameter: 'Triglycerides', value: '', unit: 'mg/dL', ref: '50 - 150', low: 50, high: 150, flag: 'NORMAL' },
+        { id: '3', test_parameter: 'HDL Cholesterol', value: '', unit: 'mg/dL', ref: '40 - 60', low: 40, high: 60, flag: 'NORMAL' },
+        { id: '4', test_parameter: 'LDL Cholesterol', value: '', unit: 'mg/dL', ref: '0 - 100', low: 0, high: 100, flag: 'NORMAL' },
+        { id: '5', test_parameter: 'VLDL', value: '', unit: 'mg/dL', ref: '10 - 30', low: 10, high: 30, flag: 'NORMAL' },
+      ]);
+    } else if (panelKey === 'ELECTROLYTES') {
+      setMultiTestList([
+        { id: '1', test_parameter: 'Serum Sodium (Na+)', value: '', unit: 'mmol/L', ref: '135 - 145', low: 135, high: 145, flag: 'NORMAL' },
+        { id: '2', test_parameter: 'Serum Potassium (K+)', value: '', unit: 'mmol/L', ref: '3.5 - 5.1', low: 3.5, high: 5.1, flag: 'NORMAL' },
+        { id: '3', test_parameter: 'Total Serum Calcium (Ca++)', value: '', unit: 'mg/dL', ref: '8.5 - 10.2', low: 8.5, high: 10.2, flag: 'NORMAL' },
+        { id: '4', test_parameter: 'Ionized Calcium', value: '', unit: 'mmol/L', ref: '1.15 - 1.33', low: 1.15, high: 1.33, flag: 'NORMAL' },
+        { id: '5', test_parameter: 'Serum Chloride (Cl-)', value: '', unit: 'mmol/L', ref: '96 - 106', low: 96, high: 106, flag: 'NORMAL' },
+      ]);
+    } else if (panelKey === 'DIABETES') {
+      setMultiTestList([
+        { id: '1', test_parameter: 'Fasting Blood Glucose', value: '', unit: 'mg/dL', ref: '70 - 100', low: 70, high: 100, flag: 'NORMAL' },
+        { id: '2', test_parameter: '2h Post-Prandial Glucose', value: '', unit: 'mg/dL', ref: '70 - 140', low: 70, high: 140, flag: 'NORMAL' },
+        { id: '3', test_parameter: 'Random Blood Glucose', value: '', unit: 'mg/dL', ref: '70 - 140', low: 70, high: 140, flag: 'NORMAL' },
+        { id: '4', test_parameter: 'Glycated Hemoglobin (HbA1c)', value: '', unit: '%', ref: '4.0 - 5.6', low: 4.0, high: 5.6, flag: 'NORMAL' },
+      ]);
+    }
+  };
+
+  const handleAddMultiTestRow = () => {
+    setMultiTestList((prev) => [
+      ...prev,
+      {
+        id: String(Date.now()),
+        test_parameter: '',
+        value: '',
+        unit: 'mg/dL',
+        ref: '',
+        low: 0,
+        high: 0,
+        flag: 'NORMAL',
+      },
+    ]);
+  };
+
+  const handleUpdateMultiTestRow = (id: string, field: keyof MultiTestItem, val: string | number) => {
+    setMultiTestList((prev) =>
+      prev.map((item) => {
+        if (item.id !== id) return item;
+        const updated = { ...item, [field]: val };
+        if (field === 'value' || field === 'low' || field === 'high') {
+          if (updated.low !== undefined && updated.high !== undefined && updated.value) {
+            updated.flag = computeFlag(String(updated.value), String(updated.low), String(updated.high));
+          }
+        }
+        return updated;
+      })
+    );
+  };
+
+  const handleRemoveMultiTestRow = (id: string) => {
+    setMultiTestList((prev) => prev.filter((item) => item.id !== id));
+  };
 
   // Test Discipline Mode
   const [activeCategory, setActiveCategory] = useState<TestCategoryType>('CLINICAL_CHEMISTRY');
@@ -538,6 +635,44 @@ export const ResultCreateModal = ({ isOpen, onClose, onSuccess, onOpenPrint }: R
         finalValue = `PT: ${coagData.ptSeconds}s | INR: ${coagData.inr} | APTT: ${coagData.apttSeconds}s`;
         finalUnit = 'Ratio/Sec';
         finalRef = `PT: ${coagData.refPt} | INR: ${coagData.refInr} | APTT: ${coagData.refAptt}`;
+      }
+
+      // Multi-Test Batch Submission (Roadmap Item 5)
+      if (activeCategory === 'CLINICAL_CHEMISTRY' && isMultiTestMode) {
+        const validItems = multiTestList.filter((m) => m.test_parameter && m.value && m.value.trim().length > 0);
+        if (validItems.length === 0) {
+          setError(isRTL ? 'يرجى إدخال نتيجة فحص واحد على الأقل في لوحة التحاليل' : 'Please enter at least one test result in the multi-test panel.');
+          setLoading(false);
+          return;
+        }
+
+        let firstResult: TestResult | null = null;
+        for (let i = 0; i < validItems.length; i++) {
+          const item = validItems[i];
+          const autoFlag = item.low !== undefined && item.high !== undefined
+            ? computeFlag(String(item.value), String(item.low), String(item.high))
+            : item.flag;
+          const subResultId = i === 0 ? formData.result_id : `${formData.result_id}-${i + 1}`;
+
+          const res = await createResult({
+            ...formData,
+            result_id: subResultId,
+            test_parameter: item.test_parameter,
+            value: item.value,
+            unit: item.unit,
+            reference_low: item.low,
+            reference_high: item.high,
+            reference_range: item.ref,
+            flag: autoFlag,
+            comment: formData.comment,
+          });
+          if (!firstResult) firstResult = res;
+        }
+
+        setLastCreatedResult(firstResult);
+        if (firstResult && onSuccess) onSuccess(firstResult);
+        onClose();
+        return;
       }
 
       // Primary Result Payload
@@ -1546,167 +1681,353 @@ export const ResultCreateModal = ({ isOpen, onClose, onSuccess, onOpenPrint }: R
             {/* CASE 2: CLINICAL CHEMISTRY & HORMONES */}
             {activeCategory === 'CLINICAL_CHEMISTRY' && (
               <div className="border border-slate-200 rounded-xl p-4 bg-white space-y-4">
-                <div className="flex items-center justify-between border-b pb-2">
-                  <h4 className="font-bold text-sm text-slate-900 flex items-center gap-2">
-                    <FlaskConical className="w-4 h-4 text-blue-600" />
-                    <span>Clinical Chemistry & Hormonal Assays</span>
-                  </h4>
-                  <span className="text-xs text-slate-500">Quantitative Numerical Measurement</span>
-                </div>
-
-                {/* ISO 15189 Demographic Chemistry Presets Buttons */}
-                <div>
-                  <div className="flex items-center justify-between mb-1.5">
-                    <span className="text-xs font-semibold text-slate-600">
-                      {isRTL ? 'نماذج التحاليل الكيميائية المعايرة (ISO 15189):' : 'ISO 15189 Calibrated Chemistry Presets:'}
-                    </span>
-                    <span className="text-[11px] text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md font-mono border border-blue-200">
-                      {demographicDesc}
-                    </span>
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {getIsoChemistryPresets(demographicContext).map((p) => (
-                      <button
-                        key={p.name}
-                        type="button"
-                        onClick={() => {
-                          setFormData((prev) => ({
-                            ...prev,
-                            test_parameter: p.name,
-                            unit: p.unit,
-                            reference_low: p.low,
-                            reference_high: p.high,
-                            reference_range: p.ref,
-                          }));
-                        }}
-                        className="text-[11px] font-medium px-2.5 py-1 bg-blue-50/70 hover:bg-blue-100 text-blue-800 rounded-md border border-blue-200 transition-colors flex items-center gap-1"
-                        title={p.notes || p.ref}
-                      >
-                        <span>{p.name}</span>
-                        <span className="text-[10px] text-blue-500 font-mono">({p.ref})</span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div>
-                    <div className="flex items-center justify-between mb-1">
-                      <label className="block text-xs font-semibold text-slate-700">
-                        {isRTL ? 'اسم التحليل (Test Parameter) *' : 'Test Parameter *'}
-                      </label>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const match = matchIsoReferenceForTest(formData.test_parameter, demographicContext);
-                          if (match) {
-                            setFormData((prev) => ({
-                              ...prev,
-                              test_parameter: match.testName,
-                              unit: match.unit,
-                              reference_low: match.low,
-                              reference_high: match.high,
-                              reference_range: match.ref,
-                            }));
-                          }
-                        }}
-                        className="text-[11px] text-blue-600 hover:text-blue-800 font-semibold flex items-center gap-1 transition-colors"
-                        title="Calibrate reference range automatically based on ISO standards and demographic profile"
-                      >
-                        <Sparkles className="w-3 h-3 text-blue-600" />
-                        <span>Auto ISO</span>
-                      </button>
+                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between border-b pb-3 gap-2">
+                  <div className="flex items-center gap-2">
+                    <FlaskConical className="w-5 h-5 text-blue-600" />
+                    <div>
+                      <h4 className="font-bold text-sm text-slate-900">
+                        {isRTL ? 'الكيمياء الإكلينيكية والهرمونات' : 'Clinical Chemistry & Hormonal Assays'}
+                      </h4>
+                      <p className="text-[11px] text-slate-500">
+                        {isMultiTestMode
+                          ? (isRTL ? 'إدخال نتائج تحاليل متعددة لنفس الطلب والمريض دفعة واحدة' : 'Batch Entry: Enter multiple test results for this order in one panel')
+                          : (isRTL ? 'إدخال نتيجة تحليل فردي محدد' : 'Single test result entry mode')}
+                      </p>
                     </div>
-                    <input
-                      type="text"
-                      required
-                      value={formData.test_parameter}
-                      onChange={(e) => handleChange('test_parameter', e.target.value)}
-                      placeholder="e.g. Blood Sugar (Random)"
-                      className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm font-semibold"
-                    />
                   </div>
 
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      {isRTL ? 'النتيجة (Value) *' : 'Value *'}
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      inputMode="decimal"
-                      value={formData.value}
-                      onChange={(e) => handleChange('value', e.target.value)}
-                      placeholder="e.g. 66 or 142"
-                      className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm font-bold font-mono"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      {t('results.unit')} *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={formData.unit}
-                      onChange={(e) => handleChange('unit', e.target.value)}
-                      placeholder="e.g. mg/dL, %, U/L"
-                      className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm font-mono"
-                    />
+                  {/* Mode Switcher Toggle */}
+                  <div className="flex items-center bg-slate-100 p-0.5 rounded-lg border border-slate-200">
+                    <button
+                      type="button"
+                      onClick={() => setIsMultiTestMode(false)}
+                      className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-all ${
+                        !isMultiTestMode ? 'bg-white text-blue-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      {isRTL ? 'تحليل فردي' : 'Single Test'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIsMultiTestMode(true)}
+                      className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-all ${
+                        isMultiTestMode ? 'bg-blue-600 text-white shadow-xs font-bold' : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      {isRTL ? '✨ لوحة تحاليل متعددة' : '✨ Multi-Test Panel'}
+                    </button>
                   </div>
                 </div>
 
-                {/* Reference Intervals */}
-                <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200 grid grid-cols-1 md:grid-cols-3 gap-3">
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-600 mb-0.5">
-                      {t('results.minValue')}
-                    </label>
-                    <input
-                      type="number"
-                      step="any"
-                      value={formData.reference_low}
-                      onChange={(e) => handleChange('reference_low', parseFloat(e.target.value) || 0)}
-                      className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs font-mono"
-                    />
-                  </div>
+                {/* MULTI-TEST BATCH PANEL */}
+                {isMultiTestMode ? (
+                  <div className="space-y-4">
+                    {/* Panel Presets */}
+                    <div className="p-3 bg-blue-50/60 rounded-xl border border-blue-200 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-blue-900 flex items-center gap-1.5">
+                          <span>📋</span>
+                          <span>{isRTL ? 'نماذج التحاليل المجمعة الجاهزة (Quick Panels):' : 'Pre-configured Test Panels:'}</span>
+                        </span>
+                        <span className="text-[11px] text-blue-700 bg-blue-100 px-2 py-0.5 rounded font-mono">
+                          {demographicDesc}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => loadPresetPanel('LIVER')}
+                          className="px-2.5 py-1 text-xs font-medium bg-white hover:bg-blue-100 text-blue-900 border border-blue-300 rounded-lg shadow-xs transition-colors"
+                        >
+                          🧪 وظائف كبد كاملة (Liver)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => loadPresetPanel('KIDNEY')}
+                          className="px-2.5 py-1 text-xs font-medium bg-white hover:bg-blue-100 text-blue-900 border border-blue-300 rounded-lg shadow-xs transition-colors"
+                        >
+                          🩺 وظائف كلى (Kidney)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => loadPresetPanel('LIPID')}
+                          className="px-2.5 py-1 text-xs font-medium bg-white hover:bg-blue-100 text-blue-900 border border-blue-300 rounded-lg shadow-xs transition-colors"
+                        >
+                          🩸 دهون كاملة (Lipids)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => loadPresetPanel('ELECTROLYTES')}
+                          className="px-2.5 py-1 text-xs font-medium bg-white hover:bg-blue-100 text-blue-900 border border-blue-300 rounded-lg shadow-xs transition-colors"
+                        >
+                          ⚡ أملاح ومعادن (Electrolytes)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => loadPresetPanel('DIABETES')}
+                          className="px-2.5 py-1 text-xs font-medium bg-white hover:bg-blue-100 text-blue-900 border border-blue-300 rounded-lg shadow-xs transition-colors"
+                        >
+                          🍬 تحاليل السكر (Diabetes)
+                        </button>
+                      </div>
+                    </div>
 
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-600 mb-0.5">
-                      {t('results.maxValue')}
-                    </label>
-                    <input
-                      type="number"
-                      step="any"
-                      value={formData.reference_high}
-                      onChange={(e) => handleChange('reference_high', parseFloat(e.target.value) || 0)}
-                      className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs font-mono"
-                    />
-                  </div>
+                    {/* Table of multiple tests */}
+                    <div className="border border-slate-200 rounded-xl overflow-hidden shadow-xs">
+                      <table className="min-w-full divide-y divide-slate-200 text-xs">
+                        <thead className="bg-slate-50 font-bold text-slate-600">
+                          <tr>
+                            <th className="px-3 py-2 text-start">اسم التحليل (Test Name)</th>
+                            <th className="px-3 py-2 text-start w-28">النتيجة (Value)</th>
+                            <th className="px-3 py-2 text-start w-20">الوحدة</th>
+                            <th className="px-3 py-2 text-start w-32">المدى المرجعي</th>
+                            <th className="px-3 py-2 text-center w-24">التقييم (Flag)</th>
+                            <th className="px-2 py-2 text-center w-12">حذف</th>
+                          </tr>
+                        </thead>
+                        <tbody className="bg-white divide-y divide-slate-100">
+                          {multiTestList.map((item) => (
+                            <tr key={item.id} className="hover:bg-slate-50/80">
+                              <td className="px-3 py-1.5">
+                                <input
+                                  type="text"
+                                  value={item.test_parameter}
+                                  onChange={(e) => handleUpdateMultiTestRow(item.id, 'test_parameter', e.target.value)}
+                                  placeholder="اسم التحليل..."
+                                  className="w-full px-2 py-1 text-xs font-semibold border border-slate-200 rounded focus:border-blue-500 focus:outline-none"
+                                />
+                              </td>
+                              <td className="px-3 py-1.5">
+                                <input
+                                  type="text"
+                                  inputMode="decimal"
+                                  value={item.value}
+                                  onChange={(e) => handleUpdateMultiTestRow(item.id, 'value', e.target.value)}
+                                  placeholder="القيمة..."
+                                  className="w-full px-2 py-1 text-xs font-bold font-mono border border-slate-300 rounded text-center bg-blue-50/30 focus:border-blue-500 focus:bg-white focus:outline-none"
+                                />
+                              </td>
+                              <td className="px-3 py-1.5">
+                                <input
+                                  type="text"
+                                  value={item.unit}
+                                  onChange={(e) => handleUpdateMultiTestRow(item.id, 'unit', e.target.value)}
+                                  className="w-full px-1.5 py-1 text-xs font-mono border border-slate-200 rounded text-center"
+                                />
+                              </td>
+                              <td className="px-3 py-1.5">
+                                <input
+                                  type="text"
+                                  value={item.ref}
+                                  onChange={(e) => {
+                                    const refStr = e.target.value;
+                                    const match = refStr.match(/([\d.]+)\s*-\s*([\d.]+)/);
+                                    handleUpdateMultiTestRow(item.id, 'ref', refStr);
+                                    if (match) {
+                                      handleUpdateMultiTestRow(item.id, 'low', parseFloat(match[1]));
+                                      handleUpdateMultiTestRow(item.id, 'high', parseFloat(match[2]));
+                                    }
+                                  }}
+                                  placeholder="المدى..."
+                                  className="w-full px-1.5 py-1 text-xs text-slate-600 border border-slate-200 rounded"
+                                />
+                              </td>
+                              <td className="px-3 py-1.5 text-center">
+                                <span
+                                  className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                                    RESULT_FLAG_COLORS[item.flag] || 'bg-slate-100 text-slate-700'
+                                  }`}
+                                >
+                                  {item.flag}
+                                </span>
+                              </td>
+                              <td className="px-2 py-1.5 text-center">
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemoveMultiTestRow(item.id)}
+                                  className="text-slate-400 hover:text-rose-600 p-1 transition-colors"
+                                  title="حذف هذا الفحص من اللوحة"
+                                >
+                                  <X className="w-3.5 h-3.5" />
+                                </button>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
 
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-600 mb-0.5">
-                      {t('results.refRangeText')}
-                    </label>
-                    <input
-                      type="text"
-                      value={formData.reference_range}
-                      onChange={(e) => handleChange('reference_range', e.target.value)}
-                      placeholder="e.g. 60 - 160 mg/dL"
-                      className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs"
-                    />
+                    <div className="flex justify-between items-center pt-1">
+                      <button
+                        type="button"
+                        onClick={handleAddMultiTestRow}
+                        className="px-3 py-1.5 text-xs font-bold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-lg flex items-center gap-1.5 transition-colors"
+                      >
+                        <span>➕</span>
+                        <span>{isRTL ? 'إضافة تحليل إضافي للوحة' : 'Add Another Test Row'}</span>
+                      </button>
+                      <span className="text-xs text-slate-400">
+                        {multiTestList.filter((m) => m.value).length} / {multiTestList.length} تحاليل جاهزة للحفظ
+                      </span>
+                    </div>
                   </div>
-                </div>
+                ) : (
+                  <>
+                    {/* ISO 15189 Demographic Chemistry Presets Buttons */}
+                    <div>
+                      <div className="flex items-center justify-between mb-1.5">
+                        <span className="text-xs font-semibold text-slate-600">
+                          {isRTL ? 'نماذج التحاليل الكيميائية المعايرة (ISO 15189):' : 'ISO 15189 Calibrated Chemistry Presets:'}
+                        </span>
+                        <span className="text-[11px] text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md font-mono border border-blue-200">
+                          {demographicDesc}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {getIsoChemistryPresets(demographicContext).map((p) => (
+                          <button
+                            key={p.name}
+                            type="button"
+                            onClick={() => {
+                              setFormData((prev) => ({
+                                ...prev,
+                                test_parameter: p.name,
+                                unit: p.unit,
+                                reference_low: p.low,
+                                reference_high: p.high,
+                                reference_range: p.ref,
+                              }));
+                            }}
+                            className="text-[11px] font-medium px-2.5 py-1 bg-blue-50/70 hover:bg-blue-100 text-blue-800 rounded-md border border-blue-200 transition-colors flex items-center gap-1"
+                            title={p.notes || p.ref}
+                          >
+                            <span>{p.name}</span>
+                            <span className="text-[10px] text-blue-500 font-mono">({p.ref})</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
 
-                {/* Live Flag Preview */}
-                {formData.value && (
-                  <div className="flex items-center gap-3 py-2 px-3.5 bg-slate-100 rounded-xl text-xs">
-                    <span className="font-semibold text-slate-700">{t('results.autoFlag')}:</span>
-                    <span className={`px-2 py-0.5 text-xs font-bold uppercase rounded ${flagColorClass}`}>
-                      {RESULT_FLAGS[formData.flag]}
-                    </span>
-                  </div>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                      <div>
+                        <div className="flex items-center justify-between mb-1">
+                          <label className="block text-xs font-semibold text-slate-700">
+                            {isRTL ? 'اسم التحليل (Test Parameter) *' : 'Test Parameter *'}
+                          </label>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const match = matchIsoReferenceForTest(formData.test_parameter, demographicContext);
+                              if (match) {
+                                setFormData((prev) => ({
+                                  ...prev,
+                                  test_parameter: match.testName,
+                                  unit: match.unit,
+                                  reference_low: match.low,
+                                  reference_high: match.high,
+                                  reference_range: match.ref,
+                                }));
+                              }
+                            }}
+                            className="text-[11px] text-blue-600 hover:text-blue-800 font-semibold flex items-center gap-1 transition-colors"
+                            title="Calibrate reference range automatically based on ISO standards and demographic profile"
+                          >
+                            <Sparkles className="w-3 h-3 text-blue-600" />
+                            <span>Auto ISO</span>
+                          </button>
+                        </div>
+                        <input
+                          type="text"
+                          required
+                          value={formData.test_parameter}
+                          onChange={(e) => handleChange('test_parameter', e.target.value)}
+                          placeholder="e.g. Blood Sugar (Random)"
+                          className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm font-semibold"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                          {isRTL ? 'النتيجة (Value) *' : 'Value *'}
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          inputMode="decimal"
+                          value={formData.value}
+                          onChange={(e) => handleChange('value', e.target.value)}
+                          placeholder="e.g. 66 or 142"
+                          className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm font-bold font-mono"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                          {t('results.unit')} *
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={formData.unit}
+                          onChange={(e) => handleChange('unit', e.target.value)}
+                          placeholder="e.g. mg/dL, %, U/L"
+                          className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm font-mono"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Reference Intervals */}
+                    <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200 grid grid-cols-1 md:grid-cols-3 gap-3">
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-600 mb-0.5">
+                          {t('results.minValue')}
+                        </label>
+                        <input
+                          type="number"
+                          step="any"
+                          value={formData.reference_low}
+                          onChange={(e) => handleChange('reference_low', parseFloat(e.target.value) || 0)}
+                          className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs font-mono"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-600 mb-0.5">
+                          {t('results.maxValue')}
+                        </label>
+                        <input
+                          type="number"
+                          step="any"
+                          value={formData.reference_high}
+                          onChange={(e) => handleChange('reference_high', parseFloat(e.target.value) || 0)}
+                          className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs font-mono"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-600 mb-0.5">
+                          {t('results.refRangeText')}
+                        </label>
+                        <input
+                          type="text"
+                          value={formData.reference_range}
+                          onChange={(e) => handleChange('reference_range', e.target.value)}
+                          placeholder="e.g. 60 - 160 mg/dL"
+                          className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Live Flag Preview */}
+                    {formData.value && (
+                      <div className="flex items-center gap-3 py-2 px-3.5 bg-slate-100 rounded-xl text-xs">
+                        <span className="font-semibold text-slate-700">{t('results.autoFlag')}:</span>
+                        <span className={`px-2 py-0.5 text-xs font-bold uppercase rounded ${flagColorClass}`}>
+                          {RESULT_FLAGS[formData.flag]}
+                        </span>
+                      </div>
+                    )}
+                  </>
                 )}
               </div>
             )}

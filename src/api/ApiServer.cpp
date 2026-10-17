@@ -18,6 +18,7 @@
 #include "core/InterpretationTemplate.h"
 #include "core/LicenseManager.h"
 #include <algorithm>
+#include <filesystem>
 #ifdef _WIN32
 #include <winsock2.h>
 #include <ws2tcpip.h>
@@ -576,12 +577,33 @@ std::string ApiRouter::orderToJson(const core::Order &order) {
       {"visit_id", order.getVisitId()},
       {"patient_id", order.getPatientId()},
       {"price", order.getPrice()},
+      {"discount_type", order.getDiscountType()},
+      {"discount_value", order.getDiscountValue()},
+      {"net_price", order.getNetPrice()},
       {"status", order.getStatusString()},
       {"priority", order.getPriorityString()},
       {"requested_date", static_cast<long long>(order.getRequestedDate())},
       {"completed_date", static_cast<long long>(order.getCompletedDate())},
       {"requested_by", order.getRequestedBy()},
-      {"notes", order.getNotes()}}
+      {"notes", order.getNotes()},
+      {"b2b_client_id", order.getB2bClientId()},
+      {"b2b_commission_amount", order.getB2bCommissionAmount()}}
+      .dump();
+}
+
+std::string ApiRouter::expenseToJson(const core::Expense &expense) {
+  return json{
+      {"id", expense.getId()},
+      {"expense_number", expense.getExpenseNumber()},
+      {"category", expense.getCategory()},
+      {"amount", expense.getAmount()},
+      {"payment_method", expense.getPaymentMethod()},
+      {"payee", expense.getPayee()},
+      {"description", expense.getDescription()},
+      {"receipt_ref", expense.getReceiptRef()},
+      {"recorded_by", expense.getRecordedBy()},
+      {"recorded_at", static_cast<long long>(expense.getRecordedAt())},
+      {"status", expense.getStatus()}}
       .dump();
 }
 
@@ -2468,6 +2490,36 @@ ApiResponse ApiRouter::handleCreateOrder(
     order.setNotes(notesIt->second);
   }
 
+  if (payload.count("test_definition_id") && !payload["test_definition_id"].empty()) {
+    try { order.setTestDefinitionId(std::stoi(payload["test_definition_id"])); } catch (...) {}
+  }
+  if (payload.count("visit_id") && !payload["visit_id"].empty()) {
+    try { order.setVisitId(std::stoi(payload["visit_id"])); } catch (...) {}
+  }
+  if (payload.count("patient_id") && !payload["patient_id"].empty()) {
+    try { order.setPatientId(std::stoi(payload["patient_id"])); } catch (...) {}
+  }
+  if (payload.count("price") && !payload["price"].empty()) {
+    try { order.setPrice(std::stod(payload["price"])); } catch (...) {}
+  }
+  if (payload.count("discount_type") && !payload["discount_type"].empty()) {
+    order.setDiscountType(payload["discount_type"]);
+  }
+  if (payload.count("discount_value") && !payload["discount_value"].empty()) {
+    try { order.setDiscountValue(std::stod(payload["discount_value"])); } catch (...) {}
+  }
+  if (payload.count("net_price") && !payload["net_price"].empty()) {
+    try { order.setNetPrice(std::stod(payload["net_price"])); } catch (...) {}
+  } else {
+    order.calculateNetPrice();
+  }
+  if (payload.count("b2b_client_id") && !payload["b2b_client_id"].empty()) {
+    try { order.setB2bClientId(std::stoi(payload["b2b_client_id"])); } catch (...) {}
+  }
+  if (payload.count("b2b_commission_amount") && !payload["b2b_commission_amount"].empty()) {
+    try { order.setB2bCommissionAmount(std::stod(payload["b2b_commission_amount"])); } catch (...) {}
+  }
+
   if (!database_->createOrder(order, ctx.actor)) {
     return makeDbErrorResponse(database_->getLastError());
   }
@@ -2778,6 +2830,30 @@ ApiResponse ApiRouter::handleUpdateOrder(
     updated.setNotes(notesIt->second);
   }
 
+  if (payload.count("test_definition_id") && !payload.at("test_definition_id").empty()) {
+    try { updated.setTestDefinitionId(std::stoi(payload.at("test_definition_id"))); } catch (...) {}
+  }
+  if (payload.count("visit_id") && !payload.at("visit_id").empty()) {
+    try { updated.setVisitId(std::stoi(payload.at("visit_id"))); } catch (...) {}
+  }
+  if (payload.count("patient_id") && !payload.at("patient_id").empty()) {
+    try { updated.setPatientId(std::stoi(payload.at("patient_id"))); } catch (...) {}
+  }
+  if (payload.count("price") && !payload.at("price").empty()) {
+    try { updated.setPrice(std::stod(payload.at("price"))); } catch (...) {}
+  }
+  if (payload.count("discount_type") && !payload.at("discount_type").empty()) {
+    updated.setDiscountType(payload.at("discount_type"));
+  }
+  if (payload.count("discount_value") && !payload.at("discount_value").empty()) {
+    try { updated.setDiscountValue(std::stod(payload.at("discount_value"))); } catch (...) {}
+  }
+  if (payload.count("net_price") && !payload.at("net_price").empty()) {
+    try { updated.setNetPrice(std::stod(payload.at("net_price"))); } catch (...) {}
+  } else {
+    updated.calculateNetPrice();
+  }
+
   if (!database_->updateOrder(updated, ctx.actor)) {
     return makeDbErrorResponse(database_->getLastError());
   }
@@ -3069,11 +3145,6 @@ ApiResponse ApiRouter::handleRequest(const ApiRequest &request) {
     }
   }
 
-  if (!authenticated) {
-    return makeError(401, "unauthorized", "Invalid API credentials",
-                     "Provide X-API-Key or Authorization: Bearer <token>.");
-  }
-
   // Determine effective role: JWT role or API-key role (default OPERATOR).
   // Normalize through stringToRole() so German legacy names ("Betrachter",
   // "Administrator") resolve to canonical English strings ("VIEWER", "ADMIN").
@@ -3098,6 +3169,25 @@ ApiResponse ApiRouter::handleRequest(const ApiRequest &request) {
       return "CUSTOM";
     }
   }();
+
+  // License Management Endpoints (Public/Gatekeeper access before login)
+  if (method == "get" && path == "/api/v1/system/license") {
+    const RouteContext licCtx{request,       method,  path,   {},
+                              jwtPayload,     effectiveRole,   actor,
+                              true,           false,   false,  false};
+    return handleGetLicense(licCtx);
+  }
+  if (method == "post" && path == "/api/v1/system/license/activate") {
+    const RouteContext licCtx{request,       method,  path,   {},
+                              jwtPayload,     effectiveRole,   actor,
+                              false,          true,    false,  false};
+    return handleActivateLicense(licCtx, request.body);
+  }
+
+  if (!authenticated) {
+    return makeError(401, "unauthorized", "Invalid API credentials",
+                     "Provide X-API-Key or Authorization: Bearer <token>.");
+  }
 
   const bool isGet = method == "get";
   const bool isPost = method == "post";
@@ -3602,6 +3692,95 @@ if (path == "/api/v1/samples" && isPost) {
     return handleGetInvoice(ctx);
   }
 
+  // Finance & Accounting
+  if (path == "/api/v1/finance/summary" && isGet) {
+    return handleGetFinancialSummary(ctx);
+  }
+
+  if (path == "/api/v1/finance/expenses" && isGet) {
+    return handleListExpenses(ctx);
+  }
+
+  if (path == "/api/v1/finance/expenses" && isPost) {
+    return handleCreateExpense(ctx, payload);
+  }
+
+  if (path.rfind("/api/v1/finance/expenses/", 0) == 0 && isDelete) {
+    return handleDeleteExpense(ctx);
+  }
+
+  // Quality Control (ISO 15189 Westgard & Levey-Jennings)
+  if (path == "/api/v1/qc/lots" && isGet) {
+    return handleGetQcLots(ctx);
+  }
+  if (path == "/api/v1/qc/lots" && isPost) {
+    return handleCreateQcLot(ctx, payload);
+  }
+  if (path == "/api/v1/qc/runs" && isGet) {
+    return handleGetQcRuns(ctx);
+  }
+  if (path == "/api/v1/qc/runs" && isPost) {
+    return handleRecordQcRun(ctx, payload);
+  }
+  if (path.rfind("/api/v1/qc/runs/", 0) == 0 && path.find("/capa") != std::string::npos && isPost) {
+    return handleRecordQcCapa(ctx, payload);
+  }
+
+  // Analyzer Interfacing & Staging Queue
+  if (path == "/api/v1/analyzers" && isGet) {
+    return handleGetAnalyzers(ctx);
+  }
+  if (path == "/api/v1/analyzers" && isPost) {
+    return handleCreateAnalyzer(ctx, payload);
+  }
+  if (path == "/api/v1/analyzers/inbox" && isGet) {
+    return handleGetAnalyzerInbox(ctx);
+  }
+  if (path == "/api/v1/analyzers/simulate-packet" && isPost) {
+    return handleSimulateAnalyzerPacket(ctx, payload);
+  }
+  if (path.rfind("/api/v1/analyzers/inbox/", 0) == 0 && path.find("/match") != std::string::npos && isPost) {
+    return handleMatchAnalyzerResult(ctx, payload);
+  }
+  if (path.rfind("/api/v1/analyzers/inbox/", 0) == 0 && path.find("/dismiss") != std::string::npos && isPost) {
+    return handleDismissAnalyzerResult(ctx);
+  }
+
+  // B2B Partner & Institutional Client Management (ISO 15189)
+  if (path == "/api/v1/b2b/clients" && isGet) {
+    return handleGetB2bClients(ctx);
+  }
+  if (path == "/api/v1/b2b/clients" && isPost) {
+    return handleCreateB2bClient(ctx, payload);
+  }
+  if (path.rfind("/api/v1/b2b/clients/", 0) == 0 && path.find("/price-rules") != std::string::npos) {
+    if (isGet) return handleGetB2bPriceRules(ctx);
+    if (isPut || isPost) return handleUpdateB2bPriceRules(ctx, request.body);
+  }
+  if (path.rfind("/api/v1/b2b/clients/", 0) == 0 && path.find("/transactions") != std::string::npos && isGet) {
+    return handleGetB2bTransactions(ctx);
+  }
+  if (path.rfind("/api/v1/b2b/clients/", 0) == 0 && path.find("/payments") != std::string::npos && isPost) {
+    return handleCreateB2bPayment(ctx, payload);
+  }
+  if (path.rfind("/api/v1/b2b/clients/", 0) == 0) {
+    if (isGet) return handleGetB2bClient(ctx);
+    if (isPut) return handleUpdateB2bClient(ctx, payload);
+    if (isDelete) return handleDeleteB2bClient(ctx);
+  }
+  if (path == "/api/v1/b2b/calculate-pricing" && isPost) {
+    return handleCalculateB2bPricing(ctx, payload);
+  }
+  if (path == "/api/v1/b2b/home-visits" && isGet) {
+    return handleGetHomeVisits(ctx);
+  }
+  if (path == "/api/v1/b2b/home-visits" && isPost) {
+    return handleCreateHomeVisit(ctx, payload);
+  }
+  if (path.rfind("/api/v1/b2b/home-visits/", 0) == 0 && (isPut || isPost)) {
+    return handleUpdateHomeVisit(ctx, payload);
+  }
+
   // GET /api/v1/results
   if (path == "/api/v1/results" && isGet) {
     return handleListResults(ctx);
@@ -3734,14 +3913,6 @@ if (path == "/api/v1/samples" && isPost) {
   // GET /api/v1/fhir/export/{id} - FHIR R4 Export
   if (method == "get" && path.rfind("/api/v1/fhir/export/", 0) == 0) {
     return handleFhirExport(ctx);
-  }
-
-  // License Management Endpoints
-  if (method == "get" && path == "/api/v1/system/license") {
-    return handleGetLicense(ctx);
-  }
-  if (method == "post" && path == "/api/v1/system/license/activate") {
-    return handleActivateLicense(ctx, request.body);
   }
 
   return makeError(404, "not_found", "Endpoint not found",
@@ -5039,6 +5210,210 @@ ApiResponse ApiRouter::handleCreatePayment(
     return makeError(400, "invalid_data", "Invalid payment data", "");
   }
   return makeError(500, "server_error", "Failed to create payment", "");
+}
+
+// ---------------------------------------------------------------------------
+// Financial Accounting & Expenses
+// ---------------------------------------------------------------------------
+
+ApiResponse ApiRouter::handleCreateExpense(
+    const RouteContext &ctx,
+    std::unordered_map<std::string, std::string> &payload) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Unauthorized", "Please authenticate.");
+  }
+  if (ctx.effectiveRole != "ADMIN" && ctx.effectiveRole != "OPERATOR") {
+    return makeError(403, "forbidden", "Access denied",
+                     "Admin or Operator role required to record expenses.");
+  }
+
+  if (payload.find("amount") == payload.end() || payload["amount"].empty()) {
+    return makeError(400, "validation_error", "Missing amount",
+                     "Provide amount in request body.");
+  }
+  if (payload.find("category") == payload.end() || payload["category"].empty()) {
+    return makeError(400, "validation_error", "Missing category",
+                     "Provide category in request body.");
+  }
+  if (payload.find("payee") == payload.end() || payload["payee"].empty()) {
+    return makeError(400, "validation_error", "Missing payee",
+                     "Provide payee in request body.");
+  }
+
+  double amount = 0.0;
+  try {
+    amount = std::stod(payload["amount"]);
+    if (amount <= 0.0) {
+      return makeError(400, "validation_error", "Invalid amount",
+                       "Amount must be greater than zero.");
+    }
+  } catch (...) {
+    return makeError(400, "validation_error", "Invalid amount",
+                     "Amount must be a valid number.");
+  }
+
+  std::string expenseNumber = payload["expense_number"];
+  if (expenseNumber.empty()) {
+    const auto now = std::time(nullptr);
+    const auto tm = *std::localtime(&now);
+    char buf[32];
+    std::strftime(buf, sizeof(buf), "EXP-%Y%m%d-", &tm);
+    const int r = 1000 + (std::rand() % 9000);
+    expenseNumber = std::string(buf) + std::to_string(r);
+  }
+
+  core::Expense expense;
+  expense.setExpenseNumber(expenseNumber);
+  expense.setCategory(payload["category"]);
+  expense.setAmount(amount);
+  expense.setPaymentMethod(payload.count("payment_method") && !payload["payment_method"].empty() ? payload["payment_method"] : "CASH");
+  expense.setPayee(payload["payee"]);
+  expense.setDescription(payload.count("description") ? payload["description"] : "");
+  expense.setReceiptRef(payload.count("receipt_ref") ? payload["receipt_ref"] : "");
+  expense.setRecordedBy(ctx.actor.empty() ? "System" : ctx.actor);
+  expense.setStatus(payload.count("status") && !payload["status"].empty() ? payload["status"] : "PAID");
+
+  if (payload.count("recorded_at") && !payload["recorded_at"].empty()) {
+    try {
+      expense.setRecordedAt(static_cast<std::time_t>(std::stoll(payload["recorded_at"])));
+    } catch (...) {}
+  } else {
+    expense.setRecordedAt(std::time(nullptr));
+  }
+
+  if (!database_->createExpense(expense, ctx.actor)) {
+    return makeDbErrorResponse(database_->getLastError());
+  }
+
+  return ApiResponse{201, "{\"data\":" + expenseToJson(expense) + "}",
+                     "application/json"};
+}
+
+ApiResponse ApiRouter::handleListExpenses(const RouteContext &ctx) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Unauthorized", "Please authenticate.");
+  }
+
+  std::string category = "";
+  auto itCat = ctx.query.find("category");
+  if (itCat != ctx.query.end() && itCat->second != "ALL") {
+    category = itCat->second;
+  }
+
+  std::time_t from = 0;
+  auto itFrom = ctx.query.find("from");
+  if (itFrom != ctx.query.end() && !itFrom->second.empty()) {
+    try { from = static_cast<std::time_t>(std::stoll(itFrom->second)); } catch (...) {}
+  }
+
+  std::time_t to = 0;
+  auto itTo = ctx.query.find("to");
+  if (itTo != ctx.query.end() && !itTo->second.empty()) {
+    try { to = static_cast<std::time_t>(std::stoll(itTo->second)); } catch (...) {}
+  }
+
+  int limit = 100;
+  auto itLim = ctx.query.find("limit");
+  if (itLim != ctx.query.end() && !itLim->second.empty()) {
+    try { limit = std::stoi(itLim->second); } catch (...) {}
+  }
+
+  int offset = 0;
+  auto itOff = ctx.query.find("offset");
+  if (itOff != ctx.query.end() && !itOff->second.empty()) {
+    try { offset = std::stoi(itOff->second); } catch (...) {}
+  }
+
+  auto expenses = database_->listExpenses(category, from, to, limit, offset);
+  const int total = database_->getExpensesCount(category, from, to);
+
+  json dataArr = json::array();
+  for (const auto &exp : expenses) {
+    if (exp) {
+      dataArr.push_back(json::parse(expenseToJson(*exp)));
+    }
+  }
+
+  json responseJson{
+      {"data", dataArr},
+      {"total", total},
+      {"limit", limit},
+      {"offset", offset}};
+
+  return ApiResponse{200, responseJson.dump(), "application/json"};
+}
+
+ApiResponse ApiRouter::handleDeleteExpense(const RouteContext &ctx) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Unauthorized", "Please authenticate.");
+  }
+  if (ctx.effectiveRole != "ADMIN") {
+    return makeError(403, "forbidden", "Admin access required",
+                     "Only administrators can cancel expenses.");
+  }
+
+  const std::string prefix = "/api/v1/finance/expenses/";
+  if (ctx.path.rfind(prefix, 0) != 0) {
+    return makeError(400, "validation_error", "Invalid expense URL",
+                     "Expected /api/v1/finance/expenses/:id");
+  }
+  const std::string idStr = ctx.path.substr(prefix.size());
+  int expenseId = 0;
+  try {
+    expenseId = std::stoi(idStr);
+  } catch (...) {
+    return makeError(400, "validation_error", "Invalid expense id",
+                     "Expense id must be an integer.");
+  }
+
+  if (!database_->deleteExpense(expenseId, ctx.actor)) {
+    return makeDbErrorResponse(database_->getLastError());
+  }
+
+  return ApiResponse{200, "{\"status\":\"cancelled\",\"id\":" + std::to_string(expenseId) + "}",
+                     "application/json"};
+}
+
+ApiResponse ApiRouter::handleGetFinancialSummary(const RouteContext &ctx) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Unauthorized", "Please authenticate.");
+  }
+
+  std::time_t from = 0;
+  auto itFrom = ctx.query.find("from");
+  if (itFrom != ctx.query.end() && !itFrom->second.empty()) {
+    try { from = static_cast<std::time_t>(std::stoll(itFrom->second)); } catch (...) {}
+  }
+
+  std::time_t to = 0;
+  auto itTo = ctx.query.find("to");
+  if (itTo != ctx.query.end() && !itTo->second.empty()) {
+    try { to = static_cast<std::time_t>(std::stoll(itTo->second)); } catch (...) {}
+  }
+
+  const auto summary = database_->getFinancialSummary(from, to);
+
+  json expCatJson = json::object();
+  for (const auto &pair : summary.expensesByCategory) {
+    expCatJson[pair.first] = pair.second;
+  }
+
+  json revStatJson = json::object();
+  for (const auto &pair : summary.revenueByStatus) {
+    revStatJson[pair.first] = pair.second;
+  }
+
+  json summaryJson{
+      {"total_revenue", summary.totalRevenue},
+      {"total_collected", summary.totalCollected},
+      {"accounts_receivable", summary.accountsReceivable},
+      {"total_expenses", summary.totalExpenses},
+      {"net_profit", summary.netProfit},
+      {"expenses_by_category", expCatJson},
+      {"revenue_by_status", revStatJson}};
+
+  return ApiResponse{200, "{\"data\":" + summaryJson.dump() + "}",
+                     "application/json"};
 }
 
 // ---------------------------------------------------------------------------
@@ -6372,6 +6747,22 @@ ApiResponse ApiRouter::handleSystemRestore(const RouteContext &ctx) const {
   return ApiResponse{200, json{{"data", {{"status", "restored"}, {"message", "Database successfully restored and verified."}}}}.dump(), "application/json"};
 }
 
+static std::string resolveLegacyAdapterScript() {
+  const std::vector<std::string> candidates = {
+    "tools/legacy_backup_adapter.py",
+    "../tools/legacy_backup_adapter.py",
+    "../../tools/legacy_backup_adapter.py",
+    "D:/isislab/tools/legacy_backup_adapter.py",
+    "D:\\isislab\\tools\\legacy_backup_adapter.py"
+  };
+  for (const auto &c : candidates) {
+    if (std::filesystem::exists(c)) {
+      return std::filesystem::absolute(c).string();
+    }
+  }
+  return "tools/legacy_backup_adapter.py";
+}
+
 ApiResponse ApiRouter::handleLegacyBackupInspect(const RouteContext &ctx) const {
   if (!ctx.jwtPayload.has_value()) {
     return makeError(401, "unauthorized", "Nicht autorisiert", "Bitte anmelden.");
@@ -6428,7 +6819,8 @@ ApiResponse ApiRouter::handleLegacyBackupInspect(const RouteContext &ctx) const 
     }
   }
 
-  std::string cmd = "python tools/legacy_backup_adapter.py inspect";
+  const std::string scriptPath = resolveLegacyAdapterScript();
+  std::string cmd = "python \"" + scriptPath + "\" inspect";
   for (const auto &p : filePaths) {
     cmd += " \"" + p + "\"";
   }
@@ -6455,6 +6847,7 @@ ApiResponse ApiRouter::handleLegacyBackupInspect(const RouteContext &ctx) const 
 #endif
 
   if (rc != 0) {
+    LOG_ERROR("[LegacyBackup] inspect failed (rc={}): {}", rc, output);
     return makeError(422, "inspection_failed", "Failed to inspect legacy backup", output.empty() ? "Inspection process returned non-zero code." : output);
   }
 
@@ -6555,11 +6948,13 @@ ApiResponse ApiRouter::handleLegacyBackupRestore(const RouteContext &ctx) const 
     }
   }
 
-  std::string cmd = "python tools/legacy_backup_adapter.py migrate";
+  const std::string scriptPath = resolveLegacyAdapterScript();
+  std::string cmd = "python \"" + scriptPath + "\" migrate";
   for (const auto &p : filePaths) {
     cmd += " \"" + p + "\"";
   }
-  cmd += " --db opensylab.db --json";
+  const std::string dbTarget = (database_ && !database_->getDbPath().empty()) ? database_->getDbPath() : "opensylab.db";
+  cmd += " --db \"" + dbTarget + "\" --json";
   if (limit > 0) {
     cmd += " --limit " + std::to_string(limit);
   }
@@ -6598,6 +6993,7 @@ ApiResponse ApiRouter::handleLegacyBackupRestore(const RouteContext &ctx) const 
 #endif
 
   if (rc != 0) {
+    LOG_ERROR("[LegacyBackup] migrate failed (rc={}): {}", rc, output);
     return makeError(422, "migration_failed", "Failed to migrate legacy backup", output.empty() ? "Migration process returned non-zero code." : output);
   }
 
@@ -7712,9 +8108,7 @@ ApiResponse ApiRouter::handleDeleteInterpretationTemplate(const RouteContext &ct
 }
 
 ApiResponse ApiRouter::handleGetLicense(const RouteContext &ctx) const {
-  if (!ctx.jwtPayload.has_value()) {
-    return makeError(401, "unauthorized", "Nicht autorisiert", "Bitte anmelden.");
-  }
+  (void)ctx;
   auto info = core::LicenseManager::instance().getCurrentLicense();
   json resp = info.toJson();
   resp["hwid"] = core::LicenseManager::getMachineFingerprint();
@@ -7722,23 +8116,32 @@ ApiResponse ApiRouter::handleGetLicense(const RouteContext &ctx) const {
 }
 
 ApiResponse ApiRouter::handleActivateLicense(const RouteContext &ctx, const std::string &body) const {
-  if (!ctx.jwtPayload.has_value()) {
-    return makeError(401, "unauthorized", "Nicht autorisiert", "Bitte anmelden.");
-  }
-  if (ctx.effectiveRole != "ADMIN") {
-    return makeError(403, "forbidden", "Admin access required", "Only administrators can activate software licenses.");
+  auto currentInfo = core::LicenseManager::instance().getCurrentLicense();
+  // If the system already has an active, valid license, only an authenticated ADMIN can replace/update it.
+  // If unactivated or expired/mismatched, allow initial activation from the first-run Activation Gate.
+  if (currentInfo.isValid()) {
+    if (!ctx.jwtPayload.has_value()) {
+      return makeError(401, "unauthorized", "Authentication required", "Please log in as Administrator to update an active license.");
+    }
+    if (ctx.effectiveRole != "ADMIN") {
+      return makeError(403, "forbidden", "Admin access required", "Only administrators can update active software licenses.");
+    }
   }
 
-  std::string licenseJson = body;
+  std::string licenseKey = body;
   try {
     json parsed = json::parse(body);
     if (parsed.contains("license") && parsed["license"].is_string()) {
-      licenseJson = parsed["license"].get<std::string>();
+      licenseKey = parsed["license"].get<std::string>();
+    } else if (parsed.contains("key") && parsed["key"].is_string()) {
+      licenseKey = parsed["key"].get<std::string>();
+    } else if (parsed.contains("activation_key") && parsed["activation_key"].is_string()) {
+      licenseKey = parsed["activation_key"].get<std::string>();
     }
   } catch (...) {}
 
   std::string error;
-  if (!core::LicenseManager::instance().activateLicense(licenseJson, error)) {
+  if (!core::LicenseManager::instance().activateLicense(licenseKey, error)) {
     return makeError(400, "invalid_license", "License activation failed", error);
   }
 
@@ -7751,6 +8154,811 @@ ApiResponse ApiRouter::handleActivateLicense(const RouteContext &ctx, const std:
   return ApiResponse{200, resp.dump(), "application/json"};
 }
 
+// -----------------------------------------------------------------------
+// Quality Control (ISO 15189 Westgard & Levey-Jennings)
+// -----------------------------------------------------------------------
+
+ApiResponse ApiRouter::handleGetQcLots(const RouteContext &ctx) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Unauthorized", "Please authenticate.");
+  }
+  std::string testCode = "";
+  auto it = ctx.query.find("test_code");
+  if (it != ctx.query.end()) testCode = it->second;
+
+  bool onlyActive = false;
+  auto itAct = ctx.query.find("only_active");
+  if (itAct != ctx.query.end() && (itAct->second == "1" || itAct->second == "true")) {
+    onlyActive = true;
+  }
+
+  auto lots = database_->getQcLots(testCode, onlyActive);
+  json arr = json::array();
+  for (const auto &lot : lots) {
+    arr.push_back({
+      {"id", lot.id},
+      {"test_code", lot.testCode},
+      {"control_name", lot.controlName},
+      {"lot_number", lot.lotNumber},
+      {"level", lot.level},
+      {"target_mean", lot.targetMean},
+      {"target_sd", lot.targetSd},
+      {"unit", lot.unit},
+      {"expiration_date", lot.expirationDate},
+      {"is_active", lot.isActive},
+      {"created_at", lot.createdAt},
+      {"cv_percent", lot.getCv()}
+    });
+  }
+  return ApiResponse{200, json{{"data", arr}}.dump(), "application/json"};
+}
+
+ApiResponse ApiRouter::handleCreateQcLot(const RouteContext &ctx,
+                                         std::unordered_map<std::string, std::string> &payload) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Unauthorized", "Please authenticate.");
+  }
+  if (ctx.effectiveRole != "ADMIN" && ctx.effectiveRole != "TECHNICIAN") {
+    return makeError(403, "forbidden", "Forbidden", "Only Admin or Technician can configure QC lots.");
+  }
+
+  core::QcLot lot;
+  lot.testCode = payload["test_code"];
+  lot.controlName = payload["control_name"];
+  lot.lotNumber = payload["lot_number"];
+  try { lot.level = std::stoi(payload["level"]); } catch (...) { lot.level = 1; }
+  try { lot.targetMean = std::stod(payload["target_mean"]); } catch (...) { lot.targetMean = 0.0; }
+  try { lot.targetSd = std::stod(payload["target_sd"]); } catch (...) { lot.targetSd = 1.0; }
+  lot.unit = payload["unit"];
+  lot.expirationDate = payload["expiration_date"];
+  lot.isActive = true;
+  lot.createdAt = static_cast<int64_t>(std::time(nullptr));
+
+  if (lot.testCode.empty() || lot.controlName.empty() || lot.targetSd <= 0.0) {
+    return makeError(400, "bad_request", "Invalid QC lot", "test_code, control_name, and valid target_sd are required.");
+  }
+
+  int outId = 0;
+  if (!database_->createQcLot(lot, outId)) {
+    return makeDbErrorResponse(database_->getLastError());
+  }
+
+  return ApiResponse{201, json{{"status", "success"}, {"id", outId}}.dump(), "application/json"};
+}
+
+ApiResponse ApiRouter::handleGetQcRuns(const RouteContext &ctx) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Unauthorized", "Please authenticate.");
+  }
+  int lotId = 0;
+  auto it = ctx.query.find("lot_id");
+  if (it != ctx.query.end()) {
+    try { lotId = std::stoi(it->second); } catch (...) {}
+  }
+  int limit = 50;
+  auto itLim = ctx.query.find("limit");
+  if (itLim != ctx.query.end()) {
+    try { limit = std::stoi(itLim->second); } catch (...) {}
+  }
+
+  auto runs = database_->getQcRuns(lotId, limit);
+  json arr = json::array();
+  for (const auto &r : runs) {
+    arr.push_back({
+      {"id", r.id},
+      {"lot_id", r.lotId},
+      {"value", r.value},
+      {"z_score", r.zScore},
+      {"status", r.status},
+      {"violated_rules", r.violatedRules},
+      {"operator", r.operatorUser},
+      {"corrective_action", r.correctiveAction},
+      {"run_time", r.runTime}
+    });
+  }
+  return ApiResponse{200, json{{"data", arr}}.dump(), "application/json"};
+}
+
+ApiResponse ApiRouter::handleRecordQcRun(const RouteContext &ctx,
+                                         std::unordered_map<std::string, std::string> &payload) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Unauthorized", "Please authenticate.");
+  }
+  core::QcRun run;
+  try { run.lotId = std::stoi(payload["lot_id"]); } catch (...) {}
+  try { run.value = std::stod(payload["value"]); } catch (...) {}
+  run.operatorUser = payload.count("operator") ? payload["operator"] : ctx.actor;
+  run.correctiveAction = payload["corrective_action"];
+  run.runTime = static_cast<int64_t>(std::time(nullptr));
+
+  if (run.lotId <= 0) {
+    return makeError(400, "bad_request", "Invalid QC Run", "lot_id and measured value are required.");
+  }
+
+  int outId = 0;
+  if (!database_->recordQcRun(run, outId, ctx.actor)) {
+    return makeDbErrorResponse(database_->getLastError());
+  }
+
+  auto runs = database_->getQcRuns(run.lotId, 100);
+  json runData = json::object();
+  for (const auto &r : runs) {
+    if (r.id == outId) {
+      runData = {
+        {"id", r.id},
+        {"lot_id", r.lotId},
+        {"value", r.value},
+        {"z_score", r.zScore},
+        {"status", r.status},
+        {"violated_rules", r.violatedRules},
+        {"operator", r.operatorUser},
+        {"corrective_action", r.correctiveAction},
+        {"run_time", r.runTime}
+      };
+      break;
+    }
+  }
+
+  return ApiResponse{201, json{{"status", "success"}, {"id", outId}, {"run", runData}}.dump(), "application/json"};
+}
+
+ApiResponse ApiRouter::handleRecordQcCapa(const RouteContext &ctx,
+                                          std::unordered_map<std::string, std::string> &payload) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Unauthorized", "Please authenticate.");
+  }
+  const std::string prefix = "/api/v1/qc/runs/";
+  const std::string suffix = "/capa";
+  size_t pfxLen = prefix.length();
+  size_t sfxPos = ctx.path.find(suffix);
+  if (sfxPos == std::string::npos || sfxPos <= pfxLen) {
+    return makeError(400, "bad_request", "Invalid URL", "Expected /api/v1/qc/runs/:id/capa");
+  }
+  int runId = 0;
+  try { runId = std::stoi(ctx.path.substr(pfxLen, sfxPos - pfxLen)); } catch (...) {}
+
+  std::string action = payload.count("action") ? payload["action"] : payload["corrective_action"];
+  if (action.empty()) {
+    return makeError(400, "bad_request", "Action required", "CAPA corrective action description is required under ISO 15189.");
+  }
+
+  if (!database_->recordQcCorrectiveAction(runId, action, ctx.actor)) {
+    return makeDbErrorResponse(database_->getLastError());
+  }
+  return ApiResponse{200, json{{"status", "success"}, {"message", "Corrective action recorded"}}.dump(), "application/json"};
+}
+
+// -----------------------------------------------------------------------
+// Analyzer Interfacing & Staging Queue
+// -----------------------------------------------------------------------
+
+ApiResponse ApiRouter::handleGetAnalyzers(const RouteContext &ctx) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Unauthorized", "Please authenticate.");
+  }
+  auto devs = database_->getAnalyzerDevices();
+  json arr = json::array();
+  for (const auto &d : devs) {
+    arr.push_back({
+      {"id", d.id},
+      {"name", d.name},
+      {"model", d.model},
+      {"protocol", d.protocol},
+      {"connection_type", d.connectionType},
+      {"host_ip", d.hostIp},
+      {"port", d.port},
+      {"com_port", d.comPort},
+      {"baud_rate", d.baudRate},
+      {"is_enabled", d.isEnabled},
+      {"status", d.status},
+      {"last_heartbeat", d.lastHeartbeat}
+    });
+  }
+  return ApiResponse{200, json{{"data", arr}}.dump(), "application/json"};
+}
+
+ApiResponse ApiRouter::handleCreateAnalyzer(const RouteContext &ctx,
+                                            std::unordered_map<std::string, std::string> &payload) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Unauthorized", "Please authenticate.");
+  }
+  if (ctx.effectiveRole != "ADMIN") {
+    return makeError(403, "forbidden", "Forbidden", "Only Admin can add analyzer interfaces.");
+  }
+  core::AnalyzerDevice dev;
+  dev.name = payload["name"];
+  dev.model = payload["model"];
+  dev.protocol = payload.count("protocol") ? payload["protocol"] : "ASTM";
+  dev.connectionType = payload.count("connection_type") ? payload["connection_type"] : "TCP";
+  dev.hostIp = payload.count("host_ip") ? payload["host_ip"] : "127.0.0.1";
+  try { dev.port = std::stoi(payload["port"]); } catch (...) { dev.port = 5100; }
+  dev.comPort = payload.count("com_port") ? payload["com_port"] : "COM1";
+  try { dev.baudRate = std::stoi(payload["baud_rate"]); } catch (...) { dev.baudRate = 9600; }
+  dev.isEnabled = true;
+  dev.status = "LISTENING";
+
+  int outId = 0;
+  if (!database_->createAnalyzerDevice(dev, outId)) {
+    return makeDbErrorResponse(database_->getLastError());
+  }
+  return ApiResponse{201, json{{"status", "success"}, {"id", outId}}.dump(), "application/json"};
+}
+
+ApiResponse ApiRouter::handleGetAnalyzerInbox(const RouteContext &ctx) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Unauthorized", "Please authenticate.");
+  }
+  std::string barcode;
+  auto it = ctx.query.find("barcode");
+  if (it != ctx.query.end()) barcode = it->second;
+
+  auto results = database_->getPendingAnalyzerResults(barcode);
+  json arr = json::array();
+  for (const auto &r : results) {
+    arr.push_back({
+      {"id", r.id},
+      {"analyzer_name", r.analyzerName},
+      {"sample_barcode", r.sampleBarcode},
+      {"test_code", r.testCode},
+      {"result_value", r.resultValue},
+      {"unit", r.unit},
+      {"flag", r.flag},
+      {"raw_packet", r.rawPacket},
+      {"received_at", r.receivedAt},
+      {"status", r.status},
+      {"order_id", r.orderId}
+    });
+  }
+  return ApiResponse{200, json{{"data", arr}}.dump(), "application/json"};
+}
+
+ApiResponse ApiRouter::handleSimulateAnalyzerPacket(const RouteContext &ctx,
+                                                    std::unordered_map<std::string, std::string> &payload) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Unauthorized", "Please authenticate.");
+  }
+  std::string analyzer = payload.count("analyzer_name") ? payload["analyzer_name"] : "Mindray BC-5000";
+  std::string rawPacket = payload["packet"];
+  if (rawPacket.empty()) {
+    std::string barcode = payload.count("barcode") ? payload["barcode"] : "SMP-2026-001";
+    rawPacket = "H|\\^&|||ISISLAB|||||||P|1\r\n"
+                "P|1||||Patient^Sample|||M\r\n"
+                "O|1|" + barcode + "||^^^CBC\r\n"
+                "R|1|^^^WBC|7.4|10^3/uL||N||F\r\n"
+                "R|2|^^^RBC|4.85|10^6/uL||N||F\r\n"
+                "R|3|^^^HGB|14.2|g/dL||N||F\r\n"
+                "R|4|^^^PLT|245|10^3/uL||N||F\r\n"
+                "L|1|N\r\n";
+  }
+
+  const int64_t now = static_cast<int64_t>(std::time(nullptr));
+  auto staged = core::AstmParser::parseAstmPayload(rawPacket, analyzer, now);
+
+  int count = 0;
+  for (const auto &rec : staged) {
+    int outId = 0;
+    if (database_->stageAnalyzerResult(rec, outId)) {
+      count++;
+    }
+  }
+
+  return ApiResponse{200, json{{"status", "success"}, {"staged_count", count}, {"message", "Simulated analyzer packet received and staged"}}.dump(), "application/json"};
+}
+
+ApiResponse ApiRouter::handleMatchAnalyzerResult(const RouteContext &ctx,
+                                                 std::unordered_map<std::string, std::string> &payload) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Unauthorized", "Please authenticate.");
+  }
+  const std::string prefix = "/api/v1/analyzers/inbox/";
+  const std::string suffix = "/match";
+  size_t pfxLen = prefix.length();
+  size_t sfxPos = ctx.path.find(suffix);
+  if (sfxPos == std::string::npos || sfxPos <= pfxLen) {
+    return makeError(400, "bad_request", "Invalid URL", "Expected /api/v1/analyzers/inbox/:id/match");
+  }
+  int inboxId = 0;
+  try { inboxId = std::stoi(ctx.path.substr(pfxLen, sfxPos - pfxLen)); } catch (...) {}
+
+  int orderId = 0;
+  try { orderId = std::stoi(payload["order_id"]); } catch (...) {}
+
+  if (inboxId <= 0 || orderId <= 0) {
+    return makeError(400, "bad_request", "IDs required", "inbox id and order_id are required.");
+  }
+
+  if (!database_->matchAnalyzerResult(inboxId, orderId, ctx.actor)) {
+    return makeDbErrorResponse(database_->getLastError());
+  }
+
+  return ApiResponse{200, json{{"status", "success"}, {"message", "Staged result matched to order"}}.dump(), "application/json"};
+}
+
+ApiResponse ApiRouter::handleDismissAnalyzerResult(const RouteContext &ctx) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Unauthorized", "Please authenticate.");
+  }
+  const std::string prefix = "/api/v1/analyzers/inbox/";
+  const std::string suffix = "/dismiss";
+  size_t pfxLen = prefix.length();
+  size_t sfxPos = ctx.path.find(suffix);
+  if (sfxPos == std::string::npos || sfxPos <= pfxLen) {
+    return makeError(400, "bad_request", "Invalid URL", "Expected /api/v1/analyzers/inbox/:id/dismiss");
+  }
+  int inboxId = 0;
+  try { inboxId = std::stoi(ctx.path.substr(pfxLen, sfxPos - pfxLen)); } catch (...) {}
+
+  if (!database_->dismissAnalyzerResult(inboxId, ctx.actor)) {
+    return makeDbErrorResponse(database_->getLastError());
+  }
+
+  return ApiResponse{200, json{{"status", "success"}, {"message", "Staged result dismissed"}}.dump(), "application/json"};
+}
+
+// ============================================================================
+// B2B Partner & Institutional Client Management Endpoints (ISO 15189)
+// ============================================================================
+// B2B Partner & Institutional Client Handlers
+// ============================================================================
+
+ApiResponse ApiRouter::handleGetB2bClients(const RouteContext &ctx) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Unauthorized", "Please authenticate.");
+  }
+  std::string type = "";
+  auto itType = ctx.query.find("type");
+  if (itType != ctx.query.end()) type = itType->second;
+
+  bool onlyActive = false;
+  auto itActive = ctx.query.find("only_active");
+  if (itActive != ctx.query.end() && (itActive->second == "1" || itActive->second == "true")) {
+    onlyActive = true;
+  }
+
+  auto clients = database_->getB2bClients(type, onlyActive);
+  json arr = json::array();
+  for (const auto &c : clients) {
+    arr.push_back(c.toJson());
+  }
+  return ApiResponse{200, json{{"data", arr}}.dump(), "application/json"};
+}
+
+ApiResponse ApiRouter::handleCreateB2bClient(
+    const RouteContext &ctx,
+    std::unordered_map<std::string, std::string> &payload) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Unauthorized", "Please authenticate.");
+  }
+  if (!payload.count("name_en") || payload["name_en"].empty()) {
+    return makeError(400, "validation_error", "Missing name_en", "Provide English name.");
+  }
+  if (!payload.count("client_code") || payload["client_code"].empty()) {
+    return makeError(400, "validation_error", "Missing client_code", "Provide client code.");
+  }
+
+  core::B2bClient client;
+  client.setClientCode(payload["client_code"]);
+  client.setNameEn(payload["name_en"]);
+  client.setNameAr(payload.count("name_ar") ? payload["name_ar"] : payload["name_en"]);
+  client.setClientType(payload.count("client_type") ? payload["client_type"] : "CLINIC");
+  if (payload.count("contact_person")) client.setContactPerson(payload["contact_person"]);
+  if (payload.count("phone")) client.setPhone(payload["phone"]);
+  if (payload.count("whatsapp")) client.setWhatsapp(payload["whatsapp"]);
+  if (payload.count("email")) client.setEmail(payload["email"]);
+  if (payload.count("address")) client.setAddress(payload["address"]);
+  if (payload.count("tax_registration")) client.setTaxRegistration(payload["tax_registration"]);
+  if (payload.count("pricing_model")) client.setPricingModel(payload["pricing_model"]);
+  if (payload.count("default_discount_pct")) {
+    try { client.setDefaultDiscountPct(std::stod(payload["default_discount_pct"])); } catch (...) {}
+  }
+  if (payload.count("default_commission_pct")) {
+    try { client.setDefaultCommissionPct(std::stod(payload["default_commission_pct"])); } catch (...) {}
+  }
+  if (payload.count("credit_limit")) {
+    try { client.setCreditLimit(std::stod(payload["credit_limit"])); } catch (...) {}
+  }
+  if (payload.count("payment_terms")) client.setPaymentTerms(payload["payment_terms"]);
+  if (payload.count("notes")) client.setNotes(payload["notes"]);
+
+  int outId = 0;
+  if (!database_->addB2bClient(client, outId, ctx.actor)) {
+    return makeDbErrorResponse(database_->getLastError());
+  }
+
+  client.setId(outId);
+  return ApiResponse{201, json{{"data", client.toJson()}}.dump(), "application/json"};
+}
+
+ApiResponse ApiRouter::handleGetB2bClient(const RouteContext &ctx) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Unauthorized", "Please authenticate.");
+  }
+  const std::string prefix = "/api/v1/b2b/clients/";
+  if (ctx.path.length() <= prefix.length()) {
+    return makeError(400, "bad_request", "Missing client ID in URL", "ID required in path.");
+  }
+  int clientId = 0;
+  try { clientId = std::stoi(ctx.path.substr(prefix.length())); } catch (...) {
+    return makeError(400, "bad_request", "Invalid client ID format", "Numeric ID required.");
+  }
+
+  auto client = database_->getB2bClient(clientId);
+  if (!client) {
+    return makeError(404, "not_found", "B2B client not found", "Client ID does not exist.");
+  }
+  return ApiResponse{200, json{{"data", client->toJson()}}.dump(), "application/json"};
+}
+
+ApiResponse ApiRouter::handleUpdateB2bClient(
+    const RouteContext &ctx,
+    std::unordered_map<std::string, std::string> &payload) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Unauthorized", "Please authenticate.");
+  }
+  const std::string prefix = "/api/v1/b2b/clients/";
+  if (ctx.path.length() <= prefix.length()) {
+    return makeError(400, "bad_request", "Missing client ID in URL", "ID required in path.");
+  }
+  int clientId = 0;
+  try { clientId = std::stoi(ctx.path.substr(prefix.length())); } catch (...) {
+    return makeError(400, "bad_request", "Invalid client ID format", "Numeric ID required.");
+  }
+
+  auto existing = database_->getB2bClient(clientId);
+  if (!existing) {
+    return makeError(404, "not_found", "B2B client not found", "Client ID does not exist.");
+  }
+
+  if (payload.count("client_code") && !payload["client_code"].empty()) existing->setClientCode(payload["client_code"]);
+  if (payload.count("name_en") && !payload["name_en"].empty()) existing->setNameEn(payload["name_en"]);
+  if (payload.count("name_ar") && !payload["name_ar"].empty()) existing->setNameAr(payload["name_ar"]);
+  if (payload.count("client_type") && !payload["client_type"].empty()) existing->setClientType(payload["client_type"]);
+  if (payload.count("contact_person")) existing->setContactPerson(payload["contact_person"]);
+  if (payload.count("phone")) existing->setPhone(payload["phone"]);
+  if (payload.count("whatsapp")) existing->setWhatsapp(payload["whatsapp"]);
+  if (payload.count("email")) existing->setEmail(payload["email"]);
+  if (payload.count("address")) existing->setAddress(payload["address"]);
+  if (payload.count("tax_registration")) existing->setTaxRegistration(payload["tax_registration"]);
+  if (payload.count("pricing_model")) existing->setPricingModel(payload["pricing_model"]);
+  if (payload.count("default_discount_pct")) {
+    try { existing->setDefaultDiscountPct(std::stod(payload["default_discount_pct"])); } catch (...) {}
+  }
+  if (payload.count("default_commission_pct")) {
+    try { existing->setDefaultCommissionPct(std::stod(payload["default_commission_pct"])); } catch (...) {}
+  }
+  if (payload.count("credit_limit")) {
+    try { existing->setCreditLimit(std::stod(payload["credit_limit"])); } catch (...) {}
+  }
+  if (payload.count("payment_terms")) existing->setPaymentTerms(payload["payment_terms"]);
+  if (payload.count("notes")) existing->setNotes(payload["notes"]);
+  if (payload.count("is_active")) {
+    existing->setIsActive(payload["is_active"] == "1" || payload["is_active"] == "true");
+  }
+
+  if (!database_->updateB2bClient(*existing, ctx.actor)) {
+    return makeDbErrorResponse(database_->getLastError());
+  }
+
+  return ApiResponse{200, json{{"status", "success"}, {"data", existing->toJson()}}.dump(), "application/json"};
+}
+
+ApiResponse ApiRouter::handleDeleteB2bClient(const RouteContext &ctx) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Unauthorized", "Please authenticate.");
+  }
+  const std::string prefix = "/api/v1/b2b/clients/";
+  if (ctx.path.length() <= prefix.length()) {
+    return makeError(400, "bad_request", "Missing client ID in URL", "ID required in path.");
+  }
+  int clientId = 0;
+  try { clientId = std::stoi(ctx.path.substr(prefix.length())); } catch (...) {
+    return makeError(400, "bad_request", "Invalid client ID format", "Numeric ID required.");
+  }
+
+  if (!database_->deleteB2bClient(clientId, ctx.actor)) {
+    return makeDbErrorResponse(database_->getLastError());
+  }
+
+  return ApiResponse{200, json{{"status", "success"}, {"message", "Client deactivated"}}.dump(), "application/json"};
+}
+
+ApiResponse ApiRouter::handleGetB2bPriceRules(const RouteContext &ctx) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Unauthorized", "Please authenticate.");
+  }
+  const std::string prefix = "/api/v1/b2b/clients/";
+  const std::string suffix = "/price-rules";
+  size_t sfxPos = ctx.path.find(suffix);
+  if (sfxPos == std::string::npos || sfxPos <= prefix.length()) {
+    return makeError(400, "bad_request", "Invalid URL format", "Could not parse client ID from path.");
+  }
+  int clientId = 0;
+  try { clientId = std::stoi(ctx.path.substr(prefix.length(), sfxPos - prefix.length())); } catch (...) {
+    return makeError(400, "bad_request", "Invalid client ID format", "Numeric ID required.");
+  }
+
+  auto rules = database_->getB2bPriceRules(clientId);
+  json arr = json::array();
+  for (const auto &r : rules) {
+    arr.push_back(r.toJson());
+  }
+  return ApiResponse{200, json{{"data", arr}}.dump(), "application/json"};
+}
+
+ApiResponse ApiRouter::handleUpdateB2bPriceRules(const RouteContext &ctx, const std::string &body) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Unauthorized", "Please authenticate.");
+  }
+  const std::string prefix = "/api/v1/b2b/clients/";
+  const std::string suffix = "/price-rules";
+  size_t sfxPos = ctx.path.find(suffix);
+  if (sfxPos == std::string::npos || sfxPos <= prefix.length()) {
+    return makeError(400, "bad_request", "Invalid URL format", "Could not parse client ID from path.");
+  }
+  int clientId = 0;
+  try { clientId = std::stoi(ctx.path.substr(prefix.length(), sfxPos - prefix.length())); } catch (...) {
+    return makeError(400, "bad_request", "Invalid client ID format", "Numeric ID required.");
+  }
+
+  try {
+    json parsed = json::parse(body);
+    if (parsed.is_array()) {
+      for (const auto &item : parsed) {
+        core::B2bPriceRule rule = core::B2bPriceRule::fromJson(item);
+        rule.setB2bClientId(clientId);
+        database_->setB2bPriceRule(rule, ctx.actor);
+      }
+    } else if (parsed.is_object()) {
+      core::B2bPriceRule rule = core::B2bPriceRule::fromJson(parsed);
+      rule.setB2bClientId(clientId);
+      database_->setB2bPriceRule(rule, ctx.actor);
+    }
+  } catch (const std::exception &e) {
+    return makeError(400, "invalid_json", "Failed to parse price rules body", e.what());
+  }
+
+  return ApiResponse{200, json{{"status", "success"}, {"message", "Price rules updated"}}.dump(), "application/json"};
+}
+
+ApiResponse ApiRouter::handleCalculateB2bPricing(
+    const RouteContext &ctx,
+    std::unordered_map<std::string, std::string> &payload) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Unauthorized", "Please authenticate.");
+  }
+  int clientId = 0;
+  if (payload.count("b2b_client_id")) {
+    try { clientId = std::stoi(payload["b2b_client_id"]); } catch (...) {}
+  }
+
+  std::vector<int> testDefIds;
+  if (payload.count("test_ids") && !payload["test_ids"].empty()) {
+    std::stringstream ss(payload["test_ids"]);
+    std::string item;
+    while (std::getline(ss, item, ',')) {
+      try { if (!item.empty()) testDefIds.push_back(std::stoi(item)); } catch (...) {}
+    }
+  }
+
+  std::vector<int> profileIds;
+  if (payload.count("profile_ids") && !payload["profile_ids"].empty()) {
+    std::stringstream ss(payload["profile_ids"]);
+    std::string item;
+    while (std::getline(ss, item, ',')) {
+      try { if (!item.empty()) profileIds.push_back(std::stoi(item)); } catch (...) {}
+    }
+  }
+
+  auto res = database_->calculateB2bPricing(clientId, testDefIds, profileIds);
+
+  return ApiResponse{
+      200,
+      json{{"total_standard_price", res.totalStandardPrice},
+           {"total_contract_price", res.totalContractPrice},
+           {"total_discount_amount", res.totalDiscountAmount},
+           {"total_commission_amount", res.totalCommissionAmount},
+           {"pricing_model", res.pricingModel}}
+          .dump(),
+      "application/json"};
+}
+
+ApiResponse ApiRouter::handleGetB2bTransactions(const RouteContext &ctx) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Unauthorized", "Please authenticate.");
+  }
+  const std::string prefix = "/api/v1/b2b/clients/";
+  const std::string suffix = "/transactions";
+  size_t sfxPos = ctx.path.find(suffix);
+  if (sfxPos == std::string::npos || sfxPos <= prefix.length()) {
+    return makeError(400, "bad_request", "Invalid URL format", "Could not parse client ID from path.");
+  }
+  int clientId = 0;
+  try { clientId = std::stoi(ctx.path.substr(prefix.length(), sfxPos - prefix.length())); } catch (...) {
+    return makeError(400, "bad_request", "Invalid client ID format", "Numeric ID required.");
+  }
+
+  int64_t fromTs = 0;
+  if (ctx.query.count("from")) {
+    try { fromTs = std::stoll(ctx.query.at("from")); } catch (...) {}
+  }
+  int64_t toTs = 0;
+  if (ctx.query.count("to")) {
+    try { toTs = std::stoll(ctx.query.at("to")); } catch (...) {}
+  }
+  int limit = 100;
+  if (ctx.query.count("limit")) {
+    try { limit = std::stoi(ctx.query.at("limit")); } catch (...) {}
+  }
+
+  auto txs = database_->getB2bTransactions(clientId, fromTs, toTs, limit);
+  json arr = json::array();
+  for (const auto &t : txs) {
+    arr.push_back(t.toJson());
+  }
+
+  auto client = database_->getB2bClient(clientId);
+  double currentBalance = client ? client->getCurrentBalance() : 0.0;
+
+  return ApiResponse{200, json{{"data", arr}, {"current_balance", currentBalance}}.dump(), "application/json"};
+}
+
+ApiResponse ApiRouter::handleCreateB2bPayment(
+    const RouteContext &ctx,
+    std::unordered_map<std::string, std::string> &payload) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Unauthorized", "Please authenticate.");
+  }
+  const std::string prefix = "/api/v1/b2b/clients/";
+  const std::string suffix = "/payments";
+  size_t sfxPos = ctx.path.find(suffix);
+  if (sfxPos == std::string::npos || sfxPos <= prefix.length()) {
+    return makeError(400, "bad_request", "Invalid URL format", "Could not parse client ID from path.");
+  }
+  int clientId = 0;
+  try { clientId = std::stoi(ctx.path.substr(prefix.length(), sfxPos - prefix.length())); } catch (...) {
+    return makeError(400, "bad_request", "Invalid client ID format", "Numeric ID required.");
+  }
+
+  double amount = 0.0;
+  if (payload.count("amount")) {
+    try { amount = std::stod(payload["amount"]); } catch (...) {}
+  }
+  if (amount <= 0.0) {
+    return makeError(400, "validation_error", "Invalid amount", "Provide positive payment amount.");
+  }
+
+  std::string txType = payload.count("type") ? payload["type"] : "PAYMENT_RECEIVED";
+  core::B2bTransaction tx;
+  tx.setB2bClientId(clientId);
+  tx.setTransactionType(txType);
+  if (txType == "PAYMENT_RECEIVED") {
+    tx.setCredit(amount);
+  } else if (txType == "COMMISSION_PAYOUT") {
+    tx.setDebit(amount);
+  } else {
+    tx.setCredit(amount);
+  }
+  if (payload.count("payment_method")) tx.setPaymentMethod(payload["payment_method"]);
+  if (payload.count("reference_no")) tx.setReferenceNo(payload["reference_no"]);
+  if (payload.count("notes")) tx.setNotes(payload["notes"]);
+
+  int outId = 0;
+  if (!database_->addB2bTransaction(tx, outId, ctx.actor)) {
+    return makeDbErrorResponse(database_->getLastError());
+  }
+
+  auto client = database_->getB2bClient(clientId);
+  return ApiResponse{
+      201,
+      json{{"status", "success"},
+           {"transaction_id", tx.getTransactionId()},
+           {"current_balance", client ? client->getCurrentBalance() : 0.0}}
+          .dump(),
+      "application/json"};
+}
+
+ApiResponse ApiRouter::handleGetHomeVisits(const RouteContext &ctx) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Unauthorized", "Please authenticate.");
+  }
+  std::string date = "";
+  if (ctx.query.count("date")) date = ctx.query.at("date");
+  std::string status = "";
+  if (ctx.query.count("status")) status = ctx.query.at("status");
+
+  auto visits = database_->getHomeVisitBookings(date, status);
+  json arr = json::array();
+  for (const auto &v : visits) {
+    arr.push_back(v.toJson());
+  }
+  return ApiResponse{200, json{{"data", arr}}.dump(), "application/json"};
+}
+
+ApiResponse ApiRouter::handleCreateHomeVisit(
+    const RouteContext &ctx,
+    std::unordered_map<std::string, std::string> &payload) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Unauthorized", "Please authenticate.");
+  }
+  if (!payload.count("patient_name") || payload["patient_name"].empty()) {
+    return makeError(400, "validation_error", "Missing patient_name", "Patient name is required.");
+  }
+  if (!payload.count("patient_phone") || payload["patient_phone"].empty()) {
+    return makeError(400, "validation_error", "Missing patient_phone", "Patient phone is required.");
+  }
+  if (!payload.count("patient_address") || payload["patient_address"].empty()) {
+    return makeError(400, "validation_error", "Missing patient_address", "Patient address is required.");
+  }
+  if (!payload.count("scheduled_date") || payload["scheduled_date"].empty()) {
+    return makeError(400, "validation_error", "Missing scheduled_date", "Scheduled date is required.");
+  }
+
+  core::HomeVisitBooking booking;
+  booking.setPatientName(payload["patient_name"]);
+  booking.setPatientPhone(payload["patient_phone"]);
+  booking.setPatientAddress(payload["patient_address"]);
+  booking.setScheduledDate(payload["scheduled_date"]);
+  if (payload.count("landmark")) booking.setLandmark(payload["landmark"]);
+  if (payload.count("scheduled_time_slot")) booking.setScheduledTimeSlot(payload["scheduled_time_slot"]);
+  if (payload.count("requested_tests")) booking.setRequestedTests(payload["requested_tests"]);
+  if (payload.count("assigned_phlebotomist")) booking.setAssignedPhlebotomist(payload["assigned_phlebotomist"]);
+  if (payload.count("visit_fee")) {
+    try { booking.setVisitFee(std::stod(payload["visit_fee"])); } catch (...) {}
+  }
+  if (payload.count("notes")) booking.setNotes(payload["notes"]);
+
+  int outId = 0;
+  if (!database_->addHomeVisitBooking(booking, outId, ctx.actor)) {
+    return makeDbErrorResponse(database_->getLastError());
+  }
+
+  booking.setId(outId);
+  return ApiResponse{201, json{{"data", booking.toJson()}}.dump(), "application/json"};
+}
+
+ApiResponse ApiRouter::handleUpdateHomeVisit(
+    const RouteContext &ctx,
+    std::unordered_map<std::string, std::string> &payload) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Unauthorized", "Please authenticate.");
+  }
+  const std::string prefix = "/api/v1/b2b/home-visits/";
+  if (ctx.path.length() <= prefix.length()) {
+    return makeError(400, "bad_request", "Missing visit ID in URL", "Visit ID required in path.");
+  }
+  int visitId = 0;
+  try { visitId = std::stoi(ctx.path.substr(prefix.length())); } catch (...) {
+    return makeError(400, "bad_request", "Invalid visit ID format", "Numeric ID required.");
+  }
+
+  auto existing = database_->getHomeVisitBooking(visitId);
+  if (!existing) {
+    return makeError(404, "not_found", "Home visit not found", "Visit ID does not exist.");
+  }
+
+  if (payload.count("patient_name") && !payload["patient_name"].empty()) existing->setPatientName(payload["patient_name"]);
+  if (payload.count("patient_phone") && !payload["patient_phone"].empty()) existing->setPatientPhone(payload["patient_phone"]);
+  if (payload.count("patient_address") && !payload["patient_address"].empty()) existing->setPatientAddress(payload["patient_address"]);
+  if (payload.count("landmark")) existing->setLandmark(payload["landmark"]);
+  if (payload.count("scheduled_date") && !payload["scheduled_date"].empty()) existing->setScheduledDate(payload["scheduled_date"]);
+  if (payload.count("scheduled_time_slot")) existing->setScheduledTimeSlot(payload["scheduled_time_slot"]);
+  if (payload.count("requested_tests")) existing->setRequestedTests(payload["requested_tests"]);
+  if (payload.count("assigned_phlebotomist")) existing->setAssignedPhlebotomist(payload["assigned_phlebotomist"]);
+  if (payload.count("visit_fee")) {
+    try { existing->setVisitFee(std::stod(payload["visit_fee"])); } catch (...) {}
+  }
+  if (payload.count("status") && !payload["status"].empty()) existing->setStatus(payload["status"]);
+  if (payload.count("order_id")) existing->setOrderId(payload["order_id"]);
+  if (payload.count("notes")) existing->setNotes(payload["notes"]);
+
+  if (!database_->updateHomeVisitBooking(*existing, ctx.actor)) {
+    return makeDbErrorResponse(database_->getLastError());
+  }
+
+  return ApiResponse{200, json{{"status", "success"}, {"data", existing->toJson()}}.dump(), "application/json"};
+}
+
 } // namespace api
 } // namespace opensylab
+
 

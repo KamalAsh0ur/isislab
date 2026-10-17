@@ -352,12 +352,21 @@ export const Import = () => {
   };
 
   const handleLegacyRestore = async () => {
-    if (legacyFiles.length === 0) return;
+    const filesToRestore = [...legacyFiles];
+    if (newFilePath.trim() && !filesToRestore.includes(newFilePath.trim())) {
+      filesToRestore.push(newFilePath.trim());
+      setLegacyFiles(filesToRestore);
+      setNewFilePath('');
+    }
+    if (filesToRestore.length === 0) {
+      setLegacyRestoreError(t('import.selectValidMdb'));
+      return;
+    }
     setLegacyRestoring(true);
     setLegacyRestoreError('');
     try {
       const data = await restoreLegacyBackup({
-        file_paths: legacyFiles,
+        file_paths: filesToRestore,
         limit: legacyLimit > 0 ? legacyLimit : undefined,
         date_from: legacyDateFrom || undefined,
         date_to: legacyDateTo || undefined,

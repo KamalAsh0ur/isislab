@@ -34,10 +34,15 @@
 #include "core/ClinicalInterpretation.h"
 #include "core/ClinicalInterpretationVersion.h"
 #include "core/InterpretationTemplate.h"
+#include "core/Expense.h"
+#include "core/QualityControl.h"
+#include "core/AnalyzerDevice.h"
+#include "core/B2bClient.h"
 #include <ctime>
 #include <memory>
 #include <optional>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 namespace opensylab {
@@ -217,8 +222,18 @@ public:
                                                const std::string &actor = "") = 0;
 
   // -----------------------------------------------------------------------
-  // Billing
+  // Financial Accounting (Billing, Invoices, Expenses, Financial Statements)
   // -----------------------------------------------------------------------
+
+  struct FinancialSummary {
+    double totalRevenue{0.0};
+    double totalCollected{0.0};
+    double accountsReceivable{0.0};
+    double totalExpenses{0.0};
+    double netProfit{0.0};
+    std::unordered_map<std::string, double> expensesByCategory;
+    std::unordered_map<std::string, double> revenueByStatus;
+  };
 
   [[nodiscard]] virtual bool createInvoice(const core::Invoice &invoice,
                                            const std::string &actor = "") = 0;
@@ -234,6 +249,20 @@ public:
                                            const std::string &actor = "") = 0;
   [[nodiscard]] virtual std::vector<std::unique_ptr<core::Payment>>
   getPaymentsByInvoice(int invoiceId) = 0;
+
+  [[nodiscard]] virtual bool createExpense(const core::Expense &expense,
+                                           const std::string &actor = "") = 0;
+  [[nodiscard]] virtual std::unique_ptr<core::Expense> getExpense(int id) = 0;
+  [[nodiscard]] virtual std::vector<std::unique_ptr<core::Expense>>
+  listExpenses(const std::string &category = "", std::time_t from = 0,
+               std::time_t to = 0, int limit = 100, int offset = 0) = 0;
+  [[nodiscard]] virtual int getExpensesCount(const std::string &category = "",
+                                             std::time_t from = 0,
+                                             std::time_t to = 0) = 0;
+  [[nodiscard]] virtual bool deleteExpense(int id,
+                                           const std::string &actor = "") = 0;
+  [[nodiscard]] virtual FinancialSummary
+  getFinancialSummary(std::time_t from = 0, std::time_t to = 0) = 0;
 
   // -----------------------------------------------------------------------
   // Inventory
@@ -756,6 +785,59 @@ public:
   [[nodiscard]] virtual std::unique_ptr<core::InterpretationTemplate> getInterpretationTemplate(int id) = 0;
   [[nodiscard]] virtual std::unique_ptr<core::InterpretationTemplate> getInterpretationTemplateByCode(const std::string &code) = 0;
   [[nodiscard]] virtual std::vector<core::InterpretationTemplate> getInterpretationTemplates(const std::string &discipline = "", bool onlyActive = false) = 0;
+
+  // -----------------------------------------------------------------------
+  // Quality Control & Levey-Jennings / Westgard Engine (ISO 15189)
+  // -----------------------------------------------------------------------
+  [[nodiscard]] virtual bool createQcLot(const core::QcLot &lot, int &outId) = 0;
+  [[nodiscard]] virtual std::unique_ptr<core::QcLot> getQcLot(int id) = 0;
+  [[nodiscard]] virtual std::vector<core::QcLot> getQcLots(const std::string &testCode = "", bool onlyActive = false) = 0;
+  [[nodiscard]] virtual bool recordQcRun(const core::QcRun &run, int &outId, const std::string &actor = "") = 0;
+  [[nodiscard]] virtual std::vector<core::QcRun> getQcRuns(int lotId, int limit = 50) = 0;
+  [[nodiscard]] virtual bool recordQcCorrectiveAction(int runId, const std::string &action, const std::string &actor = "") = 0;
+  [[nodiscard]] virtual bool deleteQcLot(int id, const std::string &actor = "") = 0;
+
+  // -----------------------------------------------------------------------
+  // Laboratory Analyzer Interfacing & ASTM 1394 Queue
+  // -----------------------------------------------------------------------
+  [[nodiscard]] virtual bool createAnalyzerDevice(const core::AnalyzerDevice &device, int &outId) = 0;
+  [[nodiscard]] virtual std::vector<core::AnalyzerDevice> getAnalyzerDevices(bool onlyActive = false) = 0;
+  [[nodiscard]] virtual bool updateAnalyzerStatus(int id, const std::string &status) = 0;
+  [[nodiscard]] virtual bool stageAnalyzerResult(const core::AnalyzerResultRecord &rec, int &outId) = 0;
+  [[nodiscard]] virtual std::vector<core::AnalyzerResultRecord> getPendingAnalyzerResults(const std::string &barcode = "") = 0;
+  [[nodiscard]] virtual bool matchAnalyzerResult(int inboxId, int orderId, const std::string &actor = "") = 0;
+  [[nodiscard]] virtual bool dismissAnalyzerResult(int inboxId, const std::string &actor = "") = 0;
+
+  // -----------------------------------------------------------------------
+  // B2B Partner & Institutional Client Management (ISO 15189)
+  // -----------------------------------------------------------------------
+  struct B2bPricingResult {
+    double totalStandardPrice{0.0};
+    double totalContractPrice{0.0};
+    double totalDiscountAmount{0.0};
+    double totalCommissionAmount{0.0};
+    std::string pricingModel;
+  };
+
+  [[nodiscard]] virtual bool addB2bClient(const core::B2bClient &client, int &outId, const std::string &actor = "") = 0;
+  [[nodiscard]] virtual std::unique_ptr<core::B2bClient> getB2bClient(int id) = 0;
+  [[nodiscard]] virtual std::unique_ptr<core::B2bClient> getB2bClientByCode(const std::string &clientCode) = 0;
+  [[nodiscard]] virtual bool updateB2bClient(const core::B2bClient &client, const std::string &actor = "") = 0;
+  [[nodiscard]] virtual bool deleteB2bClient(int id, const std::string &actor = "") = 0;
+  [[nodiscard]] virtual std::vector<core::B2bClient> getB2bClients(const std::string &type = "", bool onlyActive = false) = 0;
+
+  [[nodiscard]] virtual bool setB2bPriceRule(const core::B2bPriceRule &rule, const std::string &actor = "") = 0;
+  [[nodiscard]] virtual std::vector<core::B2bPriceRule> getB2bPriceRules(int b2bClientId) = 0;
+  [[nodiscard]] virtual bool deleteB2bPriceRule(int id, const std::string &actor = "") = 0;
+  [[nodiscard]] virtual B2bPricingResult calculateB2bPricing(int b2bClientId, const std::vector<int> &testDefIds, const std::vector<int> &profileIds) = 0;
+
+  [[nodiscard]] virtual bool addB2bTransaction(const core::B2bTransaction &tx, int &outId, const std::string &actor = "") = 0;
+  [[nodiscard]] virtual std::vector<core::B2bTransaction> getB2bTransactions(int b2bClientId, int64_t fromTs = 0, int64_t toTs = 0, int limit = 100) = 0;
+
+  [[nodiscard]] virtual bool addHomeVisitBooking(const core::HomeVisitBooking &booking, int &outId, const std::string &actor = "") = 0;
+  [[nodiscard]] virtual std::unique_ptr<core::HomeVisitBooking> getHomeVisitBooking(int id) = 0;
+  [[nodiscard]] virtual bool updateHomeVisitBooking(const core::HomeVisitBooking &booking, const std::string &actor = "") = 0;
+  [[nodiscard]] virtual std::vector<core::HomeVisitBooking> getHomeVisitBookings(const std::string &scheduledDate = "", const std::string &status = "") = 0;
 };
 
 } // namespace db

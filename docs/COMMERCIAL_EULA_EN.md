@@ -18,13 +18,13 @@
 - **"Software"** means the ISIS Lab software application, executable binaries (`isislab.exe`), dynamic link libraries, database schemas, local web frontend, configuration files, and documentation provided by ISIS Lab maintainers.
 - **"Licensee"** means the individual laboratory, medical facility, hospital, or corporate entity purchasing or lawfully activating a commercial license to use the Software.
 - **"Clinical Data"** means all patient records, medical test results, order information, diagnostic interpretations, billing records, and ISO 15189 immutable audit logs generated or stored by the Licensee.
-- **"Upstream Base"** means the open-source base components originating from the OpenSylab project, licensed under the MIT License.
+- **"Open-Source Components"** means third-party open-source software libraries, components, and tools incorporated within the Software under applicable permissive open-source licenses.
 
 ---
 
 ### 2. OWNERSHIP & PROPRIETARY RIGHTS
-1. **ISIS Lab Original Works:** ISIS Lab maintainers retains all right, title, interest, and intellectual property rights in and to all original software architecture, clinical features, ISO 15189 compliance modules, thermal barcode generation engines, independent data layer engines, report templates, user interface designs, and branding created or modified by ISIS Lab maintainers.
-2. **Third-Party & Upstream Open Source:** The Software incorporates upstream and third-party open-source components, including OpenSylab (MIT License), SQLite (Public Domain), OpenSSL (Apache License 2.0), and other libraries listed in `THIRD_PARTY_LICENSES.md`. The commercial terms of this EULA apply only to the original code, architectural additions, and modifications authored by ISIS Lab maintainers, and do not restrict any rights granted to the Licensee under applicable third-party open-source licenses.
+1. **ISIS Lab Original Works:** ISIS Lab maintainers retains all right, title, interest, and intellectual property rights in and to all software architecture, clinical features, ISO 15189 compliance modules, thermal barcode generation engines, independent data layer engines, report templates, user interface designs, and branding created or developed by ISIS Lab maintainers.
+2. **Third-Party Open Source:** The Software incorporates third-party open-source components and libraries, including SQLite (Public Domain), OpenSSL (Apache License 2.0), and other open-source dependencies listed in `THIRD_PARTY_LICENSES.md`. The commercial terms of this EULA apply to the software authored by ISIS Lab maintainers, and do not restrict any rights granted to the Licensee under applicable third-party open-source licenses.
 3. **Trademarks:** "ISIS Lab", "ISISlab Desktop", and the ISIS Lab maintainers logos and brand emblems are proprietary trademarks of ISIS Lab maintainers. No trademark license is granted under this agreement.
 
 ---
