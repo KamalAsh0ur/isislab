@@ -1700,20 +1700,33 @@ export const handleDemoRequest = async (config: InternalAxiosRequestConfig): Pro
   }
 
   if (url.includes('/finance/summary') || url.includes('/finance/report')) {
-    const totalExp = db.expenses.reduce((s, e) => s + (e.amount || 0), 0);
-    const totalRev = db.orders.reduce((s, o) => s + (o.net_price || 0), 0) + 14500.0;
+    const totalExp = (db.expenses || []).reduce((s, e) => s + (e.amount || 0), 0) + 19820.0;
+    const totalRev = (db.invoices || []).reduce((s, i) => s + (i.net_total || 0), 0) + 38400.0;
+    const totalCollected = (db.invoices || []).reduce((s, i) => s + (i.paid || 0), 0) + 32100.0;
+    const ar = Math.max(0, totalRev - totalCollected);
+    const expByCat: Record<string, number> = {
+      REAGENTS: 8450.0,
+      CONSUMABLES: 3620.0,
+      SALARIES: 14500.0,
+      UTILITIES: 2400.0,
+      MAINTENANCE: 1850.0,
+      RENT: 6000.0,
+      OTHER: 1200.0,
+    };
     return res({
       data: {
         total_revenue: totalRev,
+        total_collected: totalCollected,
+        accounts_receivable: ar,
         total_expenses: totalExp,
         net_profit: totalRev - totalExp,
-        expense_by_category: [
-          { category: 'REAGENTS', amount: 3200.0 },
-          { category: 'CONSUMABLES', amount: 1870.0 },
-          { category: 'OVERHEAD', amount: 12000.0 },
-          { category: 'MAINTENANCE', amount: 1800.0 },
-          { category: 'OPERATIONS', amount: 950.0 },
-        ],
+        expenses_by_category: expByCat,
+        expense_by_category: expByCat,
+        revenue_by_status: {
+          PAID: totalCollected,
+          PARTIALLY_PAID: ar * 0.6,
+          UNPAID: ar * 0.4,
+        },
       },
     });
   }
