@@ -526,10 +526,8 @@ export const ResultCreateModal = ({ isOpen, onClose, onSuccess, onOpenPrint }: R
       }));
     } else if (testTypeLower.includes('stool') || testTypeLower.includes('urine') || testTypeLower.includes('microscopy')) {
       setActiveCategory('URINE_STOOL_MICROSCOPY');
-      setMicroscopyData((prev) => ({
-        ...EMPTY_MICROSCOPY,
-        sampleKind: testTypeLower.includes('urine') ? 'Urine Analysis' : 'Stool Analysis',
-      }));
+      const kind = testTypeLower.includes('urine') ? 'Urine Analysis' : 'Stool Analysis';
+      setMicroscopyData(getIsoMicroscopyDefaults(kind));
       setFormData((prev) => ({
         ...prev,
         order_id: orderIdValue,
@@ -551,7 +549,7 @@ export const ResultCreateModal = ({ isOpen, onClose, onSuccess, onOpenPrint }: R
       }));
     } else if (testTypeLower.includes('coagulation') || testTypeLower.includes('inr') || testTypeLower.includes('pt')) {
       setActiveCategory('COAGULATION');
-      setCoagData(EMPTY_COAG);
+      setCoagData(getIsoCoagDefaults());
       setFormData((prev) => ({
         ...prev,
         order_id: orderIdValue,
@@ -922,7 +920,7 @@ export const ResultCreateModal = ({ isOpen, onClose, onSuccess, onOpenPrint }: R
                           </span>
                         </div>
                         <div className="text-xs text-slate-500 flex items-center gap-3 mt-0.5">
-                          <span>{selectedPatient.sex === 'Female' || selectedPatient.sex === 'F' ? 'Female' : 'Male'}</span>
+                          <span>{selectedPatient.sex === 'F' ? 'Female' : 'Male'}</span>
                           {selectedPatient.phone && <span>Tel: {selectedPatient.phone}</span>}
                           {selectedPatient.date_of_birth && <span>DOB: {selectedPatient.date_of_birth}</span>}
                         </div>

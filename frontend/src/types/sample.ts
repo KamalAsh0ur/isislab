@@ -16,6 +16,7 @@ export interface Sample {
  sample_id: string;
  patient_id: string;
  patient_name: string;
+ visit_id?: number;
  description: string;
  status: SampleStatus;
  created_at: string;

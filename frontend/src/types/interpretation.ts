@@ -2,9 +2,15 @@ export type ClinicalInterpretationStatus = 'DRAFT' | 'FINAL_SIGNED' | 'AMENDED';
 
 export type ClinicalInterpretationCategory =
   | 'DIAGNOSTIC_SUMMARY'
+  | 'CLINICAL_CORRELATION'
+  | 'RECOMMENDATION'
+  | 'CRITICAL_ALERT'
+  | 'METHODOLOGY_NOTE'
   | 'METHODOLOGY_LIMITATION'
   | 'SPECIMEN_QUALITY'
-  | 'FOLLOWUP_RECOMMENDATION';
+  | 'FOLLOWUP_RECOMMENDATION'
+  | 'DIAGNOSTIC_IMPRESSION'
+  | 'NORMAL_FINDING';
 
 export interface ClinicalInterpretationVersion {
   id?: number;

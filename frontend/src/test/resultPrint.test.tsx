@@ -39,7 +39,7 @@ vi.mock('../services/orders', () => ({
     requested_date: 1700000000,
     requested_by: 'Dr. Sarah Smith',
     created_at: 1700000000,
-  } as Order),
+  } as unknown as Order),
 }));
 
 vi.mock('../services/patients', () => ({
@@ -52,7 +52,7 @@ vi.mock('../services/patients', () => ({
       sex: 'Male',
       date_of_birth: '1985-05-15',
       phone: '+201012345678',
-    } as Patient),
+    } as unknown as Patient),
   },
 }));
 

@@ -76,14 +76,15 @@ target_sources(isislab_tests PRIVATE
 if(WIN32)
     target_link_libraries(isislab_tests PRIVATE ws2_32 crypt32 bcrypt advapi32)
     target_compile_definitions(isislab_tests PRIVATE WIN32_LEAN_AND_MEAN)
-    # Ensure opensylab_tests.exe compatibility alias is created
-    add_custom_command(TARGET isislab_tests POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            $<TARGET_FILE:isislab_tests>
-            $<TARGET_FILE_DIR:isislab_tests>/opensylab_tests.exe
-        COMMENT "Generating opensylab_tests.exe compatibility alias"
-    )
 endif()
+
+# Ensure opensylab_tests compatibility alias is created on all platforms
+add_custom_command(TARGET isislab_tests POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        $<TARGET_FILE:isislab_tests>
+        $<TARGET_FILE_DIR:isislab_tests>/opensylab_tests$<TARGET_FILE_SUFFIX:isislab_tests>
+    COMMENT "Generating opensylab_tests compatibility alias"
+)
 
 # Compatibility target for `cmake --build . --target opensylab_tests`
 add_custom_target(opensylab_tests DEPENDS isislab_tests)

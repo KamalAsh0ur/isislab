@@ -81,6 +81,7 @@ export interface ParameterTimeIntelligence {
   // Reference Compliance
   refLow?: number;
   refHigh?: number;
+  refText?: string;
   inRangeCount: number;
   inRangePercent: number;
   highCount: number;
@@ -413,6 +414,7 @@ export function computeTimeIntelligence(
     coefficientOfVariation,
     refLow,
     refHigh,
+    refText,
     inRangeCount,
     inRangePercent,
     highCount,

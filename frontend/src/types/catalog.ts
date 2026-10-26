@@ -36,5 +36,6 @@ export interface TestProfile {
   name_ar: string;
   name_en: string;
   is_active: boolean;
+  price?: number;
   tests?: TestDefinition[];
 }

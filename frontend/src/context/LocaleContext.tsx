@@ -81,6 +81,7 @@ export const useLocale = (): LocaleContextType => {
   if (!context) {
     return {
       locale: 'en',
+      direction: 'ltr',
       isRTL: false,
       ready: true,
       switchLocale: () => {},

@@ -62,7 +62,7 @@ export interface OrderReceiptTest {
   test_code: string;
   name_en: string;
   name_ar: string;
-  department: string;
+  department?: string;
   price: number;
   quantity: number;
   line_total: number;
@@ -108,7 +108,7 @@ export interface OrderReceiptData {
     patient_id: string;
     name_ar: string;
     name_en: string;
-    phone: string;
+    phone?: string;
     date_of_birth?: string;
     sex?: string;
     national_id?: string;

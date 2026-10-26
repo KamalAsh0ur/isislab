@@ -95,7 +95,7 @@ export const ResultPrintModal: React.FC<ResultPrintModalProps> = ({
       }
 
       // 2. Fetch Patient if patient_id is available and valid
-      if (fetchedOrder?.patient_id && fetchedOrder.patient_id !== '0' && fetchedOrder.patient_id !== 'UNKNOWN') {
+      if (fetchedOrder?.patient_id && String(fetchedOrder.patient_id) !== '0' && String(fetchedOrder.patient_id) !== 'UNKNOWN') {
         try {
           const pat = await patientsService.getPatient(fetchedOrder.patient_id);
           setPatient(pat);

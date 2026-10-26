@@ -5,8 +5,8 @@ import { Sparkles, RotateCcw, MessageCircle, X, ExternalLink } from 'lucide-reac
 
 export const DemoBanner: React.FC = () => {
   const [visible, setVisible] = useState(true);
-  const { currentLanguage } = useTranslation();
-  const isArabic = currentLanguage === 'ar';
+  const { locale, isRTL } = useTranslation();
+  const isArabic = locale === 'ar' || isRTL;
 
   if (!isDemoMode() || !visible) {
     return null;

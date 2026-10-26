@@ -166,7 +166,8 @@ export const Settings: React.FC = () => {
   const handleVerifyBackup = async (b: BackupItem) => {
     try {
       setVerifyingId(b.id);
-      const res = await verifyBackupIntegrity(b.full_path, b.checksumSha256);
+      const hash = b.checksum_sha256 || b.checksumSha256;
+      const res = await verifyBackupIntegrity(b.full_path, hash);
       if (res.verified) {
         showToast(`النسخة الاحتياطية (${b.filename}) سليمة وتطابق البصمة الرقمية`, 'success');
       } else {
@@ -1113,13 +1114,13 @@ export const Settings: React.FC = () => {
                           {(b.size_bytes / 1024 / 1024).toFixed(2)} MB
                         </td>
                         <td className="py-3.5 px-4 font-mono text-[11px] text-slate-600" dir="ltr">
-                          {b.checksumSha256 ? (
+                          {(b.checksum_sha256 || b.checksumSha256) ? (
                             <button
-                              onClick={() => copyHash(b.id, b.checksumSha256)}
+                              onClick={() => copyHash(b.id, (b.checksum_sha256 || b.checksumSha256)!)}
                               className="hover:text-blue-600 flex items-center gap-1.5 group cursor-pointer"
                               title="اضغط لنسخ البصمة كاملة"
                             >
-                              <span>{b.checksumSha256.substring(0, 10)}...{b.checksumSha256.substring(b.checksumSha256.length - 8)}</span>
+                              <span>{(b.checksum_sha256 || b.checksumSha256)!.substring(0, 10)}...{(b.checksum_sha256 || b.checksumSha256)!.substring((b.checksum_sha256 || b.checksumSha256)!.length - 8)}</span>
                               {copiedHashId === b.id ? (
                                 <span className="text-emerald-600 font-bold text-xs">✓</span>
                               ) : (

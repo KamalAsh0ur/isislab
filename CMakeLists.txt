@@ -188,14 +188,19 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
 if(WIN32)
     target_link_libraries(${PROJECT_NAME} PRIVATE ws2_32 crypt32 bcrypt advapi32)
     add_compile_definitions(WIN32_LEAN_AND_MEAN)
-    # Ensure OpenSylab.exe compatibility alias is created alongside isislab.exe
-    add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            $<TARGET_FILE:${PROJECT_NAME}>
-            $<TARGET_FILE_DIR:${PROJECT_NAME}>/OpenSylab.exe
-        COMMENT "Generating OpenSylab.exe compatibility alias"
-    )
+endif()
+
+# Ensure OpenSylab compatibility alias is created alongside isislab executable on all platforms
+add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        $<TARGET_FILE:${PROJECT_NAME}>
+        $<TARGET_FILE_DIR:${PROJECT_NAME}>/OpenSylab$<TARGET_FILE_SUFFIX:${PROJECT_NAME}>
+    COMMENT "Generating OpenSylab compatibility alias"
+)
+if(WIN32)
     install(FILES $<TARGET_FILE_DIR:${PROJECT_NAME}>/OpenSylab.exe DESTINATION bin OPTIONAL)
+else()
+    install(FILES $<TARGET_FILE_DIR:${PROJECT_NAME}>/OpenSylab DESTINATION bin OPTIONAL)
 endif()
 
 # Compatibility alias for build targets

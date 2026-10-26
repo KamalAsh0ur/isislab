@@ -2,7 +2,7 @@ import type { ButtonHTMLAttributes, ReactNode } from'react';
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
  children: ReactNode;
- variant?:'primary'|'secondary'|'danger'|'ghost';
+ variant?:'primary'|'secondary'|'danger'|'ghost'|'outline';
  size?:'sm'|'md'|'lg';
 }
 
@@ -20,6 +20,7 @@ export const Button = ({
  secondary:'bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 focus:ring-slate-500 shadow-sm',
  danger:'bg-rose-600 hover:bg-rose-700 text-white focus:ring-rose-500 shadow-sm',
  ghost:'bg-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100 focus:ring-slate-500 transition-colors',
+ outline:'bg-transparent text-slate-700 hover:bg-slate-50 border border-slate-300 focus:ring-slate-500',
  };
 
  const sizeStyles = {

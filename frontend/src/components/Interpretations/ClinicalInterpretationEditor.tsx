@@ -14,6 +14,7 @@ import {
 } from '../../utils/clinicalRuleEngine';
 import type {
   ClinicalInterpretation,
+  ClinicalInterpretationCategory,
   ClinicalInterpretationVersion,
   InterpretationTemplate,
 } from '../../types/interpretation';
@@ -55,7 +56,7 @@ export const ClinicalInterpretationEditor: React.FC<ClinicalInterpretationEditor
   const [recommendationsEn, setRecommendationsEn] = useState('');
   const [recommendationsAr, setRecommendationsAr] = useState('');
   const [sourceTemplateCode, setSourceTemplateCode] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState<string>('DIAGNOSTIC_SUMMARY');
+  const [selectedCategory, setSelectedCategory] = useState<ClinicalInterpretationCategory>('DIAGNOSTIC_SUMMARY');
 
   // Automated pattern detection metadata
   const [detectedPatterns, setDetectedPatterns] = useState<GeneratedInterpretation['detected_patterns']>([]);

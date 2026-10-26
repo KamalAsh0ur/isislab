@@ -118,10 +118,10 @@ export const B2bPriceMatrixModal: React.FC<B2bPriceMatrixModalProps> = ({
   const getItemName = (type: string, id: number) => {
     if (type === 'TEST') {
       const found = tests.find(t => t.id === id);
-      return found ? `${found.code} - ${found.name}` : `Test #${id}`;
+      return found ? `${found.test_code} - ${found.name_en || found.name_ar}` : `Test #${id}`;
     } else {
       const found = profiles.find(p => p.id === id);
-      return found ? `${found.code} - ${found.name}` : `Profile #${id}`;
+      return found ? `${found.profile_code} - ${found.name_en || found.name_ar}` : `Profile #${id}`;
     }
   };
 
@@ -213,13 +213,13 @@ export const B2bPriceMatrixModal: React.FC<B2bPriceMatrixModalProps> = ({
                   {itemType === 'TEST' ? (
                     tests.map(test => (
                       <option key={test.id} value={test.id}>
-                        {test.code} - {test.name} ({test.price ?? 0} EGP)
+                        {test.test_code} - {test.name_en || test.name_ar} ({test.price ?? 0} EGP)
                       </option>
                     ))
                   ) : (
                     profiles.map(prof => (
                       <option key={prof.id} value={prof.id}>
-                        {prof.code} - {prof.name} ({prof.price ?? 0} EGP)
+                        {prof.profile_code} - {prof.name_en || prof.name_ar} ({prof.price ?? 0} EGP)
                       </option>
                     ))
                   )}

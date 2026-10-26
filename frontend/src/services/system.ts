@@ -22,6 +22,7 @@ export interface BackupItem {
   timestamp: string;
   size_bytes: number;
   checksum_sha256: string;
+  checksumSha256?: string;
   verified: boolean;
   reason: string;
   lab_name: string;
@@ -120,10 +121,13 @@ export interface LicenseData {
   max_workstations: number;
   device_id: string;
   features: string[];
-  status: 'VALID' | 'MAINTENANCE_EXPIRED' | 'INVALID_SIGNATURE' | 'INVALID_PRODUCT' | 'MALFORMED_PAYLOAD' | 'DEVICE_MISMATCH' | 'NO_LICENSE';
+  status: 'VALID' | 'MAINTENANCE_EXPIRED' | 'INVALID_SIGNATURE' | 'INVALID_PRODUCT' | 'MALFORMED_PAYLOAD' | 'DEVICE_MISMATCH' | 'NO_LICENSE' | 'Valid' | 'MaintenanceExpired' | 'GracePeriod';
   status_message: string;
   is_valid: boolean;
   perpetual: boolean;
+  is_perpetual?: boolean;
+  license_type?: string;
+  expiry_date?: string;
   plan?: 'lifetime' | 'trial' | 'subscription' | string;
   hwid?: string;
   developer?: {

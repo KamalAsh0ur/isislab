@@ -603,7 +603,7 @@ export const Orders = () => {
  onClose={() => setBarcodeModalOrder(null)}
  items={[{
  sampleId: barcodeModalOrder.sample_id,
- patientId: barcodeModalOrder.patient_id,
+ patientId: String(barcodeModalOrder.patient_id),
  orderId: barcodeModalOrder.order_id,
  testCode: barcodeModalOrder.test_type,
  department: barcodeModalOrder.test_type,

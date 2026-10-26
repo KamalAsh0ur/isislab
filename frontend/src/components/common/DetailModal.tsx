@@ -17,13 +17,19 @@ interface DetailModalProps {
   title: string;
   fields: DetailField[];
   actions?: ReactNode;
+  actionButton?: {
+    label: string;
+    icon?: ReactNode;
+    onClick: () => void;
+    variant?: 'primary' | 'secondary' | 'danger' | 'ghost' | 'outline';
+  };
 }
 
 /**
  * Read-only record detail dialog (works for every role, incl. VIEWER). Reuses the
  * modal a11y behaviour; renders a label/value grid with the data font for values.
  */
-export const DetailModal = ({ isOpen, onClose, title, fields, actions }: DetailModalProps) => {
+export const DetailModal = ({ isOpen, onClose, title, fields, actions, actionButton }: DetailModalProps) => {
   const { t } = useTranslation();
   const dialogRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
@@ -77,6 +83,16 @@ export const DetailModal = ({ isOpen, onClose, title, fields, actions }: DetailM
         </dl>
 
         <div className="flex justify-end items-center gap-2 px-6 py-4 border-t border-clinical-border">
+          {actionButton && (
+            <Button
+              variant={actionButton.variant || 'primary'}
+              onClick={actionButton.onClick}
+              className="flex items-center gap-1.5"
+            >
+              {actionButton.icon}
+              <span>{actionButton.label}</span>
+            </Button>
+          )}
           {actions}
           <Button variant="secondary" onClick={onClose}>
             {t('common.close')}

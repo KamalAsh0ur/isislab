@@ -12,7 +12,8 @@ import {
   CheckCircle,
   AlertTriangle,
   ArrowUpRight,
-  ArrowDownRight
+  ArrowDownRight,
+  Tag
 } from 'lucide-react';
 import { Button } from '../common/Button';
 import { getFinancialSummary } from '../../services/finance';
