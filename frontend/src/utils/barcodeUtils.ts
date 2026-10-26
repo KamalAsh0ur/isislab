@@ -115,11 +115,11 @@ export const generateZpl = (
 
   items.forEach((item) => {
     // Sanitize values for ZPL ASCII text
-    const cleanSampleId = (item.sampleId || '').replace(/[\^\~]/g, '');
-    const cleanPatient = (item.patientName || item.patientNameAr || 'ANONYMOUS').replace(/[\^\~]/g, '').substring(0, 24);
-    const cleanMrn = (item.patientId || '').replace(/[\^\~]/g, '').substring(0, 16);
-    const cleanDate = (item.collectionDate || new Date().toISOString().substring(0, 16).replace('T', ' ')).replace(/[\^\~]/g, '');
-    const cleanDept = (item.department || item.tubeType || 'LAB SPECIMEN').replace(/[\^\~]/g, '').substring(0, 20);
+    const cleanSampleId = (item.sampleId || '').replace(/[\^~]/g, '');
+    const cleanPatient = (item.patientName || item.patientNameAr || 'ANONYMOUS').replace(/[\^~]/g, '').substring(0, 24);
+    const cleanMrn = (item.patientId || '').replace(/[\^~]/g, '').substring(0, 16);
+    const cleanDate = (item.collectionDate || new Date().toISOString().substring(0, 16).replace('T', ' ')).replace(/[\^~]/g, '');
+    const cleanDept = (item.department || item.tubeType || 'LAB SPECIMEN').replace(/[\^~]/g, '').substring(0, 20);
 
     // Dynamic bar height based on label height
     const barcodeHeight = heightDots > 220 ? 60 : (heightDots > 160 ? 45 : 30);

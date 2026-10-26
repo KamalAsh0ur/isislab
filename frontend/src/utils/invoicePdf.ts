@@ -1,4 +1,4 @@
-import type { Invoice, Payment } from '../types/billing';
+import type { Invoice } from '../types/billing';
 
 export interface InvoicePdfOptions {
   patientName?: string;

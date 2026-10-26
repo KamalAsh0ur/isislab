@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useTranslation } from '../../i18n';
-import { X, Table, Plus, Trash2, Tag, Percent, DollarSign, Search, CheckCircle2 } from 'lucide-react';
+import { X, Table, Plus, Trash2, Tag, Search, CheckCircle2 } from 'lucide-react';
 import type { B2bClient, B2bPriceRule } from '../../types/b2b';
 import { b2bService } from '../../services/b2b';
 import { CatalogService } from '../../services/api/catalog';
@@ -21,7 +21,7 @@ export const B2bPriceMatrixModal: React.FC<B2bPriceMatrixModalProps> = ({
   const [rules, setRules] = useState<B2bPriceRule[]>([]);
   const [tests, setTests] = useState<TestDefinition[]>([]);
   const [profiles, setProfiles] = useState<TestProfile[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [_loading, _setLoading] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
 
@@ -29,8 +29,8 @@ export const B2bPriceMatrixModal: React.FC<B2bPriceMatrixModalProps> = ({
   const [itemType, setItemType] = useState<'TEST' | 'PROFILE'>('TEST');
   const [selectedItemId, setSelectedItemId] = useState<number>(0);
   const [customPrice, setCustomPrice] = useState<number>(0);
-  const [commissionAmount, setCommissionAmount] = useState<number>(0);
-  const [commissionPct, setCommissionPct] = useState<number>(client.default_commission_pct || 0);
+  const [commissionAmount] = useState<number>(0);
+  const [commissionPct] = useState<number>(client.default_commission_pct || 0);
 
   useEffect(() => {
     if (isOpen && client.id) {
@@ -39,7 +39,7 @@ export const B2bPriceMatrixModal: React.FC<B2bPriceMatrixModalProps> = ({
   }, [isOpen, client.id]);
 
   const loadData = async () => {
-    setLoading(true);
+    _setLoading(true);
     try {
       const [rulesData, testsData, profilesData] = await Promise.all([
         b2bService.getPriceRules(client.id),
@@ -56,7 +56,7 @@ export const B2bPriceMatrixModal: React.FC<B2bPriceMatrixModalProps> = ({
     } catch (err) {
       console.error('Failed to load price rules or catalog:', err);
     } finally {
-      setLoading(false);
+      _setLoading(false);
     }
   };
 

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useTranslation } from '../../i18n';
 import { X, Building2, Phone, Mail, MapPin, Percent, DollarSign, FileText } from 'lucide-react';
-import type { B2bClient, B2bClientType, PricingModel, PaymentTerms } from '../../types/b2b';
+import type { B2bClient, B2bClientType, PaymentTerms } from '../../types/b2b';
 
 interface B2bClientModalProps {
   isOpen: boolean;

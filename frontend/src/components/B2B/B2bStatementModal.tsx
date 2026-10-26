@@ -5,11 +5,7 @@ import {
   Receipt, 
   Printer, 
   Plus, 
-  ArrowUpRight, 
-  ArrowDownLeft, 
   Wallet, 
-  Building2, 
-  Calendar,
   CheckCircle2,
   FileCheck2
 } from 'lucide-react';

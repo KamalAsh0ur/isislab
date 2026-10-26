@@ -99,7 +99,7 @@ export function normalizePhoneNumber(rawPhone: string): {
   }
 
   // Remove whitespace, dashes, parens, brackets, dots
-  let digits = rawPhone.replace(/[\s\-\(\)\[\]\.]/g, '');
+  let digits = rawPhone.replace(/[\s\-()[\].]/g, '');
 
   // Strip leading plus
   if (digits.startsWith('+')) {
@@ -303,7 +303,7 @@ export function generateResultWhatsAppMessage(opts: ResultWhatsAppOptions): stri
  * Builds prefilled summary for Patient Longitudinal History Report via WhatsApp
  */
 export function generateLongitudinalWhatsAppMessage(opts: LongitudinalWhatsAppOptions): string {
-  const lang = opts.language || 'bilingual';
+  const _lang = opts.language || 'bilingual';
   const lines: string[] = [];
 
   const patientTitle = opts.patientNameAr && opts.patientNameEn

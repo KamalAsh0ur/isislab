@@ -257,7 +257,7 @@ export function autoGenerateClinicalInterpretation(results: TestResultItem[]): G
   const ldlItem = map['LDL'] || map['LDLC'] || map['CHOLESTEROLDL'];
   const trigItem = map['TRIG'] || map['TRIGLYCERIDES'] || map['TG'];
   const cholItem = map['CHOL'] || map['CHOLESTEROL'] || map['TOTALCHOLESTEROL'];
-  const hdlItem = map['HDL'] || map['HDLC'];
+  const _hdlItem = map['HDL'] || map['HDLC'];
 
   if (trigItem && trigItem.num !== null && trigItem.num >= 500) {
     isCritical = true;
@@ -385,7 +385,7 @@ export function autoGenerateClinicalInterpretation(results: TestResultItem[]): G
   // 6. RENAL FUNCTION (Creatinine / Urea / eGFR)
   // -------------------------------------------------------------
   const creatItem = map['CREATININE'] || map['CREAT'] || map['SERUMCREATININE'];
-  const ureaItem = map['UREA'] || map['BUN'] || map['BLOODUREA'];
+  const _ureaItem = map['UREA'] || map['BUN'] || map['BLOODUREA'];
 
   if (creatItem && creatItem.num !== null && (creatItem.num > 1.3 || creatItem.flag === 'HIGH' || creatItem.flag === 'CRITICAL')) {
     hasAbnormal = true;
@@ -410,7 +410,7 @@ export function autoGenerateClinicalInterpretation(results: TestResultItem[]): G
   // -------------------------------------------------------------
   const altItem = map['ALT'] || map['SGPT'];
   const astItem = map['AST'] || map['SGOT'];
-  const biliItem = map['TOTALBILIRUBIN'] || map['TBIL'] || map['BILIRUBIN'];
+  const _biliItem = map['TOTALBILIRUBIN'] || map['TBIL'] || map['BILIRUBIN'];
 
   if ((altItem && altItem.num !== null && altItem.num > 55) || (astItem && astItem.num !== null && astItem.num > 50)) {
     hasAbnormal = true;
