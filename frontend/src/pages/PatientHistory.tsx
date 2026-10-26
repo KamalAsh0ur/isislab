@@ -124,7 +124,16 @@ const PatientHistory: React.FC = () => {
     try {
       setLoading(true);
       const patientRes = await api.get(`/patients/${id}`);
-      setPatient(patientRes.data.data);
+      const pData = patientRes.data?.data || patientRes.data;
+      if (pData) {
+        setPatient({
+          ...pData,
+          patient_id: pData.patient_id || pData.mrn || String(pData.id || id),
+          sex: pData.sex || pData.gender || 'M',
+          name_en: pData.name_en || `${pData.first_name || ''} ${pData.last_name || ''}`.trim() || 'Patient',
+          name_ar: pData.name_ar || pData.name_en || '',
+        });
+      }
 
       let query = `?`;
       if (dateFrom) query += `date_from=${dateFrom}&`;
@@ -132,7 +141,12 @@ const PatientHistory: React.FC = () => {
       if (selectedTestId !== 'all') query += `test_definition_id=${selectedTestId}`;
 
       const historyRes = await api.get(`/patients/${id}/history${query}`);
-      const rawResults: TestResult[] = historyRes.data.data || [];
+      const rawData = Array.isArray(historyRes.data?.data)
+        ? historyRes.data.data
+        : Array.isArray(historyRes.data)
+        ? historyRes.data
+        : [];
+      const rawResults: TestResult[] = rawData;
 
       // Build name lookup for test catalog
       const nameToDefId: Record<string, number> = {};

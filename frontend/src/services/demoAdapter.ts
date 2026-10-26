@@ -857,11 +857,11 @@ const getInitialDB = (): DemoDB => ({
     },
   ],
   invoices: [
-    { id: 1, invoice_number: 'INV-2026-0001', order_id: 1, patient_name: 'Youssef Ahmed', total_amount: 150.0, discount_amount: 0.0, net_amount: 150.0, paid_amount: 150.0, balance: 0.0, status: 'PAID', payment_method: 'CASH', created_at: '2026-10-17T08:10:00Z' },
-    { id: 2, invoice_number: 'INV-2026-0002', order_id: 2, patient_name: 'Mariam Hassan', total_amount: 350.0, discount_amount: 35.0, net_amount: 315.0, paid_amount: 200.0, balance: 115.0, status: 'PARTIALLY_PAID', payment_method: 'VISA', created_at: '2026-10-17T08:45:00Z' },
-    { id: 3, invoice_number: 'INV-2026-0003', order_id: 3, patient_name: 'Ibrahim Mahmoud', total_amount: 200.0, discount_amount: 0.0, net_amount: 200.0, paid_amount: 0.0, balance: 200.0, status: 'UNPAID', payment_method: 'CASH', created_at: '2026-10-17T09:15:00Z' },
-    { id: 4, invoice_number: 'INV-2026-0005', order_id: 5, patient_name: 'Fatma Ali', total_amount: 280.0, discount_amount: 28.0, net_amount: 252.0, paid_amount: 252.0, balance: 0.0, status: 'PAID', payment_method: 'CASH', created_at: '2026-10-17T08:50:00Z' },
-    { id: 5, invoice_number: 'INV-2026-0008', order_id: 8, patient_name: 'Khaled El-Sayed', total_amount: 290.0, discount_amount: 0.0, net_amount: 290.0, paid_amount: 290.0, balance: 0.0, status: 'PAID', payment_method: 'VISA', created_at: '2026-10-17T08:25:00Z' },
+    { id: 1, invoice_number: 'INV-2026-0001', order_id: 1, visit_id: 1, patient_id: '1', patient_name: 'Youssef Ibrahim', subtotal: 150.0, discount_type: 'NONE', discount_value: 0, net_total: 150.0, paid: 150.0, balance: 0.0, status: 'PAID', payment_method: 'CASH', created_at: Math.floor(Date.now() / 1000) - 86400 * 5 },
+    { id: 2, invoice_number: 'INV-2026-0002', order_id: 2, visit_id: 2, patient_id: '2', patient_name: 'Mariam Hassan', subtotal: 350.0, discount_type: 'PERCENTAGE', discount_value: 10, net_total: 315.0, paid: 200.0, balance: 115.0, status: 'PARTIALLY_PAID', payment_method: 'VISA', created_at: Math.floor(Date.now() / 1000) - 86400 * 4 },
+    { id: 3, invoice_number: 'INV-2026-0003', order_id: 3, visit_id: 3, patient_id: '3', patient_name: 'Ibrahim Mahmoud', subtotal: 200.0, discount_type: 'NONE', discount_value: 0, net_total: 200.0, paid: 0.0, balance: 200.0, status: 'UNPAID', payment_method: 'CASH', created_at: Math.floor(Date.now() / 1000) - 86400 * 3 },
+    { id: 4, invoice_number: 'INV-2026-0005', order_id: 5, visit_id: 5, patient_id: '5', patient_name: 'Fatma Ali', subtotal: 280.0, discount_type: 'PERCENTAGE', discount_value: 10, net_total: 252.0, paid: 252.0, balance: 0.0, status: 'PAID', payment_method: 'CASH', created_at: Math.floor(Date.now() / 1000) - 86400 * 2 },
+    { id: 5, invoice_number: 'INV-2026-0008', order_id: 8, visit_id: 8, patient_id: '8', patient_name: 'Khaled El-Sayed', subtotal: 290.0, discount_type: 'NONE', discount_value: 0, net_total: 290.0, paid: 290.0, balance: 0.0, status: 'PAID', payment_method: 'VISA', created_at: Math.floor(Date.now() / 1000) - 86400 * 1 },
   ],
   referralLabs: [
     { id: 1, name: 'Cairo Central Reference Laboratories', code: 'REF-CAIRO-01', contact: 'Dr. Mona Fikry', phone: '01551234567', email: 'referrals@cairo-ref-labs.com', status: 'ACTIVE' },
@@ -1017,7 +1017,19 @@ export const loadDemoDB = (): DemoDB => {
     return initial;
   }
   try {
-    return JSON.parse(raw);
+    const parsed = JSON.parse(raw);
+    if (parsed.invoices && Array.isArray(parsed.invoices)) {
+      parsed.invoices = parsed.invoices.map((inv: any) => ({
+        ...inv,
+        subtotal: Number(inv.subtotal ?? inv.total_amount ?? 150),
+        discount_type: inv.discount_type || 'NONE',
+        discount_value: Number(inv.discount_value ?? inv.discount_amount ?? 0),
+        net_total: Number(inv.net_total ?? inv.net_amount ?? 150),
+        paid: Number(inv.paid ?? inv.paid_amount ?? 0),
+        balance: Number(inv.balance ?? (Number(inv.net_total ?? 150) - Number(inv.paid ?? 0))),
+      }));
+    }
+    return parsed;
   } catch {
     const initial = getInitialDB();
     localStorage.setItem(STORAGE_KEY, JSON.stringify(initial));
@@ -1190,17 +1202,159 @@ export const handleDemoRequest = async (config: InternalAxiosRequestConfig): Pro
     });
   }
 
-  // --- 5. Patients CRUD ---
-  if (url.startsWith('/patients')) {
-    const matchId = url.match(/\/patients\/(\d+)/);
-    if (matchId) {
-      const pid = parseInt(matchId[1], 10);
-      const found = db.patients.find((p) => p.id === pid);
-      if (found) {
-        return res({ data: found, patient: found });
+  // --- 5. Patients CRUD & Sub-resources ---
+  // 5.1 Patient Longitudinal History
+  const historyMatch = url.match(/\/patients\/(\d+)\/history/);
+  if (historyMatch) {
+    const pid = parseInt(historyMatch[1], 10);
+    const patientOrders = db.orders.filter((o) => o.patient_id === pid);
+    const orderIds = new Set(patientOrders.map((o) => o.id));
+    const matchingResults = db.results.filter((r) => orderIds.has(r.order_id));
+
+    // Extract query parameters
+    let qTestDefId: string | null = null;
+    let qDateFrom: string | null = null;
+    let qDateTo: string | null = null;
+    try {
+      const urlObj = new URL(url, 'http://localhost');
+      qTestDefId = urlObj.searchParams.get('test_definition_id');
+      qDateFrom = urlObj.searchParams.get('date_from');
+      qDateTo = urlObj.searchParams.get('date_to');
+    } catch {
+      // Ignore URL parse error
+    }
+
+    const nowSec = Math.floor(Date.now() / 1000);
+    const timepoints = [
+      nowSec - 90 * 86400,
+      nowSec - 60 * 86400,
+      nowSec - 30 * 86400,
+      nowSec - 86400,
+    ];
+
+    let historyRecords: any[] = [];
+
+    if (matchingResults.length > 0) {
+      matchingResults.forEach((r) => {
+        const testDefId = r.test_definition_id || (r.test_parameter?.includes('Hemoglobin') ? 1 : 2);
+        const parsedVal = parseFloat(String(r.value).replace(/[^0-9.]/g, ''));
+        const baseNum = !isNaN(parsedVal) ? parsedVal : 10;
+        const isNumeric = !isNaN(parsedVal);
+
+        [-3, -2, -1, 0].forEach((step, stepIdx) => {
+          const tp = timepoints[stepIdx];
+          const variance = step === 0 ? 0 : step * 0.04 * baseNum;
+          const historicalVal = Math.round((baseNum + variance) * 10) / 10;
+
+          historyRecords.push({
+            id: r.id * 100 + stepIdx,
+            order_id: r.order_id,
+            sample_id: r.sample_id,
+            test_definition_id: testDefId,
+            test_parameter: r.test_parameter,
+            test_name: r.test_parameter,
+            value: isNumeric ? String(historicalVal) : String(r.value),
+            unit: r.unit || '',
+            reference_range: r.reference_range || '',
+            ref_low: r.ref_low,
+            ref_high: r.ref_high,
+            status: 'FINAL',
+            flag: r.flag || 'NORMAL',
+            released_date: tp,
+            measured_date: tp,
+          });
+        });
+      });
+    } else {
+      const defaultTests = [
+        { test_definition_id: 1, test_parameter: 'Hemoglobin (HGB)', value: 14.2, unit: 'g/dL', ref_low: 13.0, ref_high: 17.5, reference_range: '13.0 - 17.5' },
+        { test_definition_id: 1, test_parameter: 'WBC (Total Leucocytic Count)', value: 7.2, unit: '10^3/uL', ref_low: 4.0, ref_high: 10.0, reference_range: '4.0 - 10.0' },
+        { test_definition_id: 1, test_parameter: 'Platelets (PLT)', value: 255, unit: '10^3/uL', ref_low: 150, ref_high: 450, reference_range: '150 - 450' },
+        { test_definition_id: 4, test_parameter: 'Fasting Blood Glucose', value: 96, unit: 'mg/dL', ref_low: 70, ref_high: 99, reference_range: '70 - 99' },
+        { test_definition_id: 10, test_parameter: 'Serum Creatinine', value: 1.0, unit: 'mg/dL', ref_low: 0.7, ref_high: 1.3, reference_range: '0.7 - 1.3' },
+      ];
+
+      defaultTests.forEach((t, tIdx) => {
+        [-3, -2, -1, 0].forEach((step, stepIdx) => {
+          const tp = timepoints[stepIdx];
+          const variance = step === 0 ? 0 : step * 0.05 * t.value;
+          const val = Math.round((t.value + variance) * 10) / 10;
+          historyRecords.push({
+            id: pid * 1000 + tIdx * 10 + stepIdx,
+            order_id: pid,
+            sample_id: `SMP-HIST-${pid}`,
+            test_definition_id: t.test_definition_id,
+            test_parameter: t.test_parameter,
+            test_name: t.test_parameter,
+            value: String(val),
+            unit: t.unit,
+            reference_range: t.reference_range,
+            ref_low: t.ref_low,
+            ref_high: t.ref_high,
+            status: 'FINAL',
+            flag: 'NORMAL',
+            released_date: tp,
+            measured_date: tp,
+          });
+        });
+      });
+    }
+
+    if (qTestDefId && qTestDefId !== 'all') {
+      const defIdNum = parseInt(qTestDefId, 10);
+      if (!isNaN(defIdNum)) {
+        historyRecords = historyRecords.filter((h) => h.test_definition_id === defIdNum);
       }
     }
 
+    if (qDateFrom) {
+      const fromSec = Math.floor(new Date(qDateFrom).getTime() / 1000);
+      if (!isNaN(fromSec)) {
+        historyRecords = historyRecords.filter((h) => h.released_date >= fromSec);
+      }
+    }
+    if (qDateTo) {
+      const toSec = Math.floor(new Date(qDateTo).getTime() / 1000) + 86399;
+      if (!isNaN(toSec)) {
+        historyRecords = historyRecords.filter((h) => h.released_date <= toSec);
+      }
+    }
+
+    return res({ data: historyRecords, total: historyRecords.length });
+  }
+
+  // 5.2 Patient Consents
+  const consentsMatch = url.match(/\/patients\/(\d+)\/consents/);
+  if (consentsMatch) {
+    if (method === 'get') {
+      return res({ data: [] });
+    }
+    if (method === 'post') {
+      const body = typeof config.data === 'string' ? JSON.parse(config.data) : config.data;
+      return res({ data: { id: 1, ...body, status: 'GRANTED', created_at: new Date().toISOString() } }, 201);
+    }
+  }
+
+  // 5.3 Single Patient by ID
+  const singlePatientMatch = url.match(/\/patients\/(\d+)(\?.*)?$/);
+  if (singlePatientMatch) {
+    const pid = parseInt(singlePatientMatch[1], 10);
+    const found = db.patients.find((p) => p.id === pid);
+    if (found) {
+      const formattedPatient = {
+        ...found,
+        patient_id: found.mrn || `MRN-2026-${String(found.id).padStart(4, '0')}`,
+        sex: found.gender || 'M',
+        name_en: found.name_en || `${found.first_name || ''} ${found.last_name || ''}`.trim() || 'Patient',
+        name_ar: found.name_ar || found.name_en,
+      };
+      return res({ data: formattedPatient, patient: formattedPatient });
+    }
+    return res({ message: 'Patient not found' }, 404);
+  }
+
+  // 5.4 Patients CRUD List & Creation
+  if (url.startsWith('/patients')) {
     if (method === 'get') {
       return res({ data: db.patients, total: db.patients.length, patients: db.patients });
     }
@@ -1341,6 +1495,21 @@ export const handleDemoRequest = async (config: InternalAxiosRequestConfig): Pro
 
   if (url.includes('/clinical/templates')) {
     return res({ status: 'success', data: db.templates });
+  }
+
+  // --- 8.1 Order Payments ---
+  const paymentMatch = url.match(/\/orders\/([^/]+)\/payments/);
+  if (paymentMatch && method === 'post') {
+    const body = typeof config.data === 'string' ? JSON.parse(config.data) : config.data;
+    return res({
+      status: 'success',
+      data: {
+        id: Math.floor(1000 + Math.random() * 9000),
+        amount: body.amount || 0,
+        method: body.method || 'CASH',
+        created_at: Math.floor(Date.now() / 1000),
+      },
+    }, 201);
   }
 
   // --- 9. Orders CRUD ---

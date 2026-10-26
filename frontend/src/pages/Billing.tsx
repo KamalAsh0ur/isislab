@@ -80,7 +80,25 @@ export default function Billing() {
         status: statusFilter === 'ALL' ? undefined : statusFilter,
         query: searchQuery ? searchQuery.trim() : undefined,
       });
-      setInvoices(res.data || []);
+      const rawInvoices = Array.isArray(res.data) ? res.data : (res.data as any)?.data || [];
+      const normalized: Invoice[] = rawInvoices.map((inv: any) => {
+        const subtotal = Number(inv.subtotal ?? inv.total_amount ?? 0);
+        const discountVal = Number(inv.discount_value ?? inv.discount_amount ?? 0);
+        const netTotal = Number(inv.net_total ?? inv.net_amount ?? (subtotal - discountVal));
+        const paid = Number(inv.paid ?? inv.paid_amount ?? 0);
+        const balance = Number(inv.balance ?? (netTotal - paid));
+        return {
+          ...inv,
+          subtotal: isNaN(subtotal) ? 0 : subtotal,
+          discount_type: inv.discount_type || 'NONE',
+          discount_value: isNaN(discountVal) ? 0 : discountVal,
+          net_total: isNaN(netTotal) ? 0 : netTotal,
+          paid: isNaN(paid) ? 0 : paid,
+          balance: isNaN(balance) ? 0 : balance,
+          patient_name: inv.patient_name || (inv.patient ? `${inv.patient.first_name || ''} ${inv.patient.last_name || ''}`.trim() : 'Unknown Patient'),
+        };
+      });
+      setInvoices(normalized);
     } catch (err: unknown) {
       console.error('Failed to load invoices:', err);
       toast.error(t('billing.fetchFailed') || 'Failed to load invoices');
@@ -203,7 +221,7 @@ export default function Billing() {
   const handleOpenPaymentModal = (invoice: Invoice) => {
     setActiveInvoice(invoice);
     setPaymentForm({
-      amount: invoice.balance > 0 ? invoice.balance.toFixed(2) : '0.00',
+      amount: (invoice.balance ?? 0) > 0 ? (invoice.balance ?? 0).toFixed(2) : '0.00',
       method: 'CASH',
       reference: '',
       receivedBy: '',
@@ -594,8 +612,8 @@ export default function Billing() {
 
                         {/* Net Total */}
                         <td className="px-5 py-4 whitespace-nowrap text-end font-semibold text-slate-900">
-                          {inv.net_total.toFixed(2)} {t('common.egp')}
-                          {inv.discount_value > 0 && (
+                          {(inv.net_total ?? 0).toFixed(2)} {t('common.egp')}
+                          {(inv.discount_value ?? 0) > 0 && (
                             <div className="text-[10px] text-emerald-600 font-medium">
                               ({inv.discount_type === 'PERCENTAGE' ? `${inv.discount_value}% ${t('billing.off')}` : `-${inv.discount_value} ${t('common.egp')}`})
                             </div>
@@ -604,17 +622,17 @@ export default function Billing() {
 
                         {/* Paid */}
                         <td className="px-5 py-4 whitespace-nowrap text-end text-emerald-700 font-medium">
-                          {inv.paid.toFixed(2)} {t('common.egp')}
+                          {(inv.paid ?? 0).toFixed(2)} {t('common.egp')}
                         </td>
 
                         {/* Balance Due */}
                         <td className="px-5 py-4 whitespace-nowrap text-end">
                           <span
                             className={`font-bold ${
-                              inv.balance > 0 ? 'text-amber-700 font-mono' : 'text-slate-400'
+                              (inv.balance ?? 0) > 0 ? 'text-amber-700 font-mono' : 'text-slate-400'
                             }`}
                           >
-                            {inv.balance.toFixed(2)} {t('common.egp')}
+                            {(inv.balance ?? 0).toFixed(2)} {t('common.egp')}
                           </span>
                         </td>
 
@@ -877,15 +895,15 @@ export default function Billing() {
                 </div>
                 <div className="flex justify-between">
                   <span className="text-slate-500">{t('billing.summaryNetTotal')}</span>
-                  <span className="font-medium text-slate-800">{activeInvoice.net_total.toFixed(2)} {t('common.egp')}</span>
+                  <span className="font-medium text-slate-800">{(activeInvoice.net_total ?? 0).toFixed(2)} {t('common.egp')}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-slate-500">{t('billing.summaryPreviouslyPaid')}</span>
-                  <span className="font-medium text-emerald-700">{activeInvoice.paid.toFixed(2)} {t('common.egp')}</span>
+                  <span className="font-medium text-emerald-700">{(activeInvoice.paid ?? 0).toFixed(2)} {t('common.egp')}</span>
                 </div>
                 <div className="flex justify-between pt-1 border-t border-slate-200 font-bold">
                   <span className="text-amber-800">{t('billing.summaryRemainingBalance')}</span>
-                  <span className="text-amber-800">{activeInvoice.balance.toFixed(2)} {t('common.egp')}</span>
+                  <span className="text-amber-800">{(activeInvoice.balance ?? 0).toFixed(2)} {t('common.egp')}</span>
                 </div>
               </div>
 
@@ -895,10 +913,10 @@ export default function Billing() {
                     <label className="text-xs font-semibold text-slate-700">{t('billing.fieldPaymentAmount')} *</label>
                     <button
                       type="button"
-                      onClick={() => setPaymentForm({ ...paymentForm, amount: activeInvoice.balance.toFixed(2) })}
+                      onClick={() => setPaymentForm({ ...paymentForm, amount: (activeInvoice.balance ?? 0).toFixed(2) })}
                       className="text-[11px] text-teal-700 font-semibold hover:underline"
                     >
-                      {t('billing.btnPayFull')} ({activeInvoice.balance.toFixed(2)} {t('common.egp')})
+                      {t('billing.btnPayFull')} ({(activeInvoice.balance ?? 0).toFixed(2)} {t('common.egp')})
                     </button>
                   </div>
                   <input
@@ -1019,19 +1037,19 @@ export default function Billing() {
                 <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 text-center">
                   <span className="text-[11px] text-slate-500 uppercase font-semibold">{t('billing.detailsNetBilled')}</span>
                   <div className="text-base font-bold text-slate-900 mt-0.5">
-                    {activeInvoice.net_total.toFixed(2)} {t('common.egp')}
+                    {(activeInvoice.net_total ?? 0).toFixed(2)} {t('common.egp')}
                   </div>
                 </div>
                 <div className="bg-emerald-50 p-3 rounded-xl border border-emerald-200 text-center">
                   <span className="text-[11px] text-emerald-700 uppercase font-semibold">{t('billing.detailsAmountPaid')}</span>
                   <div className="text-base font-bold text-emerald-800 mt-0.5">
-                    {activeInvoice.paid.toFixed(2)} {t('common.egp')}
+                    {(activeInvoice.paid ?? 0).toFixed(2)} {t('common.egp')}
                   </div>
                 </div>
                 <div className="bg-amber-50 p-3 rounded-xl border border-amber-200 text-center">
                   <span className="text-[11px] text-amber-700 uppercase font-semibold">{t('billing.detailsBalanceDue')}</span>
                   <div className="text-base font-bold text-amber-800 mt-0.5">
-                    {activeInvoice.balance.toFixed(2)} {t('common.egp')}
+                    {(activeInvoice.balance ?? 0).toFixed(2)} {t('common.egp')}
                   </div>
                 </div>
               </div>
@@ -1091,7 +1109,7 @@ export default function Billing() {
                           </div>
                         </div>
                         <div className="font-bold text-emerald-700 text-sm">
-                          +{p.amount.toFixed(2)} {t('common.egp')}
+                          +{((p.amount ?? 0)).toFixed(2)} {t('common.egp')}
                         </div>
                       </div>
                     ))}
