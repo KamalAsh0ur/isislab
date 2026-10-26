@@ -3,7 +3,7 @@
 **Current version:** v1.1.0 (2026-10-17)
 **Owner & Developer:** [ISIS Lab maintainers](https://github.com/KamalAsh0ur/isislab) — Kamal Ashour ([removed])
 **Branch:** main
-**Test Suite:** 278 C++ unit/integration tests passing · 127 Vitest tests passing (100% clean)
+**Test Suite:** 294 C++ unit/integration tests passing · 133 Vitest tests passing (100% clean)
 
 ---
 

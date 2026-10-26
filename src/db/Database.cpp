@@ -1430,7 +1430,9 @@ const std::vector<Database::Migration> &Database::getMigrations() {
        "INSERT OR IGNORE INTO b2b_clients (id, client_code, name_ar, name_en, client_type, contact_person, phone, default_discount_pct, default_commission_pct, payment_terms, created_at, updated_at) "
        "VALUES (3, 'DOC-003', 'د. أحمد منصور (استشاري باطنة وسكر)', 'Dr. Ahmed Mansour (Internal Med)', 'DOCTOR', 'Dr. Ahmed Mansour', '01234567890', 0.0, 15.0, 'MONTHLY', 1700000000, 1700000000);\n"
        "INSERT OR IGNORE INTO b2b_clients (id, client_code, name_ar, name_en, client_type, contact_person, phone, default_discount_pct, default_commission_pct, payment_terms, created_at, updated_at) "
-       "VALUES (4, 'LAB-004', 'معمل الشروق الشريك (Outsource)', 'Al-Shorouk Lab Partner', 'LAB_PARTNER', 'Chem. Tarek Adel', '01512345678', 0.0, 0.0, 'WEEKLY', 1700000000, 1700000000);"}
+       "VALUES (4, 'LAB-004', 'معمل الشروق الشريك (Outsource)', 'Al-Shorouk Lab Partner', 'LAB_PARTNER', 'Chem. Tarek Adel', '01512345678', 0.0, 0.0, 'WEEKLY', 1700000000, 1700000000);"},
+      {35, "Add price snapshot to order_items for immutable order test pricing",
+       "ALTER TABLE order_items ADD COLUMN price REAL DEFAULT 0.0;"}
   };
   return migrations;
 }
@@ -3623,6 +3625,16 @@ bool Database::createOrder(const core::Order &order, const std::string &actor) {
   }
 
   core::Order orderCopy = order;
+  if (orderCopy.getPrice() <= 0.0 && orderCopy.getTestDefinitionId() > 0) {
+    sqlite3_stmt *tdStmt = nullptr;
+    if (sqlite3_prepare_v2(db_, "SELECT COALESCE(price, 0.0) FROM test_definitions WHERE id = ? LIMIT 1;", -1, &tdStmt, nullptr) == SQLITE_OK) {
+      sqlite3_bind_int(tdStmt, 1, orderCopy.getTestDefinitionId());
+      if (sqlite3_step(tdStmt) == SQLITE_ROW) {
+        orderCopy.setPrice(sqlite3_column_double(tdStmt, 0));
+      }
+      sqlite3_finalize(tdStmt);
+    }
+  }
   orderCopy.calculateNetPrice();
 
   const char *insertSQL = R"(
@@ -3672,6 +3684,21 @@ bool Database::createOrder(const core::Order &order, const std::string &actor) {
         setError("Fehler beim Einfügen des Auftrags: " +
              std::string(_rbErr));}
     return false;
+  }
+
+  sqlite3_int64 orderRowId = sqlite3_last_insert_rowid(db_);
+
+  // Persist order item with snapshot price
+  if (orderCopy.getTestDefinitionId() > 0) {
+    sqlite3_stmt *oiStmt = nullptr;
+    const char *oiSql = "INSERT INTO order_items (order_id, test_definition_id, status, price) VALUES (?, ?, 'PENDING', ?);";
+    if (sqlite3_prepare_v2(db_, oiSql, -1, &oiStmt, nullptr) == SQLITE_OK) {
+      sqlite3_bind_int64(oiStmt, 1, orderRowId);
+      sqlite3_bind_int(oiStmt, 2, orderCopy.getTestDefinitionId());
+      sqlite3_bind_double(oiStmt, 3, orderCopy.getPrice());
+      sqlite3_step(oiStmt);
+      sqlite3_finalize(oiStmt);
+    }
   }
 
   // Auto-record B2B institutional transaction in ledger if B2B client selected
@@ -3748,13 +3775,55 @@ bool Database::createOrder(const core::Order &order, const std::string &actor) {
       sqlite3_finalize(vStmt);
     }
   }
-  if (visitId > 0 && orderCopy.getNetPrice() > 0.0) {
+  if (visitId <= 0) {
+    int patientId = orderCopy.getPatientId();
+    if (patientId <= 0) {
+      sqlite3_stmt *pStmt = nullptr;
+      if (sqlite3_prepare_v2(db_, "SELECT patient_id FROM samples WHERE sample_id = ? LIMIT 1;", -1, &pStmt, nullptr) == SQLITE_OK) {
+        sqlite3_bind_text(pStmt, 1, orderCopy.getSampleId().c_str(), -1, SQLITE_TRANSIENT);
+        if (sqlite3_step(pStmt) == SQLITE_ROW) {
+          patientId = sqlite3_column_int(pStmt, 0);
+        }
+        sqlite3_finalize(pStmt);
+      }
+    }
+    if (patientId > 0) {
+      sqlite3_stmt *vpStmt = nullptr;
+      if (sqlite3_prepare_v2(db_, "SELECT id FROM visits WHERE patient_id = ? ORDER BY id DESC LIMIT 1;", -1, &vpStmt, nullptr) == SQLITE_OK) {
+        sqlite3_bind_int(vpStmt, 1, patientId);
+        if (sqlite3_step(vpStmt) == SQLITE_ROW) {
+          visitId = sqlite3_column_int(vpStmt, 0);
+        }
+        sqlite3_finalize(vpStmt);
+      }
+    }
+    if (visitId <= 0) {
+      sqlite3_stmt *cStmt = nullptr;
+      const char *cSql = "INSERT INTO visits (visit_id, patient_id, visit_date, physician, notes, created_at, updated_at) "
+                         "VALUES (?, ?, ?, ?, 'Outpatient Visit', ?, ?);";
+      if (sqlite3_prepare_v2(db_, cSql, -1, &cStmt, nullptr) == SQLITE_OK) {
+        std::string vCode = "VIS-" + orderCopy.getOrderId();
+        sqlite3_bind_text(cStmt, 1, vCode.c_str(), -1, SQLITE_TRANSIENT);
+        sqlite3_bind_int(cStmt, 2, patientId > 0 ? patientId : 1);
+        int64_t nowTs = std::time(nullptr);
+        sqlite3_bind_int64(cStmt, 3, nowTs);
+        sqlite3_bind_text(cStmt, 4, orderCopy.getRequestedBy().c_str(), -1, SQLITE_TRANSIENT);
+        sqlite3_bind_int64(cStmt, 5, nowTs);
+        sqlite3_bind_int64(cStmt, 6, nowTs);
+        if (sqlite3_step(cStmt) == SQLITE_DONE) {
+          visitId = static_cast<int>(sqlite3_last_insert_rowid(db_));
+        }
+        sqlite3_finalize(cStmt);
+      }
+    }
+  }
+  if (visitId > 0) {
     const std::string invNumber = "INV-" + orderCopy.getOrderId();
     sqlite3_stmt *invStmt = nullptr;
     const char *invSql =
         "INSERT OR IGNORE INTO invoices (invoice_number, visit_id, subtotal, discount_type, "
         "discount_value, net_total, paid, balance, status, created_at) "
-        "VALUES (?, ?, ?, ?, ?, ?, 0.0, ?, 'UNPAID', ?);";
+        "VALUES (?, ?, ?, ?, ?, ?, 0.0, ?, ?, ?);";
     if (sqlite3_prepare_v2(db_, invSql, -1, &invStmt, nullptr) == SQLITE_OK) {
       sqlite3_bind_text(invStmt, 1, invNumber.c_str(), -1, SQLITE_TRANSIENT);
       sqlite3_bind_int(invStmt, 2, visitId);
@@ -3763,7 +3832,9 @@ bool Database::createOrder(const core::Order &order, const std::string &actor) {
       sqlite3_bind_double(invStmt, 5, orderCopy.getDiscountValue());
       sqlite3_bind_double(invStmt, 6, orderCopy.getNetPrice());
       sqlite3_bind_double(invStmt, 7, orderCopy.getNetPrice());
-      sqlite3_bind_int64(invStmt, 8, static_cast<int64_t>(std::time(nullptr)));
+      std::string invStatus = orderCopy.getNetPrice() > 0.0 ? "UNPAID" : "PAID";
+      sqlite3_bind_text(invStmt, 8, invStatus.c_str(), -1, SQLITE_TRANSIENT);
+      sqlite3_bind_int64(invStmt, 9, static_cast<int64_t>(std::time(nullptr)));
       sqlite3_step(invStmt);
       sqlite3_finalize(invStmt);
     }
@@ -9894,8 +9965,8 @@ bool Database::createTestDefinition(const core::TestDefinition &testDef,
   sqlite3_stmt *stmt = nullptr;
   const char *sql =
       "INSERT INTO test_definitions (test_code, name_ar, name_en, unit, department, "
-      "turnaround_time_mins, is_active) "
-      "VALUES (?, ?, ?, ?, ?, ?, ?);";
+      "turnaround_time_mins, is_active, price, result_type, specimen_type, container, method, decimal_precision, formula, report_template) "
+      "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);";
 
   if (sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr) != SQLITE_OK) {
     lastError_ = sqlite3_errmsg(db_);
@@ -9909,6 +9980,14 @@ bool Database::createTestDefinition(const core::TestDefinition &testDef,
   sqlite3_bind_text(stmt, 5, testDef.getDepartment().c_str(), -1, SQLITE_TRANSIENT);
   sqlite3_bind_int(stmt, 6, testDef.getTurnaroundTimeMins());
   sqlite3_bind_int(stmt, 7, testDef.isActive() ? 1 : 0);
+  sqlite3_bind_double(stmt, 8, testDef.getPrice());
+  sqlite3_bind_text(stmt, 9, testDef.getResultType().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 10, testDef.getSpecimenType().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 11, testDef.getContainer().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 12, testDef.getMethod().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_int(stmt, 13, testDef.getDecimalPrecision());
+  sqlite3_bind_text(stmt, 14, testDef.getFormula().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 15, testDef.getReportTemplate().c_str(), -1, SQLITE_TRANSIENT);
 
   sqlite3_exec(db_, "BEGIN IMMEDIATE TRANSACTION;", nullptr, nullptr, nullptr);
   
@@ -9940,8 +10019,13 @@ bool Database::createTestDefinition(const core::TestDefinition &testDef,
     }
   }
 
-  /* logAudit(db_, "CREATE", "TestDefinition", testDef.getTestCode(),
-           "Created test definition: " + testDef.getNameEn(), normalizeActor(actor)); */
+  if (!actor.empty()) {
+    logAudit(core::AuditEntry{core::AuditEntry::ActionType::CREATE,
+                              core::AuditEntry::EntityType::TEST_DEFINITION,
+                              testDef.getTestCode(), actor,
+                              "Created test definition: " + testDef.getNameEn() +
+                              " price=" + std::to_string(testDef.getPrice())});
+  }
 
   sqlite3_exec(db_, "COMMIT;", nullptr, nullptr, nullptr);
   return true;
@@ -9953,7 +10037,9 @@ std::unique_ptr<core::TestDefinition> Database::getTestDefinition(int id) {
     return nullptr;
 
   sqlite3_stmt *stmt = nullptr;
-  const char *sql = "SELECT id, test_code, name_ar, name_en, unit, department, turnaround_time_mins, is_active FROM test_definitions WHERE id = ?;";
+  const char *sql = "SELECT id, test_code, name_ar, name_en, unit, department, turnaround_time_mins, is_active, "
+                    "COALESCE(price, 0.0), result_type, specimen_type, container, method, decimal_precision, formula, report_template "
+                    "FROM test_definitions WHERE id = ?;";
 
   if (sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr) != SQLITE_OK) {
     lastError_ = sqlite3_errmsg(db_);
@@ -9973,6 +10059,14 @@ std::unique_ptr<core::TestDefinition> Database::getTestDefinition(int id) {
     if (sqlite3_column_text(stmt, 5)) def->setDepartment(reinterpret_cast<const char *>(sqlite3_column_text(stmt, 5)));
     def->setTurnaroundTimeMins(sqlite3_column_int(stmt, 6));
     def->setActive(sqlite3_column_int(stmt, 7) != 0);
+    def->setPrice(sqlite3_column_double(stmt, 8));
+    if (sqlite3_column_text(stmt, 9)) def->setResultType(reinterpret_cast<const char *>(sqlite3_column_text(stmt, 9)));
+    if (sqlite3_column_text(stmt, 10)) def->setSpecimenType(reinterpret_cast<const char *>(sqlite3_column_text(stmt, 10)));
+    if (sqlite3_column_text(stmt, 11)) def->setContainer(reinterpret_cast<const char *>(sqlite3_column_text(stmt, 11)));
+    if (sqlite3_column_text(stmt, 12)) def->setMethod(reinterpret_cast<const char *>(sqlite3_column_text(stmt, 12)));
+    def->setDecimalPrecision(sqlite3_column_int(stmt, 13));
+    if (sqlite3_column_text(stmt, 14)) def->setFormula(reinterpret_cast<const char *>(sqlite3_column_text(stmt, 14)));
+    if (sqlite3_column_text(stmt, 15)) def->setReportTemplate(reinterpret_cast<const char *>(sqlite3_column_text(stmt, 15)));
   }
   sqlite3_finalize(stmt);
   
@@ -10036,7 +10130,8 @@ bool Database::updateTestDefinition(const core::TestDefinition &testDef, const s
   sqlite3_stmt *stmt = nullptr;
   const char *sql =
       "UPDATE test_definitions SET test_code = ?, name_ar = ?, name_en = ?, unit = ?, department = ?, "
-      "turnaround_time_mins = ?, is_active = ? WHERE id = ?;";
+      "turnaround_time_mins = ?, is_active = ?, price = ?, result_type = ?, specimen_type = ?, "
+      "container = ?, method = ?, decimal_precision = ?, formula = ?, report_template = ? WHERE id = ?;";
 
   if (sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr) != SQLITE_OK) {
     lastError_ = sqlite3_errmsg(db_);
@@ -10050,7 +10145,15 @@ bool Database::updateTestDefinition(const core::TestDefinition &testDef, const s
   sqlite3_bind_text(stmt, 5, testDef.getDepartment().c_str(), -1, SQLITE_TRANSIENT);
   sqlite3_bind_int(stmt, 6, testDef.getTurnaroundTimeMins());
   sqlite3_bind_int(stmt, 7, testDef.isActive() ? 1 : 0);
-  sqlite3_bind_int(stmt, 8, testDef.getId());
+  sqlite3_bind_double(stmt, 8, testDef.getPrice());
+  sqlite3_bind_text(stmt, 9, testDef.getResultType().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 10, testDef.getSpecimenType().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 11, testDef.getContainer().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 12, testDef.getMethod().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_int(stmt, 13, testDef.getDecimalPrecision());
+  sqlite3_bind_text(stmt, 14, testDef.getFormula().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(stmt, 15, testDef.getReportTemplate().c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_int(stmt, 16, testDef.getId());
 
   sqlite3_exec(db_, "BEGIN IMMEDIATE TRANSACTION;", nullptr, nullptr, nullptr);
   
@@ -10087,8 +10190,13 @@ bool Database::updateTestDefinition(const core::TestDefinition &testDef, const s
     }
   }
 
-  /* logAudit(db_, "UPDATE", "TestDefinition", testDef.getTestCode(),
-           "Updated test definition: " + testDef.getNameEn(), normalizeActor(actor)); */
+  if (!actor.empty()) {
+    logAudit(core::AuditEntry{core::AuditEntry::ActionType::UPDATE,
+                              core::AuditEntry::EntityType::TEST_DEFINITION,
+                              testDef.getTestCode(), actor,
+                              "Updated test definition: " + testDef.getNameEn() +
+                              " price=" + std::to_string(testDef.getPrice())});
+  }
 
   sqlite3_exec(db_, "COMMIT;", nullptr, nullptr, nullptr);
   return true;
@@ -10371,6 +10479,62 @@ std::unique_ptr<core::Invoice> Database::getInvoice(int id) {
   
   if (inv) {
     auto payments = getPaymentsByInvoice(id);
+    double totalPaid = 0.0;
+    for (const auto &p : payments) {
+      totalPaid += p->getAmount();
+    }
+    inv->setPaid(totalPaid);
+    inv->calculateTotals();
+  }
+
+  return inv;
+}
+
+std::unique_ptr<core::Invoice> Database::getInvoiceByNumber(const std::string &invoiceNumber) {
+  std::lock_guard<std::recursive_mutex> _dbLock(dbMutex_);
+  if (!isOpen_ || db_ == nullptr) return nullptr;
+
+  sqlite3_stmt *stmt = nullptr;
+  const char *sql =
+      "SELECT i.id, i.invoice_number, i.visit_id, i.subtotal, i.discount_type, "
+      "i.discount_value, i.net_total, i.paid, i.balance, i.status, i.created_at, "
+      "COALESCE(p.patient_id, ''), "
+      "COALESCE(NULLIF(p.name_en, ''), p.name_ar, '') "
+      "FROM invoices i "
+      "LEFT JOIN visits v ON i.visit_id = v.id "
+      "LEFT JOIN patients p ON v.patient_id = p.id "
+      "WHERE i.invoice_number = ? LIMIT 1;";
+
+  if (sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr) != SQLITE_OK) {
+    lastError_ = sqlite3_errmsg(db_);
+    return nullptr;
+  }
+
+  sqlite3_bind_text(stmt, 1, invoiceNumber.c_str(), -1, SQLITE_TRANSIENT);
+
+  std::unique_ptr<core::Invoice> inv = nullptr;
+  if (sqlite3_step(stmt) == SQLITE_ROW) {
+    inv = std::make_unique<core::Invoice>();
+    inv->setId(sqlite3_column_int(stmt, 0));
+    const auto *num = sqlite3_column_text(stmt, 1);
+    if (num) inv->setInvoiceNumber(reinterpret_cast<const char *>(num));
+    inv->setVisitId(sqlite3_column_int(stmt, 2));
+    inv->setSubtotal(sqlite3_column_double(stmt, 3));
+    const auto *discType = sqlite3_column_text(stmt, 4);
+    if (discType) inv->setDiscountType(core::Invoice::stringToDiscountType(reinterpret_cast<const char *>(discType)));
+    inv->setDiscountValue(sqlite3_column_double(stmt, 5));
+    const auto *statusStr = sqlite3_column_text(stmt, 9);
+    if (statusStr) inv->setStatus(core::Invoice::stringToStatus(reinterpret_cast<const char *>(statusStr)));
+    inv->setCreatedAt(static_cast<std::time_t>(sqlite3_column_int64(stmt, 10)));
+    const auto *patId = sqlite3_column_text(stmt, 11);
+    if (patId) inv->setPatientId(reinterpret_cast<const char *>(patId));
+    const auto *patName = sqlite3_column_text(stmt, 12);
+    if (patName) inv->setPatientName(reinterpret_cast<const char *>(patName));
+  }
+  sqlite3_finalize(stmt);
+
+  if (inv) {
+    auto payments = getPaymentsByInvoice(inv->getId());
     double totalPaid = 0.0;
     for (const auto &p : payments) {
       totalPaid += p->getAmount();

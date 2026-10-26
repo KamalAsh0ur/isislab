@@ -9,21 +9,28 @@ import {
   MessageSquare,
   Phone,
   Sparkles,
-  Building,
-  RefreshCw,
   ExternalLink,
   Lock,
-  Award
+  Globe,
+  Database,
+  Printer,
+  Activity,
+  Share2,
+  Sun,
+  Moon,
+  ClipboardPaste
 } from 'lucide-react';
 import { getLicenseInfo, activateLicense, type LicenseData } from '../../services/system';
 import { useLocale } from '../../context/LocaleContext';
+import { useTheme } from '../../context/ThemeContext';
 
 interface ActivationGateProps {
   children: React.ReactNode;
 }
 
 export const ActivationGate: React.FC<ActivationGateProps> = ({ children }) => {
-  const { locale } = useLocale();
+  const { locale, switchLocale } = useLocale();
+  const { isDarkMode, toggleDarkMode } = useTheme();
   const isAr = locale === 'ar';
 
   const [license, setLicense] = useState<LicenseData | null>(null);
@@ -60,6 +67,7 @@ export const ActivationGate: React.FC<ActivationGateProps> = ({ children }) => {
           : 'No valid license found. Workstation activation is required to continue.',
         is_valid: false,
         perpetual: true,
+        hwid: 'ISIS-HWID-STANDALONE',
         developer: {
           name: 'Kamal Ashour',
           company: 'ISIS Lab maintainers',
@@ -119,7 +127,6 @@ export const ActivationGate: React.FC<ActivationGateProps> = ({ children }) => {
       );
       setLicense(res.license);
       setTimeout(() => {
-        // Trigger a fresh state update
         fetchLicense();
       }, 1200);
     } catch (err: unknown) {
@@ -138,12 +145,12 @@ export const ActivationGate: React.FC<ActivationGateProps> = ({ children }) => {
   // If loading license status initially
   if (loading) {
     return (
-      <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center p-6 text-white">
+      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col items-center justify-center p-6 text-slate-800 dark:text-white font-sans">
         <div className="relative flex items-center justify-center mb-6">
-          <div className="w-16 h-16 border-4 border-teal-500/20 border-t-teal-500 rounded-full animate-spin" />
-          <Lock className="w-6 h-6 text-teal-400 absolute" />
+          <div className="w-16 h-16 border-4 border-blue-500/20 border-t-blue-600 rounded-full animate-spin" />
+          <Lock className="w-6 h-6 text-blue-600 absolute" />
         </div>
-        <p className="text-slate-400 text-sm tracking-wide animate-pulse">
+        <p className="text-slate-500 dark:text-slate-400 text-sm tracking-wide animate-pulse">
           {isAr ? 'جاري التحقق من أمان وترخيص النظام...' : 'Verifying workstation cryptographic license...'}
         </p>
       </div>
@@ -167,237 +174,380 @@ export const ActivationGate: React.FC<ActivationGateProps> = ({ children }) => {
   return (
     <div
       dir={isAr ? 'rtl' : 'ltr'}
-      className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-teal-950 flex flex-col items-center justify-center p-4 sm:p-6 text-slate-100 font-sans selection:bg-teal-500 selection:text-white"
+      className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans selection:bg-blue-600 selection:text-white relative overflow-x-hidden flex flex-col justify-between transition-colors duration-200"
     >
-      {/* Background radial glow */}
-      <div className="fixed inset-0 overflow-hidden pointer-events-none">
-        <div className="absolute -top-40 -left-40 w-96 h-96 bg-teal-500/10 rounded-full blur-3xl" />
-        <div className="absolute -bottom-40 -right-40 w-96 h-96 bg-cyan-500/10 rounded-full blur-3xl" />
+      {/* Background Subtle Gradient Accents */}
+      <div className="fixed inset-0 overflow-hidden pointer-events-none z-0">
+        <div className="absolute -top-32 -left-32 w-[34rem] h-[34rem] bg-blue-100/60 dark:bg-blue-600/10 rounded-full blur-[110px]" />
+        <div className="absolute top-1/3 -right-32 w-[30rem] h-[30rem] bg-indigo-100/60 dark:bg-teal-500/10 rounded-full blur-[120px]" />
       </div>
 
-      <div className="relative w-full max-w-3xl bg-slate-900/90 border border-slate-800/80 backdrop-blur-2xl rounded-2xl shadow-2xl overflow-hidden z-10 transition-all duration-300">
-        {/* Top Header Banner */}
-        <div className="px-6 py-6 border-b border-slate-800/80 bg-gradient-to-r from-slate-900 via-teal-950/40 to-slate-900 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <div className="w-13 h-13 rounded-xl bg-gradient-to-br from-teal-500 to-cyan-600 flex items-center justify-center shadow-lg shadow-teal-500/20 text-white font-black text-xl">
-              ISIS
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-xl font-bold text-white tracking-tight">
-                  ISIS Lab <span className="text-teal-400 font-normal text-sm">LIMS</span>
-                </h1>
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-500/10 text-amber-400 border border-amber-500/20">
-                  <ShieldAlert className="w-3 h-3 animate-pulse" />
-                  {isAr ? 'تفعيل النظام مطلوب' : 'Activation Required'}
-                </span>
-              </div>
-              <p className="text-xs text-slate-400 mt-0.5">
-                ISO 15189:2022 Compliant Laboratory Information Management System
-              </p>
-            </div>
+      {/* Top Header Bar */}
+      <header className="relative z-10 w-full px-4 sm:px-8 py-3.5 border-b border-slate-200 dark:border-slate-800 bg-white/90 dark:bg-slate-900/80 backdrop-blur-md flex items-center justify-between shadow-2xs">
+        <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 text-emerald-700 dark:text-emerald-400 text-xs font-semibold">
+            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+            <span className="font-mono text-[11px] tracking-wide">ISO 15189:2022</span>
+            <span className="text-emerald-300 dark:text-emerald-500/50">|</span>
+            <span>{isAr ? 'نظام طبي معتمد' : 'Clinical Assurance'}</span>
           </div>
-
-          <div className="flex items-center gap-2 text-xs text-slate-400 sm:text-right">
-            <Award className="w-4 h-4 text-teal-400 shrink-0" />
-            <div>
-              <span className="block font-medium text-slate-200">ISIS Lab maintainers</span>
-              <span className="text-[11px] text-slate-400">Kamal Ashour ([removed])</span>
-            </div>
-          </div>
+          <span className="hidden md:inline-block text-xs text-slate-500 dark:text-slate-400">
+            {isAr ? 'محطة تشخيصية غير متصلة بالسحاب (100% Offline Workstation)' : 'Offline Local Workstation Architecture'}
+          </span>
         </div>
 
-        {/* Content Body */}
-        <div className="p-6 sm:p-8 space-y-6">
-          {/* Explanation Banner */}
-          <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-start gap-3 text-amber-200 text-sm">
-            <ShieldAlert className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
-            <div>
-              <p className="font-semibold text-amber-300">
-                {isAr
-                  ? 'هذه النسخة غير مفعلة على هذا الجهاز'
-                  : 'This workstation is currently not activated'}
+        <div className="flex items-center gap-2 sm:gap-3">
+          {/* Dark / Light Mode Switcher */}
+          <button
+            type="button"
+            onClick={toggleDarkMode}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition-colors shadow-2xs"
+            title={isDarkMode ? 'Switch to Light Mode' : 'التحويل للوضع الليلي'}
+            aria-label="Toggle Dark Mode"
+          >
+            {isDarkMode ? (
+              <>
+                <Sun className="w-3.5 h-3.5 text-amber-400" />
+                <span className="hidden sm:inline">Light</span>
+              </>
+            ) : (
+              <>
+                <Moon className="w-3.5 h-3.5 text-indigo-600" />
+                <span className="hidden sm:inline">Dark</span>
+              </>
+            )}
+          </button>
+
+          {/* Language Switcher */}
+          <button
+            type="button"
+            onClick={() => switchLocale(isAr ? 'en' : 'ar')}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition-colors shadow-2xs"
+            title={isAr ? 'Switch to English' : 'التحويل إلى العربية'}
+          >
+            <Globe className="w-3.5 h-3.5 text-blue-600 dark:text-cyan-400" />
+            <span>{isAr ? 'English' : 'العربية'}</span>
+          </button>
+        </div>
+      </header>
+
+      {/* Main Content Area */}
+      <main className="relative z-10 flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-6 sm:py-10 grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 items-start">
+        
+        {/* LEFT COLUMN: ISIS Lab Identity & Developer Card */}
+        <section className="lg:col-span-5 space-y-6">
+          {/* Brand Card */}
+          <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-6 sm:p-7 shadow-xl relative overflow-hidden">
+            <div className="p-3 bg-slate-50 dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-700 inline-block mb-4 shadow-xs">
+              <img
+                src="/assets/logo.png"
+                alt="ISIS Lab - Laboratory Information System"
+                className="h-12 sm:h-14 w-auto object-contain"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
+                <span>ISIS Lab</span>
+                <span className="text-blue-600 dark:text-cyan-400 font-extrabold text-xs sm:text-sm px-2 py-0.5 rounded-lg bg-blue-50 dark:bg-cyan-950/70 border border-blue-200 dark:border-cyan-800/50">
+                  LIMS v1.1.0
+                </span>
+              </h1>
+              <p className="text-sm font-semibold text-blue-700 dark:text-cyan-300">
+                {isAr ? 'تبسيط إدارة المعامل • تمكين الرعاية الصحية' : 'Simplifying Labs. Empowering Care.'}
               </p>
-              <p className="text-xs text-amber-200/80 mt-1 leading-relaxed">
+              <p className="text-xs text-slate-600 dark:text-slate-300/80 leading-relaxed pt-1">
                 {isAr
-                  ? 'لتأمين وحماية البيانات الطبية وتفعيل التراخيص الدائمة أو التجريبية، يرجى نسخ كود الجهاز التعريفي أدناه وإرساله للمطور المعتمد للحصول على مفتاح التفعيل المعتمد.'
-                  : 'To ensure clinical data security and activate your permanent or trial license, please copy your workstation machine code below and send it to the developer to receive your activation key.'}
+                  ? 'معامل أذكى لغدٍ أكثر صحة — نظام متكامل لإدارة المختبرات الطبية والتحاليل التشخيصية وفق أعلى معايير الجودة العالمية ISO 15189.'
+                  : 'Smarter Labs, Healthier Tomorrows — A complete, high-reliability Laboratory Information Management System engineered for modern diagnostic accuracy.'}
               </p>
+            </div>
+
+            {/* 4 Pillars */}
+            <div className="mt-6 pt-5 border-t border-slate-100 dark:border-slate-800 grid grid-cols-2 gap-3 text-xs">
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 flex items-start gap-2.5">
+                <Database className="w-4 h-4 text-blue-600 dark:text-cyan-400 shrink-0 mt-0.5" />
+                <div>
+                  <h2 className="font-bold text-slate-800 dark:text-slate-200 text-[11px] sm:text-xs">
+                    {isAr ? 'سيادة البيانات' : 'Local Sovereignty'}
+                  </h2>
+                  <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-tight mt-0.5">
+                    {isAr ? 'قاعدة بيانات محلية 100% بدون سحابة' : '100% offline MinGW SQLite'}
+                  </p>
+                </div>
+              </div>
+
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 flex items-start gap-2.5">
+                <Printer className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0 mt-0.5" />
+                <div>
+                  <h2 className="font-bold text-slate-800 dark:text-slate-200 text-[11px] sm:text-xs">
+                    {isAr ? 'ربط الأجهزة المباشر' : 'Hardware Integration'}
+                  </h2>
+                  <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-tight mt-0.5">
+                    {isAr ? 'طباعة باركود وربط أجهزة RS232' : 'Thermal labels & analyzers'}
+                  </p>
+                </div>
+              </div>
+
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 flex items-start gap-2.5">
+                <Activity className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                <div>
+                  <h2 className="font-bold text-slate-800 dark:text-slate-200 text-[11px] sm:text-xs">
+                    {isAr ? 'مسار تدقيق غير قابل للتلاعب' : 'Audit Integrity'}
+                  </h2>
+                  <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-tight mt-0.5">
+                    {isAr ? 'سجلات مشفرة ISO 15189' : 'Cryptographic audit trails'}
+                  </p>
+                </div>
+              </div>
+
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 flex items-start gap-2.5">
+                <Share2 className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5" />
+                <div>
+                  <h2 className="font-bold text-slate-800 dark:text-slate-200 text-[11px] sm:text-xs">
+                    {isAr ? 'شبكة المعامل B2B' : 'B2B Lab Network'}
+                  </h2>
+                  <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-tight mt-0.5">
+                    {isAr ? 'ربط الفروع والزيارات المنزلية' : 'Outsourced tests & visits'}
+                  </p>
+                </div>
+              </div>
             </div>
           </div>
 
-          {/* Machine HWID Box */}
-          <div className="bg-slate-950/60 border border-slate-800 rounded-xl p-5 space-y-3">
-            <div className="flex items-center justify-between text-xs text-slate-400 font-medium">
-              <span className="flex items-center gap-1.5 text-teal-400">
-                <Cpu className="w-4 h-4" />
-                {isAr ? 'كود الجهاز التعريفي (بصمة العتاد)' : 'Workstation Hardware Machine Code (HWID)'}
-              </span>
-              <span className="text-[11px] text-slate-500">
-                {isAr ? 'ارسل هذا الكود للمطور' : 'Send this code to developer'}
-              </span>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <div className="flex-1 font-mono text-sm sm:text-base font-bold bg-slate-900 border border-slate-700/80 rounded-lg px-4 py-2.5 text-cyan-300 tracking-wider overflow-x-auto select-all">
-                {hwid}
+          {/* ISIS Lab maintainers Developer Card */}
+          <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-5 shadow-lg space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+              <div className="flex items-center gap-3">
+                <img
+                  src="/assets/logo.png"
+                  alt="ISIS Lab maintainers Logo"
+                  className="w-10 h-10 object-contain rounded-lg p-1 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                  onError={(e) => {
+                    (e.target as HTMLElement).style.display = 'none';
+                  }}
+                />
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                    ISIS Lab maintainers
+                  </h3>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 italic">
+                    "Simplifying Labs. Empowering Care."
+                  </p>
+                </div>
               </div>
-              <button
-                type="button"
-                onClick={handleCopyHwid}
-                className="px-4 py-2.5 rounded-lg bg-teal-600 hover:bg-teal-500 active:scale-95 text-white font-medium text-xs sm:text-sm flex items-center gap-1.5 transition-all shadow-md shadow-teal-600/20 cursor-pointer"
-                title={isAr ? 'نسخ الكود' : 'Copy Code'}
-              >
-                {copiedHwid ? (
-                  <>
-                    <Check className="w-4 h-4 text-teal-200" />
-                    <span>{isAr ? 'تم النسخ!' : 'Copied!'}</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="w-4 h-4" />
-                    <span>{isAr ? 'نسخ الكود' : 'Copy Code'}</span>
-                  </>
-                )}
-              </button>
-            </div>
-
-            {/* Quick Contact Developer Buttons */}
-            <div className="pt-2 flex flex-wrap items-center gap-2.5">
-              <a
-                href={whatsappUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-[#25D366]/15 hover:bg-[#25D366]/25 border border-[#25D366]/30 text-[#25D366] text-xs font-semibold transition-all hover:scale-[1.02] cursor-pointer"
-              >
-                <MessageSquare className="w-4 h-4" />
-                <span>{isAr ? 'إرسال عبر واتساب (Kamal Ashour)' : 'Send via WhatsApp ([removed])'}</span>
-              </a>
-
-              <a
-                href="tel:[removed]"
-                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-medium transition-all cursor-pointer"
-              >
-                <Phone className="w-3.5 h-3.5 text-cyan-400" />
-                <span>{isAr ? 'اتصال بالمطور ([removed])' : 'Call Developer ([removed])'}</span>
-              </a>
-
               <a
                 href="https://github.com/KamalAsh0ur/isislab"
                 target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-slate-400 hover:text-slate-200 text-xs transition-colors ms-auto cursor-pointer"
+                rel="noreferrer"
+                className="text-xs text-blue-600 dark:text-cyan-400 hover:underline flex items-center gap-1 font-medium"
               >
-                <Building className="w-3.5 h-3.5 text-teal-400" />
-                <span>ISIS Lab maintainers</span>
+                <span>Portal</span>
                 <ExternalLink className="w-3 h-3" />
               </a>
             </div>
-          </div>
 
-          {/* Activation Form */}
-          <form onSubmit={handleActivate} className="space-y-4">
-            <div className="flex items-center justify-between">
-              <label htmlFor="activationKeyInput" className="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
-                <KeyRound className="w-4 h-4 text-teal-400" />
-                {isAr ? 'مفتاح التفعيل (Activation Key / License)' : 'Activation Key / License String'}
-              </label>
-              <button
-                type="button"
-                onClick={handlePasteKey}
-                className="text-xs text-teal-400 hover:text-teal-300 underline underline-offset-2 flex items-center gap-1 cursor-pointer"
-              >
-                <Copy className="w-3 h-3" />
-                {isAr ? 'لصق من الحافظة' : 'Paste from clipboard'}
-              </button>
+            <div className="text-xs text-slate-600 dark:text-slate-300 space-y-2">
+              <div className="flex justify-between items-center py-1">
+                <span className="text-slate-400">Owner & Developer:</span>
+                <span className="font-bold text-slate-900 dark:text-white">Eng. Kamal Ashour</span>
+              </div>
+              <div className="flex justify-between items-center py-1">
+                <span className="text-slate-400">Direct Support:</span>
+                <a
+                  href="tel:[removed]"
+                  className="font-mono font-semibold text-blue-600 dark:text-cyan-400 hover:underline"
+                >
+                  +20 155 224 0893
+                </a>
+              </div>
             </div>
 
-            <textarea
-              id="activationKeyInput"
-              rows={4}
-              value={activationKey}
-              onChange={(e) => setActivationKey(e.target.value)}
-              placeholder={
-                isAr
-                  ? 'الصق مفتاح التفعيل هنا (مثل: ISIS-ACT-... أو نص الترخيص المشفر)...'
-                  : 'Paste your activation key here (e.g. ISIS-ACT-... or cryptographic license block)...'
-              }
-              className="w-full bg-slate-950/80 border border-slate-800 rounded-xl p-3.5 text-xs sm:text-sm font-mono text-cyan-200 placeholder-slate-600 focus:outline-none focus:ring-2 focus:ring-teal-500/50 focus:border-teal-500 transition-all resize-y"
-              required
-            />
+            {/* Quick Contact Action Buttons */}
+            <div className="grid grid-cols-2 gap-2 pt-2">
+              <a
+                href={whatsappUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-xs transition-colors shadow-xs"
+              >
+                <MessageSquare className="w-3.5 h-3.5" />
+                <span>WhatsApp</span>
+              </a>
+              <a
+                href="tel:[removed]"
+                className="flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-white font-medium text-xs transition-colors border border-slate-200 dark:border-slate-700"
+              >
+                <Phone className="w-3.5 h-3.5 text-blue-600 dark:text-cyan-400" />
+                <span>Call Phone</span>
+              </a>
+            </div>
+          </div>
+        </section>
 
-            {errorMsg && (
-              <div className="p-3.5 rounded-lg bg-red-500/15 border border-red-500/30 text-red-300 text-xs flex items-center gap-2">
-                <ShieldAlert className="w-4 h-4 text-red-400 shrink-0" />
-                <span>{errorMsg}</span>
-              </div>
-            )}
-
-            {successMsg && (
-              <div className="p-3.5 rounded-lg bg-teal-500/15 border border-teal-500/30 text-teal-200 text-xs flex items-center gap-2">
-                <ShieldCheck className="w-4 h-4 text-teal-400 shrink-0" />
-                <span className="font-semibold">{successMsg}</span>
-              </div>
-            )}
-
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2">
-              <div className="text-[11px] text-slate-400 flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-teal-400" />
-                <span>
+        {/* RIGHT COLUMN: Activation Gateway Box (7 Cols) */}
+        <section className="lg:col-span-7 space-y-6">
+          <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-6 sm:p-8 shadow-xl relative space-y-6">
+            
+            {/* Header Alert */}
+            <div className="flex items-start gap-3.5 p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-amber-900 dark:text-amber-200 text-xs">
+              <ShieldAlert className="w-5 h-5 flex-shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" />
+              <div>
+                <h4 className="font-bold text-sm text-amber-950 dark:text-amber-100 mb-0.5">
+                  {isAr ? 'تأكيد تفعيل المحطة التشخيصية' : 'Workstation Activation Required'}
+                </h4>
+                <p className="leading-relaxed text-amber-800 dark:text-amber-300/90">
                   {isAr
-                    ? 'التفعيل الحالي دائم مدى الحياة (Lifetime) وقابل للتجديد والتحديث'
-                    : 'Standard activation is Lifetime Perpetual, extensible for trial & updates'}
-                </span>
+                    ? 'هذه النسخة تتطلب مفتاح ترخيص رقمي مرتبط بالبصمة العتادية لهذا الجهاز لضمان سلامة وسرية الفحوصات الطبية.'
+                    : 'This ISIS Lab installation requires a cryptographic workstation license key linked to this machine signature for audit security.'}
+                </p>
+              </div>
+            </div>
+
+            {/* Hardware ID Display Box */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                  <Cpu className="w-4 h-4 text-blue-600 dark:text-cyan-400" />
+                  <span>
+                    {isAr ? 'كود الجهاز التعريفي (Hardware Signature / Machine ID)' : 'Workstation Hardware ID (HWID)'}
+                  </span>
+                </label>
+                <span className="text-[11px] text-slate-400">Unique Machine Signature</span>
               </div>
 
-              <div className="flex items-center gap-2 w-full sm:w-auto">
+              <div className="flex items-center gap-2 p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl">
+                <span className="font-mono text-sm sm:text-base font-bold text-blue-700 dark:text-cyan-300 flex-1 px-2 select-all break-all">
+                  {hwid}
+                </span>
                 <button
                   type="button"
-                  onClick={fetchLicense}
-                  disabled={loading || submitting}
-                  className="px-3.5 py-2.5 rounded-xl border border-slate-700 bg-slate-800/80 hover:bg-slate-700 text-slate-300 text-xs font-medium flex items-center gap-1.5 transition-all cursor-pointer"
-                  title={isAr ? 'تحديث الحالة' : 'Refresh Status'}
+                  onClick={handleCopyHwid}
+                  className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer flex-shrink-0"
+                  aria-label={isAr ? 'نسخ الكود' : 'Copy Code'}
                 >
-                  <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-                  <span>{isAr ? 'تحديث' : 'Refresh'}</span>
-                </button>
-
-                <button
-                  type="submit"
-                  disabled={submitting || !activationKey.trim()}
-                  className="flex-1 sm:flex-none px-6 py-2.5 rounded-xl bg-gradient-to-r from-teal-500 to-cyan-600 hover:from-teal-400 hover:to-cyan-500 text-white font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg shadow-teal-500/25 active:scale-95 disabled:opacity-50 disabled:pointer-events-none transition-all cursor-pointer"
-                >
-                  {submitting ? (
+                  {copiedHwid ? (
                     <>
-                      <div className="w-4 h-4 border-2 border-white/20 border-t-white rounded-full animate-spin" />
-                      <span>{isAr ? 'جاري التحقق والتفعيل...' : 'Activating...'}</span>
+                      <Check className="w-3.5 h-3.5 text-emerald-300" />
+                      <span>{isAr ? 'تم النسخ!' : 'Copied!'}</span>
                     </>
                   ) : (
                     <>
-                      <ShieldCheck className="w-4 h-4" />
-                      <span>{isAr ? 'تفعيل ISIS Lab الآن' : 'Activate ISIS Lab Now'}</span>
+                      <Copy className="w-3.5 h-3.5" />
+                      <span>{isAr ? 'نسخ الكود' : 'Copy Code'}</span>
                     </>
                   )}
                 </button>
               </div>
             </div>
-          </form>
-        </div>
 
-        {/* Footer */}
-        <div className="px-6 py-3.5 bg-slate-950/70 border-t border-slate-800/80 flex flex-col sm:flex-row items-center justify-between text-[11px] text-slate-500 gap-2">
-          <span>
-            {isAr
-              ? 'تطوير وتشغيل: ISIS Lab maintainers — جميع الحقوق محفوظة © 2026'
-              : 'Developed & Powered by ISIS Lab maintainers — All Rights Reserved © 2026'}
-          </span>
-          <div className="flex items-center gap-3">
-            <span>{isAr ? 'المهندس: كمال عاشور' : 'Developer: Kamal Ashour'}</span>
-            <span>•</span>
-            <span className="font-mono text-slate-400">[removed]</span>
+            {/* Activation Instructions */}
+            <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-400 space-y-1.5">
+              <div className="font-semibold text-slate-800 dark:text-slate-200">
+                {isAr ? 'خطوات التفعيل السريع:' : 'Quick Activation Steps:'}
+              </div>
+              <ol className="list-decimal list-inside space-y-1 text-[11px] leading-relaxed">
+                <li>
+                  {isAr
+                    ? 'انسخ كود الجهاز التعريفي وأرسله إلى م/ كمال عاشور عبر واتساب أو الاتصال.'
+                    : 'Copy the Machine Code above and send it to ISIS Lab maintainers via WhatsApp.'}
+                </li>
+                <li>
+                  {isAr
+                    ? 'ستحصل على مفتاح تفعيل رقمي فوري خاص بمختبرك.'
+                    : 'Receive your verified cryptographic workstation activation key.'}
+                </li>
+                <li>
+                  {isAr
+                    ? 'الصق المفتاح في الحقل أدناه واضغط "تفعيل ISIS Lab الآن".'
+                    : 'Paste the license key in the box below and click "Activate ISIS Lab Now".'}
+                </li>
+              </ol>
+            </div>
+
+            {/* Activation Key Submission Form */}
+            <form onSubmit={handleActivate} className="space-y-4">
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                    <KeyRound className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                    <span>
+                      {isAr ? 'مفتاح الترخيص / كود التفعيل (Activation Key)' : 'Cryptographic Activation License Key'}
+                    </span>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={handlePasteKey}
+                    className="text-xs text-blue-600 dark:text-cyan-400 hover:underline flex items-center gap-1"
+                  >
+                    <ClipboardPaste className="w-3 h-3" />
+                    <span>{isAr ? 'لصق من الحافظة' : 'Paste'}</span>
+                  </button>
+                </div>
+
+                <textarea
+                  role="textbox"
+                  rows={4}
+                  value={activationKey}
+                  onChange={(e) => setActivationKey(e.target.value)}
+                  placeholder={
+                    isAr
+                      ? 'الصق كود التفعيل هنا (مثال: ISIS-ACT-...)'
+                      : 'Paste cryptographic activation key here (e.g. ISIS-ACT-...)'
+                  }
+                  className="w-full p-3 font-mono text-xs border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-cyan-500 resize-none shadow-inner"
+                />
+              </div>
+
+              {/* Error & Success Alerts */}
+              {errorMsg && (
+                <div className="p-3 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 rounded-xl text-xs text-rose-800 dark:text-rose-200 flex items-center gap-2">
+                  <ShieldAlert className="w-4 h-4 text-rose-600 dark:text-rose-400 flex-shrink-0" />
+                  <span>{errorMsg}</span>
+                </div>
+              )}
+
+              {successMsg && (
+                <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-xl text-xs text-emerald-800 dark:text-emerald-200 flex items-center gap-2">
+                  <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
+                  <span>{successMsg}</span>
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={submitting || !activationKey.trim()}
+                className="w-full py-3 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 dark:bg-blue-600 dark:hover:bg-blue-500 text-white font-bold text-sm transition-all shadow-md hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+              >
+                {submitting ? (
+                  <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                ) : (
+                  <>
+                    <Sparkles className="w-4 h-4 text-amber-300" />
+                    <span>{isAr ? 'تفعيل ISIS Lab الآن' : 'Activate ISIS Lab Now'}</span>
+                  </>
+                )}
+              </button>
+            </form>
           </div>
-        </div>
-      </div>
+        </section>
+      </main>
+
+      {/* Footer */}
+      <footer className="relative z-10 w-full py-4 px-6 border-t border-slate-200 dark:border-slate-800 text-center text-xs text-slate-500 dark:text-slate-400 bg-white/60 dark:bg-slate-900/40 backdrop-blur-md">
+        <span>© {new Date().getFullYear()} ISIS Lab Desktop — Powered by </span>
+        <a
+          href="https://github.com/KamalAsh0ur/isislab"
+          target="_blank"
+          rel="noreferrer"
+          className="font-bold text-slate-700 dark:text-slate-300 hover:underline"
+        >
+          ISIS Lab maintainers
+        </a>
+        <span> • Offline Local LIMS Architecture</span>
+      </footer>
     </div>
   );
 };
+
+export default ActivationGate;

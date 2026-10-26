@@ -13,11 +13,16 @@ AppPublisher={#MyAppPublisher}
 AppPublisherURL={#MyAppURL}
 AppSupportURL={#MyAppURL}
 AppUpdatesURL={#MyAppURL}
-DefaultDirName={pf}\{#MyAppName}
+PrivilegesRequired=lowest
+PrivilegesRequiredOverridesAllowed=dialog commandline
+DefaultDirName={autopf}\{#MyAppName}
 DisableProgramGroupPage=yes
+; Support Windows 7 RTM (Build 7600) and later without requiring Service Pack 1
+MinVersion=6.1
 ; Output directory where the final installer .exe will be placed
 OutputDir=Output
 OutputBaseFilename=ISIS-Lab-Setup-v1.1.0
+ArchitecturesInstallIn64BitMode=x64compatible
 Compression=lzma
 SolidCompression=yes
 SetupIconFile=..\favicon.ico
@@ -49,6 +54,7 @@ Name: "{app}"; Permissions: users-modify
 ; Backend executables (both isislab.exe and OpenSylab.exe for seamless compatibility)
 Source: "..\build\bin\isislab.exe"; DestDir: "{app}"; DestName: "{#MyAppExeName}"; Flags: ignoreversion
 Source: "..\build\bin\OpenSylab.exe"; DestDir: "{app}"; DestName: "OpenSylab.exe"; Flags: ignoreversion
+Source: "..\build\bin\isislab_app.exe"; DestDir: "{app}"; DestName: "isislab_app.exe"; Flags: ignoreversion
 Source: "start_isislab.bat"; DestDir: "{app}"; Flags: ignoreversion
 Source: "stop_isislab.bat"; DestDir: "{app}"; Flags: ignoreversion
 ; Legal and attribution notices
@@ -67,19 +73,27 @@ Source: "..\frontend\dist\*"; DestDir: "{app}\nginx\html"; Flags: ignoreversion 
 Source: "isislab_nginx.conf"; DestDir: "{app}\nginx\conf"; DestName: "nginx.conf"; Flags: ignoreversion
 
 [Icons]
-Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\start_isislab.bat"; IconFilename: "{app}\{#MyAppExeName}"
-Name: "{autoprograms}\Stop {#MyAppName}"; Filename: "{app}\stop_isislab.bat"; IconFilename: "{app}\{#MyAppExeName}"
-Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\start_isislab.bat"; IconFilename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
+Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\isislab_app.exe"; IconFilename: "{app}\isislab_app.exe"
+Name: "{autoprograms}\Stop {#MyAppName}"; Filename: "{app}\stop_isislab.bat"; IconFilename: "{app}\{#MyAppExeName}"; Flags: runminimized
+Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\isislab_app.exe"; IconFilename: "{app}\isislab_app.exe"; Tasks: desktopicon
 
 [Registry]
 ; Store the data directory path in Registry so the app can find it at runtime
-; This value is NOT deleted on uninstall (no uninsdeletekey flag)
-Root: HKLM; Subkey: "SOFTWARE\ISISlab"; ValueType: string; ValueName: "DataDir"; ValueData: "{code:GetDataDir}"
-Root: HKLM; Subkey: "SOFTWARE\ISISlab"; ValueType: string; ValueName: "AppVersion"; ValueData: "{#MyAppVersion}"
+; HKA automatically maps to HKLM (elevated) or HKCU (standard user)
+Root: HKA; Subkey: "SOFTWARE\ISISlab"; ValueType: string; ValueName: "DataDir"; ValueData: "{code:GetDataDir}"
+Root: HKA; Subkey: "SOFTWARE\ISISlab"; ValueType: string; ValueName: "AppVersion"; ValueData: "{#MyAppVersion}"
+
+; Always ensure current user hive has the key (never requires elevation)
+Root: HKCU; Subkey: "SOFTWARE\ISISlab"; ValueType: string; ValueName: "DataDir"; ValueData: "{code:GetDataDir}"
+Root: HKCU; Subkey: "SOFTWARE\ISISlab"; ValueType: string; ValueName: "AppVersion"; ValueData: "{#MyAppVersion}"
+
+; Only attempt HKLM write if running with administrator privileges
+Root: HKLM; Subkey: "SOFTWARE\ISISlab"; ValueType: string; ValueName: "DataDir"; ValueData: "{code:GetDataDir}"; Check: IsAdminInstallMode
+Root: HKLM; Subkey: "SOFTWARE\ISISlab"; ValueType: string; ValueName: "AppVersion"; ValueData: "{#MyAppVersion}"; Check: IsAdminInstallMode
 
 [Run]
-; Run backend service after install
-Filename: "{app}\start_isislab.bat"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
+; Run desktop application after install
+Filename: "{app}\isislab_app.exe"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
 
 [UninstallRun]
 ; Stop services before uninstall
@@ -89,15 +103,8 @@ Filename: "{app}\stop_isislab.bat"; RunOnceId: "StopServices"
 var
   InstallModePage: TInputOptionWizardPage;
   DataDirPage: TInputDirWizardPage;
-
-// ═══════════════════════════════════════════════════════════
-// Return the data directory selected by the user.
-// Called by [Registry] section via {code:GetDataDir}.
-// ═══════════════════════════════════════════════════════════
-function GetDataDir(Param: String): String;
-begin
-  Result := DataDirPage.Values[0];
-end;
+  SelectedDataDir: String;
+  SelectedInstallMode: Integer;
 
 // ═══════════════════════════════════════════════════════════
 // Suggest a default data directory on a non-C: drive if available.
@@ -121,6 +128,42 @@ begin
   end;
   // Fallback: use C:\ISISlabData (with warning later)
   Result := 'C:\ISISlabData';
+end;
+
+// ═══════════════════════════════════════════════════════════
+// InitializeSetup runs in ALL installation modes (GUI, silent, very silent).
+// ═══════════════════════════════════════════════════════════
+function InitializeSetup(): Boolean;
+var
+  CmdDataDir: String;
+  CmdMode: String;
+begin
+  Result := True;
+  SelectedInstallMode := 0;
+
+  // Command-line override for mode: /INSTALLMODE=relink or /INSTALLMODE=new
+  CmdMode := UpperCase(ExpandConstant('{param:INSTALLMODE}'));
+  if (CmdMode = 'RELINK') or (CmdMode = 'EXISTING') then
+    SelectedInstallMode := 1;
+
+  // Command-line override for path: /DATADIR="..."
+  CmdDataDir := ExpandConstant('{param:DATADIR}');
+  if CmdDataDir <> '' then
+    SelectedDataDir := CmdDataDir
+  else
+    SelectedDataDir := SuggestDefaultDataDir();
+end;
+
+// ═══════════════════════════════════════════════════════════
+// Return the data directory selected by the user.
+// Called by [Registry] section via {code:GetDataDir}.
+// ═══════════════════════════════════════════════════════════
+function GetDataDir(Param: String): String;
+begin
+  if (DataDirPage <> nil) and (DataDirPage.Values[0] <> '') then
+    Result := DataDirPage.Values[0]
+  else
+    Result := SelectedDataDir;
 end;
 
 // ═══════════════════════════════════════════════════════════
@@ -163,7 +206,7 @@ begin
 end;
 
 // ═══════════════════════════════════════════════════════════
-// Wizard initialization: create custom pages.
+// Wizard initialization: create custom pages (GUI mode only).
 // ═══════════════════════════════════════════════════════════
 procedure InitializeWizard;
 begin
@@ -179,7 +222,7 @@ begin
     True, False);
   InstallModePage.Add('Create new laboratory data (first installation)');
   InstallModePage.Add('Use existing laboratory data (reinstallation / re-link)');
-  InstallModePage.SelectedValueIndex := 0;
+  InstallModePage.SelectedValueIndex := SelectedInstallMode;
 
   // Page 2: Data directory path selection
   DataDirPage := CreateInputDirPage(
@@ -192,7 +235,7 @@ begin
     'IMPORTANT: This directory will NOT be deleted if you uninstall ISISlab.',
     False, '');
   DataDirPage.Add('Lab data path');
-  DataDirPage.Values[0] := SuggestDefaultDataDir();
+  DataDirPage.Values[0] := SelectedDataDir;
 end;
 
 // ═══════════════════════════════════════════════════════════
@@ -206,9 +249,12 @@ var
 begin
   Result := True;
 
-  if CurPageID = DataDirPage.ID then
+  if (DataDirPage <> nil) and (CurPageID = DataDirPage.ID) then
   begin
     DataPath := DataDirPage.Values[0];
+    SelectedDataDir := DataPath;
+    if InstallModePage <> nil then
+      SelectedInstallMode := InstallModePage.SelectedValueIndex;
 
     // ═══ Check 1: Reject Program Files directory ═══
     if Pos(ExpandConstant('{pf}'), DataPath) = 1 then
@@ -254,15 +300,23 @@ begin
       begin
         LabName := ReadManifestValue(DataPath, 'lab_name');
         LabId := ReadManifestValue(DataPath, 'lab_id');
-        MsgBox('This directory already contains ISISlab data!' + #13#10#13#10 +
-               'Lab Name: ' + LabName + #13#10 +
-               'Lab ID: ' + LabId + #13#10#13#10 +
-               'To use this existing data, go back and select ' +
-               '"Use existing laboratory data".' + #13#10 +
-               'To create a new lab, choose an empty directory.',
-               mbError, MB_OK);
-        Result := False;
-        Exit;
+        if not WizardSilent then
+        begin
+          MsgBox('This directory already contains ISISlab data!' + #13#10#13#10 +
+                 'Lab Name: ' + LabName + #13#10 +
+                 'Lab ID: ' + LabId + #13#10#13#10 +
+                 'To use this existing data, go back and select ' +
+                 '"Use existing laboratory data".' + #13#10 +
+                 'To create a new lab, choose an empty directory.',
+                 mbError, MB_OK);
+          Result := False;
+          Exit;
+        end
+        else
+        begin
+          // Unattended/silent run over existing data directory safely re-links
+          InstallModePage.SelectedValueIndex := 1;
+        end;
       end;
     end
     else
@@ -279,35 +333,41 @@ begin
         Exit;
       end;
 
-      // Show confirmation with lab details
-      LabName := ReadManifestValue(DataPath, 'lab_name');
-      LabId := ReadManifestValue(DataPath, 'lab_id');
-      CreatedAt := ReadManifestValue(DataPath, 'created_at');
-
-      if MsgBox('Existing laboratory data found:' + #13#10#13#10 +
-                'Lab Name: ' + LabName + #13#10 +
-                'Lab ID: ' + LabId + #13#10 +
-                'Created: ' + CreatedAt + #13#10#13#10 +
-                'Re-link ISISlab to this data?' + #13#10 +
-                'No existing data will be modified or overwritten.',
-                mbConfirmation, MB_YESNO) = IDNO then
+      // Show confirmation with lab details in interactive mode
+      if not WizardSilent then
       begin
-        Result := False;
-        Exit;
+        LabName := ReadManifestValue(DataPath, 'lab_name');
+        LabId := ReadManifestValue(DataPath, 'lab_id');
+        CreatedAt := ReadManifestValue(DataPath, 'created_at');
+
+        if MsgBox('Existing laboratory data found:' + #13#10#13#10 +
+                  'Lab Name: ' + LabName + #13#10 +
+                  'Lab ID: ' + LabId + #13#10 +
+                  'Created: ' + CreatedAt + #13#10#13#10 +
+                  'Re-link ISISlab to this data?' + #13#10 +
+                  'No existing data will be modified or overwritten.',
+                  mbConfirmation, MB_YESNO) = IDNO then
+        begin
+          Result := False;
+          Exit;
+        end;
       end;
     end;
 
     // ═══ Check 5: Warn if data is on C: drive ═══
     if UpperCase(Copy(DataPath, 1, 2)) = 'C:' then
     begin
-      if MsgBox('WARNING: You are saving data on the system drive (C:).' + #13#10#13#10 +
-                'If Windows is reinstalled, data on C: may be lost.' + #13#10 +
-                'It is strongly recommended to use a different drive.' + #13#10#13#10 +
-                'Continue with C: anyway?',
-                mbConfirmation, MB_YESNO) = IDNO then
+      if not WizardSilent then
       begin
-        Result := False;
-        Exit;
+        if MsgBox('WARNING: You are saving data on the system drive (C:).' + #13#10#13#10 +
+                  'If Windows is reinstalled, data on C: may be lost.' + #13#10 +
+                  'It is strongly recommended to use a different drive.' + #13#10#13#10 +
+                  'Continue with C: anyway?',
+                  mbConfirmation, MB_YESNO) = IDNO then
+        begin
+          Result := False;
+          Exit;
+        end;
       end;
     end;
   end;
@@ -319,12 +379,25 @@ end;
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   DataPath: String;
+  IsNewInstall: Boolean;
 begin
   if CurStep = ssPostInstall then
   begin
-    DataPath := DataDirPage.Values[0];
+    if (DataDirPage <> nil) and (DataDirPage.Values[0] <> '') then
+      DataPath := DataDirPage.Values[0]
+    else
+      DataPath := SelectedDataDir;
 
-    if InstallModePage.SelectedValueIndex = 0 then
+    if InstallModePage <> nil then
+      IsNewInstall := (InstallModePage.SelectedValueIndex = 0)
+    else
+      IsNewInstall := (SelectedInstallMode = 0);
+
+    // If an existing manifest is present in target directory, preserve it
+    if HasValidManifest(DataPath) then
+      IsNewInstall := False;
+
+    if IsNewInstall then
     begin
       // NEW INSTALLATION: create directory structure
       // The backend will create the manifest and secrets on first run
@@ -351,21 +424,27 @@ begin
   if CurUninstallStep = usPostUninstall then
   begin
     // Read the data directory from Registry before it's cleared
-    if RegQueryStringValue(HKEY_LOCAL_MACHINE, 'SOFTWARE\ISISlab',
+    if RegQueryStringValue(HKEY_AUTO, 'SOFTWARE\ISISlab',
                            'DataDir', DataDir) then
     begin
-      MsgBox('ISISlab has been removed.' + #13#10#13#10 +
-             'Your laboratory data has NOT been deleted and is still at:' + #13#10 +
-             DataDir + #13#10#13#10 +
-             'You can reinstall ISISlab and re-link to this data at any time.',
-             mbInformation, MB_OK);
+      if not UninstallSilent then
+      begin
+        MsgBox('ISISlab has been removed.' + #13#10#13#10 +
+               'Your laboratory data has NOT been deleted and is still at:' + #13#10 +
+               DataDir + #13#10#13#10 +
+               'You can reinstall ISISlab and re-link to this data at any time.',
+               mbInformation, MB_OK);
+      end;
     end
     else
     begin
-      MsgBox('ISISlab has been removed.' + #13#10#13#10 +
-             'Your laboratory data has NOT been deleted.' + #13#10 +
-             'You can reinstall ISISlab and re-link to your data at any time.',
-             mbInformation, MB_OK);
+      if not UninstallSilent then
+      begin
+        MsgBox('ISISlab has been removed.' + #13#10#13#10 +
+               'Your laboratory data has NOT been deleted.' + #13#10 +
+               'You can reinstall ISISlab and re-link to your data at any time.',
+               mbInformation, MB_OK);
+      end;
     end;
   end;
 end;

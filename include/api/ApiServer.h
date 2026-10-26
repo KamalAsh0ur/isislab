@@ -140,6 +140,7 @@ private:
   ApiResponse handleUpdatePatient(
       const RouteContext &ctx,
       const std::unordered_map<std::string, std::string> &payload) const;
+  ApiResponse handleMatchPatients(const RouteContext &ctx) const;
 
   // Visits
   ApiResponse handleListVisits(const RouteContext &ctx) const;
@@ -177,6 +178,10 @@ private:
   ApiResponse handleGetInvoice(const RouteContext &ctx) const;
   ApiResponse handleListInvoices(const RouteContext &ctx) const;
   ApiResponse handleListInvoicesByVisit(const RouteContext &ctx) const;
+  ApiResponse handleGetOrderReceipt(const RouteContext &ctx) const;
+  ApiResponse handleRecordOrderPayment(
+      const RouteContext &ctx,
+      std::unordered_map<std::string, std::string> &payload) const;
   ApiResponse handleListPaymentsByInvoice(const RouteContext &ctx) const;
   ApiResponse handleCreateExpense(
       const RouteContext &ctx,
@@ -401,6 +406,26 @@ public:
    * @return Error message string
    */
   std::string getTlsError() const;
+
+  /**
+   * @brief Validate an HTTP Origin string according to RFC 6454.
+   *
+   * Enforces valid scheme (http/https/app/vscode-webview), host, and optional port.
+   * Rejects malformed values, path/query/fragment components, credentials, and control characters.
+   *
+   * @param rawOrigin The input origin string
+   * @param sanitizedOrigin Output normalized canonical origin if valid
+   * @param errReason Output diagnostic reason if validation fails
+   * @return true if valid, false otherwise
+   */
+  static bool validateOrigin(const std::string &rawOrigin,
+                             std::string &sanitizedOrigin,
+                             std::string &errReason);
+
+  /**
+   * @brief Get configured and validated CORS origin
+   */
+  [[nodiscard]] const std::string &getCorsOrigin() const { return corsOrigin_; }
 
 private:
   bool bindAndListen();

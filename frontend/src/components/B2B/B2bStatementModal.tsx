@@ -95,22 +95,22 @@ export const B2bStatementModal: React.FC<B2bStatementModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="relative w-full max-w-5xl bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col max-h-[92vh]">
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+      <div className="relative w-full max-w-5xl bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]">
         {/* Header (Hidden in Print) */}
-        <div className="print:hidden flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/50">
+        <div className="print:hidden flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50/60">
           <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-teal-500/10 text-teal-600 dark:text-teal-400">
+            <div className="p-2.5 rounded-xl bg-teal-50 text-teal-600 border border-teal-100">
               <Receipt className="w-6 h-6" />
             </div>
             <div>
-              <h2 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
+              <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
                 <span>{t('b2b.statement')}</span>
-                <span className="text-sm font-semibold px-2.5 py-0.5 rounded-full bg-teal-100 dark:bg-teal-900/40 text-teal-800 dark:text-teal-300">
+                <span className="text-sm font-semibold px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-200">
                   {client.client_code} · {client.name_ar}
                 </span>
               </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-slate-500">
                 Official ISO 15189 Periodic Claim & Account Statement
               </p>
             </div>
@@ -118,21 +118,21 @@ export const B2bStatementModal: React.FC<B2bStatementModalProps> = ({
           <div className="flex items-center gap-2">
             <button
               onClick={() => setShowPaymentForm(!showPaymentForm)}
-              className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition flex items-center gap-1.5"
+              className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition flex items-center gap-1.5 cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               {isDoctor ? t('b2b.payoutCommission') : t('b2b.recordPayment')}
             </button>
             <button
               onClick={handlePrint}
-              className="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/60 text-slate-700 dark:text-slate-300 text-xs font-semibold shadow-sm transition flex items-center gap-1.5"
+              className="px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold shadow-sm transition flex items-center gap-1.5 cursor-pointer"
             >
-              <Printer className="w-4 h-4 text-teal-500" />
+              <Printer className="w-4 h-4 text-teal-600" />
               {t('common.print') || 'Print Statement'}
             </button>
             <button
               onClick={onClose}
-              className="p-2 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+              className="p-2 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
@@ -145,14 +145,14 @@ export const B2bStatementModal: React.FC<B2bStatementModalProps> = ({
           <div className="border-b-2 border-teal-600 pb-4 mb-4 flex justify-between items-start">
             <div>
               <div className="flex items-center gap-2">
-                <span className="text-2xl font-black tracking-tight text-teal-700 dark:text-teal-400">ISIS LAB</span>
+                <span className="text-2xl font-black tracking-tight text-teal-700">ISIS LAB</span>
                 <span className="text-xs uppercase font-bold tracking-widest text-slate-500">Clinical Laboratory & Diagnostic Services</span>
               </div>
               <p className="text-xs text-slate-500 mt-1">ISO 15189:2022 Accredited Facility · Local Institutional Billing Hub</p>
               <p className="text-[11px] text-slate-400">ISIS Lab maintainers · Support: [removed]</p>
             </div>
             <div className="text-right">
-              <span className="inline-block px-3 py-1 rounded-lg bg-teal-50 dark:bg-teal-950 text-teal-700 dark:text-teal-300 text-xs font-bold border border-teal-200 dark:border-teal-800 uppercase">
+              <span className="inline-block px-3 py-1 rounded-lg bg-teal-50 text-teal-700 text-xs font-bold border border-teal-200 uppercase">
                 Statement of Account
               </span>
               <p className="text-xs text-slate-500 mt-1">Date: {new Date().toLocaleDateString('en-GB')}</p>
@@ -161,33 +161,33 @@ export const B2bStatementModal: React.FC<B2bStatementModalProps> = ({
 
           {/* Partner & Balance Summary Cards */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40">
+            <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/50">
               <span className="text-[11px] font-bold uppercase text-slate-400 tracking-wider">Client Details</span>
-              <h3 className="text-base font-bold text-slate-900 dark:text-white mt-1">{client.name_ar}</h3>
+              <h3 className="text-base font-bold text-slate-900 mt-1">{client.name_ar}</h3>
               <p className="text-xs text-slate-500">{client.name_en}</p>
               <p className="text-xs text-slate-500 mt-1">Code: <span className="font-semibold">{client.client_code}</span> · {client.client_type}</p>
               {client.phone && <p className="text-xs text-slate-500">Phone: {client.phone}</p>}
             </div>
 
-            <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40">
+            <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/50">
               <span className="text-[11px] font-bold uppercase text-slate-400 tracking-wider">Contract Terms</span>
-              <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">Terms: <span className="font-bold">{client.payment_terms}</span></p>
-              <p className="text-xs text-slate-600 dark:text-slate-300">Default Discount: <span className="font-bold">{client.default_discount_pct}%</span></p>
-              <p className="text-xs text-slate-600 dark:text-slate-300">Commission Rate: <span className="font-bold">{client.default_commission_pct}%</span></p>
-              <p className="text-xs text-slate-600 dark:text-slate-300">Credit Limit: <span className="font-bold">{client.credit_limit.toFixed(2)} EGP</span></p>
+              <p className="text-xs text-slate-600 mt-1">Terms: <span className="font-bold">{client.payment_terms}</span></p>
+              <p className="text-xs text-slate-600">Default Discount: <span className="font-bold">{client.default_discount_pct}%</span></p>
+              <p className="text-xs text-slate-600">Commission Rate: <span className="font-bold">{client.default_commission_pct}%</span></p>
+              <p className="text-xs text-slate-600">Credit Limit: <span className="font-bold">{client.credit_limit.toFixed(2)} EGP</span></p>
             </div>
 
             <div className={`p-4 rounded-xl border ${
               client.current_balance > 0 
-                ? 'border-amber-200 dark:border-amber-800/60 bg-amber-50/40 dark:bg-amber-950/20' 
-                : 'border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/40 dark:bg-emerald-950/20'
+                ? 'border-amber-200 bg-amber-50/50' 
+                : 'border-emerald-200 bg-emerald-50/50'
             }`}>
               <span className="text-[11px] font-bold uppercase text-slate-400 tracking-wider">Account Standing</span>
               <div className="mt-1 flex items-baseline gap-2">
                 <span className={`text-2xl font-black ${
                   client.current_balance > 0 
-                    ? 'text-amber-700 dark:text-amber-400' 
-                    : 'text-emerald-700 dark:text-emerald-400'
+                    ? 'text-amber-700' 
+                    : 'text-emerald-700'
                 }`}>
                   {client.current_balance.toFixed(2)} EGP
                 </span>
@@ -202,7 +202,7 @@ export const B2bStatementModal: React.FC<B2bStatementModalProps> = ({
           </div>
 
           {successMsg && (
-            <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 text-xs font-semibold flex items-center gap-2 print:hidden">
+            <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center gap-2 print:hidden">
               <CheckCircle2 className="w-4 h-4 text-emerald-600" />
               {successMsg}
             </div>
@@ -210,15 +210,15 @@ export const B2bStatementModal: React.FC<B2bStatementModalProps> = ({
 
           {/* Payment Recording Form (Collapsible, Print Hidden) */}
           {showPaymentForm && (
-            <form onSubmit={handleRecordPayment} className="print:hidden p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-3">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-teal-600 dark:text-teal-400 flex items-center gap-1.5">
+            <form onSubmit={handleRecordPayment} className="print:hidden p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-teal-700 flex items-center gap-1.5">
                 <Wallet className="w-3.5 h-3.5" />
                 {isDoctor ? 'Record Commission Payout to Doctor' : 'Record Partner Payment Receipt'}
               </h4>
 
               <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+                  <label className="block text-xs font-medium text-slate-600 mb-1">
                     {t('b2b.amount')} (EGP) *
                   </label>
                   <input
@@ -228,18 +228,18 @@ export const B2bStatementModal: React.FC<B2bStatementModalProps> = ({
                     required
                     value={amount}
                     onChange={(e) => setAmount(parseFloat(e.target.value) || 0)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-xs font-bold focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 outline-none"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-900 text-xs font-bold focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+                  <label className="block text-xs font-medium text-slate-600 mb-1">
                     {t('b2b.paymentMethod')}
                   </label>
                   <select
                     value={paymentMethod}
                     onChange={(e) => setPaymentMethod(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-xs focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 outline-none"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-900 text-xs focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 outline-none"
                   >
                     <option value="BANK_TRANSFER">Bank Transfer (InstaPay / Wire)</option>
                     <option value="CASH">Cash Drawer Receipt</option>
@@ -249,7 +249,7 @@ export const B2bStatementModal: React.FC<B2bStatementModalProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+                  <label className="block text-xs font-medium text-slate-600 mb-1">
                     {t('b2b.referenceNo')}
                   </label>
                   <input
@@ -257,21 +257,21 @@ export const B2bStatementModal: React.FC<B2bStatementModalProps> = ({
                     value={referenceNo}
                     onChange={(e) => setReferenceNo(e.target.value)}
                     placeholder="Ref / Cheque #"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-xs focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 outline-none"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-900 text-xs focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 outline-none"
                   />
                 </div>
 
                 <div className="flex items-end gap-2">
                   <button
                     type="submit"
-                    className="flex-1 px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-semibold text-xs shadow-sm transition"
+                    className="flex-1 px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-semibold text-xs shadow-sm transition cursor-pointer"
                   >
                     {t('common.save')}
                   </button>
                   <button
                     type="button"
                     onClick={() => setShowPaymentForm(false)}
-                    className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium text-slate-600 dark:text-slate-400"
+                    className="px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-100 text-xs font-medium text-slate-600 cursor-pointer"
                   >
                     {t('common.cancel')}
                   </button>
@@ -284,7 +284,7 @@ export const B2bStatementModal: React.FC<B2bStatementModalProps> = ({
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder="Notes, branch info, or receipt details..."
-                  className="w-full px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-xs outline-none"
+                  className="w-full px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-slate-900 text-xs outline-none"
                 />
               </div>
             </form>
@@ -292,14 +292,14 @@ export const B2bStatementModal: React.FC<B2bStatementModalProps> = ({
 
           {/* Ledger Table */}
           <div className="space-y-3">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700">
               Transaction Ledger & Postings ({transactions.length})
             </h4>
 
-            <div className="rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+            <div className="rounded-xl border border-slate-200 overflow-hidden">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
-                  <tr className="bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 font-semibold text-slate-500 dark:text-slate-400">
+                  <tr className="bg-slate-50 border-b border-slate-200 font-semibold text-slate-500">
                     <th className="px-3 py-2.5">Date</th>
                     <th className="px-3 py-2.5">Tx ID</th>
                     <th className="px-3 py-2.5">Type</th>
@@ -310,7 +310,7 @@ export const B2bStatementModal: React.FC<B2bStatementModalProps> = ({
                     <th className="px-3 py-2.5">Ref / Notes</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                <tbody className="divide-y divide-slate-100">
                   {transactions.length === 0 ? (
                     <tr>
                       <td colSpan={8} className="px-4 py-8 text-center text-slate-400">
@@ -321,36 +321,36 @@ export const B2bStatementModal: React.FC<B2bStatementModalProps> = ({
                     transactions.map((tx, idx) => {
                       const dateStr = new Date(tx.created_at * 1000).toLocaleDateString('en-GB');
                       return (
-                        <tr key={tx.id || idx} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition">
-                          <td className="px-3 py-2.5 text-slate-600 dark:text-slate-400 whitespace-nowrap">
+                        <tr key={tx.id || idx} className="hover:bg-slate-50 transition">
+                          <td className="px-3 py-2.5 text-slate-600 whitespace-nowrap">
                             {dateStr}
                           </td>
-                          <td className="px-3 py-2.5 font-mono font-medium text-slate-700 dark:text-slate-300">
+                          <td className="px-3 py-2.5 font-mono font-medium text-slate-700">
                             {tx.transaction_id}
                           </td>
                           <td className="px-3 py-2.5">
                             <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
                               tx.transaction_type.includes('PAYMENT') || tx.transaction_type.includes('PAYOUT')
-                                ? 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300'
-                                : 'bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300'
+                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                : 'bg-blue-50 text-blue-700 border border-blue-200'
                             }`}>
                               {tx.transaction_type}
                             </span>
                           </td>
-                          <td className="px-3 py-2.5 font-medium text-slate-900 dark:text-white">
+                          <td className="px-3 py-2.5 font-medium text-slate-900">
                             {tx.order_id || '-'}
                           </td>
-                          <td className="px-3 py-2.5 text-right font-semibold text-slate-700 dark:text-slate-300">
+                          <td className="px-3 py-2.5 text-right font-semibold text-slate-700">
                             {tx.debit > 0 ? `${tx.debit.toFixed(2)}` : '-'}
                           </td>
-                          <td className="px-3 py-2.5 text-right font-semibold text-slate-700 dark:text-slate-300">
+                          <td className="px-3 py-2.5 text-right font-semibold text-slate-700">
                             {tx.credit > 0 ? `${tx.credit.toFixed(2)}` : '-'}
                           </td>
-                          <td className="px-3 py-2.5 text-right font-black text-teal-600 dark:text-teal-400">
+                          <td className="px-3 py-2.5 text-right font-black text-teal-700">
                             {tx.running_balance.toFixed(2)} EGP
                           </td>
                           <td className="px-3 py-2.5 text-slate-500 max-w-xs truncate">
-                            {tx.reference_no && <span className="font-semibold text-slate-700 dark:text-slate-300 mr-1">[{tx.reference_no}]</span>}
+                            {tx.reference_no && <span className="font-semibold text-slate-700 mr-1">[{tx.reference_no}]</span>}
                             {tx.notes}
                           </td>
                         </tr>
@@ -363,14 +363,14 @@ export const B2bStatementModal: React.FC<B2bStatementModalProps> = ({
           </div>
 
           {/* Official ISO 15189 Declaration Stamp (Print visible) */}
-          <div className="pt-6 border-t border-slate-200 dark:border-slate-800 grid grid-cols-2 gap-8 text-xs text-slate-500">
+          <div className="pt-6 border-t border-slate-200 grid grid-cols-2 gap-8 text-xs text-slate-500">
             <div>
-              <p className="font-semibold text-slate-700 dark:text-slate-300">Authorized Accountant Sign-off:</p>
+              <p className="font-semibold text-slate-700">Authorized Accountant Sign-off:</p>
               <div className="mt-8 border-b border-dashed border-slate-400 w-48"></div>
               <p className="text-[10px] mt-1 text-slate-400">ISIS Lab Financial Comptroller</p>
             </div>
             <div className="text-right">
-              <p className="font-semibold text-slate-700 dark:text-slate-300">Partner Acknowledgment & Stamp:</p>
+              <p className="font-semibold text-slate-700">Partner Acknowledgment & Stamp:</p>
               <div className="mt-8 border-b border-dashed border-slate-400 w-48 ml-auto"></div>
               <p className="text-[10px] mt-1 text-slate-400">Authorized Signatory</p>
             </div>
@@ -378,10 +378,10 @@ export const B2bStatementModal: React.FC<B2bStatementModalProps> = ({
         </div>
 
         {/* Footer (Hidden in Print) */}
-        <div className="print:hidden flex items-center justify-end px-6 py-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/50">
+        <div className="print:hidden flex items-center justify-end px-6 py-4 border-t border-slate-100 bg-slate-50/60">
           <button
             onClick={onClose}
-            className="px-5 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-semibold transition"
+            className="px-5 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-semibold transition cursor-pointer"
           >
             {t('common.close') || 'Close'}
           </button>

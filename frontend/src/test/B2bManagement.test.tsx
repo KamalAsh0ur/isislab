@@ -4,6 +4,7 @@ import { BrowserRouter } from 'react-router-dom';
 import { B2bManagement } from '../pages/B2bManagement';
 import * as b2bServiceModule from '../services/b2b';
 import { LocaleProvider } from '../context/LocaleContext';
+import { AuthProvider } from '../context/AuthContext';
 import type { B2bClient, HomeVisitBooking } from '../types/b2b';
 
 vi.mock('../services/b2b', () => ({
@@ -95,11 +96,13 @@ const mockHomeVisits: HomeVisitBooking[] = [
 
 const renderComponent = () => {
   return render(
-    <LocaleProvider>
-      <BrowserRouter>
-        <B2bManagement />
-      </BrowserRouter>
-    </LocaleProvider>
+    <AuthProvider>
+      <LocaleProvider>
+        <BrowserRouter>
+          <B2bManagement />
+        </BrowserRouter>
+      </LocaleProvider>
+    </AuthProvider>
   );
 };
 
@@ -132,7 +135,8 @@ describe('B2bManagement Component', () => {
       expect(screen.getByText(/HOSP-001/i)).toBeInTheDocument();
     });
 
-    const searchInput = screen.getByPlaceholderText(/بحث|search/i);
+    const searchInputs = screen.getAllByPlaceholderText(/بحث|search/i);
+    const searchInput = searchInputs[searchInputs.length - 1];
     fireEvent.change(searchInput, { target: { value: 'Ahmed' } });
 
     await waitFor(() => {

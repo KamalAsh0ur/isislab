@@ -1,7 +1,10 @@
 #include "utils/Hl7.h"
 #include <algorithm>
+#include <atomic>
 #include <cctype>
+#include <cstdlib>
 #include <ctime>
+#include <iomanip>
 #include <sstream>
 
 namespace opensylab {
@@ -35,8 +38,82 @@ std::string firstNonEmpty(const std::string &a, const std::string &b) {
 
 } // namespace
 
+Hl7Config Hl7Exchange::loadConfig(std::shared_ptr<db::IDatabase> database) {
+  Hl7Config cfg;
+
+  // 1. Check environment variables (ISISLAB_* preferred, OPENSYLAB_* fallback)
+  const char *envSendingApp = std::getenv("ISISLAB_HL7_SENDING_APP");
+  if (!envSendingApp || !*envSendingApp) {
+    envSendingApp = std::getenv("OPENSYLAB_HL7_SENDING_APP");
+  }
+  if (envSendingApp && *envSendingApp) {
+    cfg.sendingApp = envSendingApp;
+  }
+
+  const char *envSendingFac = std::getenv("ISISLAB_HL7_SENDING_FACILITY");
+  if (!envSendingFac || !*envSendingFac) {
+    envSendingFac = std::getenv("OPENSYLAB_HL7_SENDING_FACILITY");
+  }
+  if (envSendingFac && *envSendingFac) {
+    cfg.sendingFacility = envSendingFac;
+  }
+
+  const char *envRecvApp = std::getenv("ISISLAB_HL7_RECEIVING_APP");
+  if (!envRecvApp || !*envRecvApp) {
+    envRecvApp = std::getenv("OPENSYLAB_HL7_RECEIVING_APP");
+  }
+  if (envRecvApp && *envRecvApp) {
+    cfg.receivingApp = envRecvApp;
+  }
+
+  const char *envRecvFac = std::getenv("ISISLAB_HL7_RECEIVING_FACILITY");
+  if (!envRecvFac || !*envRecvFac) {
+    envRecvFac = std::getenv("OPENSYLAB_HL7_RECEIVING_FACILITY");
+  }
+  if (envRecvFac && *envRecvFac) {
+    cfg.receivingFacility = envRecvFac;
+  }
+
+  const char *envCtrlPrefix = std::getenv("ISISLAB_HL7_CONTROL_PREFIX");
+  if (!envCtrlPrefix || !*envCtrlPrefix) {
+    envCtrlPrefix = std::getenv("OPENSYLAB_HL7_CONTROL_PREFIX");
+  }
+  if (envCtrlPrefix && *envCtrlPrefix) {
+    cfg.controlIdPrefix = envCtrlPrefix;
+  }
+
+  // 2. Check persistent database configuration if database is open and env not set
+  if (database) {
+    if (!envSendingApp || !*envSendingApp) {
+      auto dbVal = database->getAuthConfig("hl7_sending_app");
+      if (dbVal && !dbVal->empty()) cfg.sendingApp = *dbVal;
+    }
+    if (!envSendingFac || !*envSendingFac) {
+      auto dbVal = database->getAuthConfig("hl7_sending_facility");
+      if (dbVal && !dbVal->empty()) cfg.sendingFacility = *dbVal;
+    }
+    if (!envRecvApp || !*envRecvApp) {
+      auto dbVal = database->getAuthConfig("hl7_receiving_app");
+      if (dbVal && !dbVal->empty()) cfg.receivingApp = *dbVal;
+    }
+    if (!envRecvFac || !*envRecvFac) {
+      auto dbVal = database->getAuthConfig("hl7_receiving_facility");
+      if (dbVal && !dbVal->empty()) cfg.receivingFacility = *dbVal;
+    }
+    if (!envCtrlPrefix || !*envCtrlPrefix) {
+      auto dbVal = database->getAuthConfig("hl7_control_id_prefix");
+      if (dbVal && !dbVal->empty()) cfg.controlIdPrefix = *dbVal;
+    }
+  }
+
+  return cfg;
+}
+
 Hl7Exchange::Hl7Exchange(std::shared_ptr<db::IDatabase> database)
-    : database_(std::move(database)) {}
+    : database_(std::move(database)), config_(loadConfig(database_)) {}
+
+Hl7Exchange::Hl7Exchange(std::shared_ptr<db::IDatabase> database, const Hl7Config &config)
+    : database_(std::move(database)), config_(config) {}
 
 bool Hl7Exchange::importOruR01Message(const std::string &message,
                                       const std::string &actor,
@@ -300,8 +377,24 @@ std::string Hl7Exchange::exportOruR01Message(
   std::ostringstream out;
   const std::string timestamp = std::to_string(std::time(nullptr));
 
-  out << "MSH|^~\\&|OPENSYLAB|LAB|OPENSYLAB|LAB|" << timestamp
-      << "||ORU^R01|OSY" << timestamp << "|P|2.5.1\r";
+  // Sequence counter guarantees uniqueness across messages generated within the same second
+  static std::atomic<uint32_t> s_msgSeq{1};
+  const uint32_t seq = s_msgSeq.fetch_add(1) % 100000;
+  std::ostringstream seqStream;
+  seqStream << std::setw(5) << std::setfill('0') << seq;
+
+  // Sanitize / escape all configurable fields so special delimiters (| ^ ~ & \) cannot break MSH framing
+  const std::string safeSendingApp = hl7Escape(config_.sendingApp.empty() ? "ISISLAB" : config_.sendingApp);
+  const std::string safeSendingFac = hl7Escape(config_.sendingFacility.empty() ? "LAB" : config_.sendingFacility);
+  const std::string safeRecvApp    = hl7Escape(config_.receivingApp.empty() ? "ISISLAB" : config_.receivingApp);
+  const std::string safeRecvFac    = hl7Escape(config_.receivingFacility.empty() ? "LAB" : config_.receivingFacility);
+  const std::string safePrefix     = hl7Escape(config_.controlIdPrefix.empty() ? "ISIS" : config_.controlIdPrefix);
+
+  const std::string controlId = safePrefix + timestamp + "_" + seqStream.str();
+
+  out << "MSH|^~\\&|" << safeSendingApp << "|" << safeSendingFac << "|"
+      << safeRecvApp << "|" << safeRecvFac << "|" << timestamp
+      << "||ORU^R01|" << controlId << "|P|2.5.1\r";
   out << "PID|1||" << hl7Escape(sample.getPatientId()) << "||"
       << hl7Escape(sample.getPatientName()) << "\r";
   out << "OBR|1|" << hl7Escape(order.getOrderId()) << "|"

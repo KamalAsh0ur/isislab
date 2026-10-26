@@ -70,26 +70,26 @@ export const HomeVisitModal: React.FC<HomeVisitModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="relative w-full max-w-2xl bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+      <div className="relative w-full max-w-2xl bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/50">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50/60">
           <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-teal-500/10 text-teal-600 dark:text-teal-400">
+            <div className="p-2.5 rounded-xl bg-teal-50 text-teal-600 border border-teal-100">
               <Home className="w-6 h-6" />
             </div>
             <div>
-              <h2 className="text-xl font-bold text-slate-900 dark:text-white">
-                {visit ? 'Edit Home Visit Booking' : t('b2b.bookVisit')}
+              <h2 className="text-xl font-bold text-slate-900">
+                {visit ? (t('b2b.editVisit') || 'Edit Home Visit Booking') : t('b2b.bookVisit')}
               </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Mobile Phlebotomy & Home Specimen Collection Scheduling
+              <p className="text-xs text-slate-500">
+                {t('b2b.phlebotomyQueue') || 'Mobile phlebotomy & home specimen collection scheduling'}
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-2 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            className="p-2 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -99,7 +99,7 @@ export const HomeVisitModal: React.FC<HomeVisitModalProps> = ({
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-semibold text-slate-600 mb-1">
                 <span className="flex items-center gap-1.5"><User className="w-3.5 h-3.5 text-slate-400" /> Patient Full Name *</span>
               </label>
               <input
@@ -108,12 +108,12 @@ export const HomeVisitModal: React.FC<HomeVisitModalProps> = ({
                 value={formData.patient_name || ''}
                 onChange={(e) => setFormData({ ...formData, patient_name: e.target.value })}
                 placeholder="Patient Name"
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 outline-none transition"
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-900 text-sm focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 outline-none transition"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-semibold text-slate-600 mb-1">
                 <span className="flex items-center gap-1.5"><Phone className="w-3.5 h-3.5 text-slate-400" /> Phone Number *</span>
               </label>
               <input
@@ -122,14 +122,14 @@ export const HomeVisitModal: React.FC<HomeVisitModalProps> = ({
                 value={formData.patient_phone || ''}
                 onChange={(e) => setFormData({ ...formData, patient_phone: e.target.value })}
                 placeholder="010XXXXXXXX"
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 outline-none transition"
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-900 text-sm focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 outline-none transition"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="md:col-span-2">
-              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-semibold text-slate-600 mb-1">
                 <span className="flex items-center gap-1.5"><MapPin className="w-3.5 h-3.5 text-slate-400" /> Address *</span>
               </label>
               <input
@@ -138,12 +138,12 @@ export const HomeVisitModal: React.FC<HomeVisitModalProps> = ({
                 value={formData.patient_address || ''}
                 onChange={(e) => setFormData({ ...formData, patient_address: e.target.value })}
                 placeholder="Building, Street, Floor, Apt, Area"
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 outline-none transition"
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-900 text-sm focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 outline-none transition"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-semibold text-slate-600 mb-1">
                 Landmark / Notes
               </label>
               <input
@@ -151,33 +151,33 @@ export const HomeVisitModal: React.FC<HomeVisitModalProps> = ({
                 value={formData.landmark || ''}
                 onChange={(e) => setFormData({ ...formData, landmark: e.target.value })}
                 placeholder="Near Mosque, Metro, etc."
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 outline-none transition"
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-900 text-sm focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 outline-none transition"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
-                <span className="flex items-center gap-1.5"><Calendar className="w-3.5 h-3.5 text-teal-500" /> {t('b2b.scheduledDate')} *</span>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">
+                <span className="flex items-center gap-1.5"><Calendar className="w-3.5 h-3.5 text-teal-600" /> {t('b2b.scheduledDate')} *</span>
               </label>
               <input
                 type="date"
                 required
                 value={formData.scheduled_date || ''}
                 onChange={(e) => setFormData({ ...formData, scheduled_date: e.target.value })}
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 outline-none transition"
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-900 text-sm focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 outline-none transition"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
-                <span className="flex items-center gap-1.5"><Clock className="w-3.5 h-3.5 text-teal-500" /> {t('b2b.timeSlot')}</span>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">
+                <span className="flex items-center gap-1.5"><Clock className="w-3.5 h-3.5 text-teal-600" /> {t('b2b.timeSlot')}</span>
               </label>
               <select
                 value={formData.scheduled_time_slot || '09:00 - 12:00'}
                 onChange={(e) => setFormData({ ...formData, scheduled_time_slot: e.target.value })}
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 outline-none transition"
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-900 text-sm focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 outline-none transition"
               >
                 <option value="08:00 - 10:00">08:00 AM - 10:00 AM</option>
                 <option value="10:00 - 12:00">10:00 AM - 12:00 PM</option>
@@ -189,8 +189,8 @@ export const HomeVisitModal: React.FC<HomeVisitModalProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
-                <span className="flex items-center gap-1.5"><DollarSign className="w-3.5 h-3.5 text-emerald-500" /> {t('b2b.visitFee')} (EGP)</span>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">
+                <span className="flex items-center gap-1.5"><DollarSign className="w-3.5 h-3.5 text-emerald-600" /> {t('b2b.visitFee')} (EGP)</span>
               </label>
               <input
                 type="number"
@@ -198,33 +198,33 @@ export const HomeVisitModal: React.FC<HomeVisitModalProps> = ({
                 step="10"
                 value={formData.visit_fee ?? 100}
                 onChange={(e) => setFormData({ ...formData, visit_fee: parseFloat(e.target.value) || 0 })}
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm font-bold focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 outline-none transition"
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-900 text-sm font-bold focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 outline-none transition"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
-                <span className="flex items-center gap-1.5"><Stethoscope className="w-3.5 h-3.5 text-teal-500" /> {t('b2b.phlebotomist')}</span>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">
+                <span className="flex items-center gap-1.5"><Stethoscope className="w-3.5 h-3.5 text-teal-600" /> {t('b2b.phlebotomist')}</span>
               </label>
               <input
                 type="text"
                 value={formData.assigned_phlebotomist || ''}
                 onChange={(e) => setFormData({ ...formData, assigned_phlebotomist: e.target.value })}
                 placeholder="Nurse / Specialist Name"
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 outline-none transition"
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-900 text-sm focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 outline-none transition"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-semibold text-slate-600 mb-1">
                 {t('b2b.status')}
               </label>
               <select
                 value={formData.status || 'PENDING'}
                 onChange={(e) => setFormData({ ...formData, status: e.target.value as HomeVisitStatus })}
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 outline-none transition"
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-900 text-sm focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 outline-none transition"
               >
                 <option value="PENDING">Pending Scheduling</option>
                 <option value="DISPATCHED">Dispatched to Patient</option>
@@ -235,7 +235,7 @@ export const HomeVisitModal: React.FC<HomeVisitModalProps> = ({
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-semibold text-slate-600 mb-1">
               Requested Tests / Analyses *
             </label>
             <textarea
@@ -244,12 +244,12 @@ export const HomeVisitModal: React.FC<HomeVisitModalProps> = ({
               value={formData.requested_tests || ''}
               onChange={(e) => setFormData({ ...formData, requested_tests: e.target.value })}
               placeholder="e.g. CBC, Fasting Blood Sugar, Lipid Profile, Liver Function Tests"
-              className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 outline-none transition"
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-900 text-sm focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 outline-none transition"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-semibold text-slate-600 mb-1">
               {t('b2b.notes')}
             </label>
             <input
@@ -257,23 +257,23 @@ export const HomeVisitModal: React.FC<HomeVisitModalProps> = ({
               value={formData.notes || ''}
               onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
               placeholder="Fasting instructions, elderly patient special care, etc."
-              className="w-full px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-xs outline-none transition"
+              className="w-full px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-slate-900 text-xs outline-none transition"
             />
           </div>
 
           {/* Footer */}
-          <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100 dark:border-slate-800">
+          <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
             <button
               type="button"
               onClick={onClose}
-              className="px-5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 text-sm font-medium transition"
+              className="px-5 py-2.5 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 text-sm font-medium transition cursor-pointer"
             >
               {t('common.cancel')}
             </button>
             <button
               type="submit"
               disabled={loading}
-              className="px-6 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-medium text-sm shadow-sm shadow-teal-600/20 transition disabled:opacity-50"
+              className="px-6 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-medium text-sm shadow-sm shadow-teal-600/20 transition disabled:opacity-50 cursor-pointer"
             >
               {loading ? t('common.loading') : t('common.save')}
             </button>

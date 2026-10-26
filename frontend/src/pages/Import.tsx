@@ -343,7 +343,11 @@ export const Import = () => {
         const e = r.response?.data?.error;
         msg = e?.hint ? `${e.message || msg} (${e.hint})` : (e?.message ?? msg);
       } else if (err instanceof Error) {
-        msg = err.message;
+        if (err.message.includes('timeout')) {
+          msg = t('import.inspectTimeout') || 'استغرقت عملية فحص قواعد البيانات وقتاً أطول من المتوقع في المتصفح. يرجى إعادة المحاولة.';
+        } else {
+          msg = err.message;
+        }
       }
       setLegacyInspectError(msg);
     } finally {
@@ -387,7 +391,11 @@ export const Import = () => {
         const e = r.response?.data?.error;
         msg = e?.hint ? `${e.message || msg} (${e.hint})` : (e?.message ?? msg);
       } else if (err instanceof Error) {
-        msg = err.message;
+        if (err.message.includes('timeout')) {
+          msg = t('import.migrationTimeout') || 'استغرقت عملية ترحيل ومعالجة البيانات وقتاً أطول من المتوقع في المتصفح. يمكنك متابعة العملية أو إعادة المحاولة.';
+        } else {
+          msg = err.message;
+        }
       }
       setLegacyRestoreError(msg);
     } finally {

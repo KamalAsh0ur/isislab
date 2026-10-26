@@ -57,3 +57,63 @@ export interface OrderListResponse {
   limit: number;
   offset: number;
 }
+
+export interface OrderReceiptTest {
+  test_code: string;
+  name_en: string;
+  name_ar: string;
+  department: string;
+  price: number;
+  quantity: number;
+  line_total: number;
+}
+
+export interface OrderReceiptFinancials {
+  subtotal: number;
+  discount_type: 'NONE' | 'PERCENTAGE' | 'FIXED';
+  discount_value: number;
+  discount_amount: number;
+  net_total: number;
+  paid: number;
+  balance: number;
+  payment_status: 'PAID' | 'PARTIALLY_PAID' | 'UNPAID';
+}
+
+export interface OrderReceiptPayment {
+  id: number;
+  amount: number;
+  method: string;
+  reference?: string;
+  created_by?: string;
+  created_at: number;
+  notes?: string;
+}
+
+export interface OrderReceiptData {
+  receipt_number: string;
+  invoice_number: string;
+  receipt_date: number;
+  order: {
+    id: number;
+    order_id: string;
+    sample_id: string;
+    test_type: string;
+    status: string;
+    priority: string;
+    requested_date: number;
+    requested_by: string;
+    notes: string;
+  };
+  patient: {
+    patient_id: string;
+    name_ar: string;
+    name_en: string;
+    phone: string;
+    date_of_birth?: string;
+    sex?: string;
+    national_id?: string;
+  };
+  tests: OrderReceiptTest[];
+  financials: OrderReceiptFinancials;
+  payments: OrderReceiptPayment[];
+}

@@ -5,6 +5,7 @@
 #include <ctime>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace opensylab {
 namespace auth {
@@ -18,12 +19,13 @@ namespace auth {
 class JwtAuth {
 public:
   /**
-   * @brief Configuration for JWT token generation
+   * @brief Configuration for JWT token generation and validation
    */
   struct JwtConfig {
     std::string secret;              ///< Secret key for signing (min 256 bits)
     int expirationMinutes = 60;      ///< Token expiration time in minutes
-    std::string issuer = "opensylab"; ///< Token issuer identifier
+    std::string issuer = "isislab";  ///< Primary token issuer identifier (default: isislab)
+    std::vector<std::string> acceptedIssuers = {"isislab", "opensylab"}; ///< Issuers accepted during verification (migration window)
   };
 
   /**

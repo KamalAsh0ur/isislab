@@ -1534,6 +1534,20 @@ bool test_api_ClinicalTemplates_CrudAndGovernance() {
   return true;
 }
 
+bool test_api_Cors_ValidOrigins();
+bool test_api_Cors_InvalidSchemes();
+bool test_api_Cors_RejectsPathsQueriesFragments();
+bool test_api_Cors_RejectsCredentials();
+bool test_api_Cors_RejectsMalformedAndControlChars();
+bool test_api_Cors_PrecedenceAndFallback();
+bool test_api_Jwt_DefaultIssuerIsIsislab();
+bool test_api_Jwt_AcceptsMigrationIssuers();
+bool test_api_Jwt_RejectsUntrustedIssuer();
+bool test_api_Jwt_ConfigurableIssuer();
+bool test_api_Catalog_Pricing_AdminUpdateAndValidation();
+bool test_api_Catalog_OrderPriceSnapshot_Immutability();
+bool test_api_Patient_ThreeComponentNameAndPhoneValidation();
+
 void registerApiTests() {
   registerTest("Api::SerializeSampleJson", test_api_SerializeSampleJson);
   registerTest("Api::SerializeOrderJson", test_api_SerializeOrderJson);
@@ -1602,4 +1616,434 @@ void registerApiTests() {
                test_api_ClinicalInterpretation_AmendmentWorkflow);
   registerTest("Api::ClinicalTemplates_CrudAndGovernance",
                test_api_ClinicalTemplates_CrudAndGovernance);
+  registerTest("Api::Cors_ValidOrigins", test_api_Cors_ValidOrigins);
+  registerTest("Api::Cors_InvalidSchemes", test_api_Cors_InvalidSchemes);
+  registerTest("Api::Cors_RejectsPathsQueriesFragments", test_api_Cors_RejectsPathsQueriesFragments);
+  registerTest("Api::Cors_RejectsCredentials", test_api_Cors_RejectsCredentials);
+  registerTest("Api::Cors_RejectsMalformedAndControlChars", test_api_Cors_RejectsMalformedAndControlChars);
+  registerTest("Api::Cors_PrecedenceAndFallback", test_api_Cors_PrecedenceAndFallback);
+  registerTest("Api::Jwt_DefaultIssuerIsIsislab", test_api_Jwt_DefaultIssuerIsIsislab);
+  registerTest("Api::Jwt_AcceptsMigrationIssuers", test_api_Jwt_AcceptsMigrationIssuers);
+  registerTest("Api::Jwt_RejectsUntrustedIssuer", test_api_Jwt_RejectsUntrustedIssuer);
+  registerTest("Api::Jwt_ConfigurableIssuer", test_api_Jwt_ConfigurableIssuer);
+  registerTest("Api::Catalog_Pricing_AdminUpdateAndValidation", test_api_Catalog_Pricing_AdminUpdateAndValidation);
+  registerTest("Api::Catalog_OrderPriceSnapshot_Immutability", test_api_Catalog_OrderPriceSnapshot_Immutability);
+  registerTest("Api::Patient_ThreeComponentNameAndPhoneValidation", test_api_Patient_ThreeComponentNameAndPhoneValidation);
 }
+
+bool test_api_Cors_ValidOrigins() {
+  std::string sanitized;
+  std::string err;
+
+  // Standard localhost development origin
+  ASSERT_TRUE(ApiServer::validateOrigin("http://localhost:5173", sanitized, err));
+  ASSERT_EQ(sanitized, "http://localhost:5173");
+
+  // Loopback IP with custom port
+  ASSERT_TRUE(ApiServer::validateOrigin("http://127.0.0.1:8080", sanitized, err));
+  ASSERT_EQ(sanitized, "http://127.0.0.1:8080");
+
+  // Production HTTPS origin with port
+  ASSERT_TRUE(ApiServer::validateOrigin("https://lims.hospital.local:8443", sanitized, err));
+  ASSERT_EQ(sanitized, "https://lims.hospital.local:8443");
+
+  // Uppercase scheme / host normalization
+  ASSERT_TRUE(ApiServer::validateOrigin("HTTP://MY-LAB.INTERNAL:3000", sanitized, err));
+  ASSERT_EQ(sanitized, "http://my-lab.internal:3000");
+
+  // IPv6 loopback
+  ASSERT_TRUE(ApiServer::validateOrigin("http://[::1]:5173", sanitized, err));
+  ASSERT_EQ(sanitized, "http://[::1]:5173");
+
+  // Special wildcards and null
+  ASSERT_TRUE(ApiServer::validateOrigin("*", sanitized, err));
+  ASSERT_EQ(sanitized, "*");
+  ASSERT_TRUE(ApiServer::validateOrigin("null", sanitized, err));
+  ASSERT_EQ(sanitized, "null");
+
+  return true;
+}
+
+bool test_api_Cors_InvalidSchemes() {
+  std::string sanitized;
+  std::string err;
+
+  ASSERT_FALSE(ApiServer::validateOrigin("ftp://localhost:5173", sanitized, err));
+  ASSERT_FALSE(ApiServer::validateOrigin("javascript:alert(1)", sanitized, err));
+  ASSERT_FALSE(ApiServer::validateOrigin("data:text/html,test", sanitized, err));
+  ASSERT_FALSE(ApiServer::validateOrigin("file:///C:/path", sanitized, err));
+  return true;
+}
+
+bool test_api_Cors_RejectsPathsQueriesFragments() {
+  std::string sanitized;
+  std::string err;
+
+  // RFC 6454: Origins must not contain paths, queries, or fragments
+  ASSERT_FALSE(ApiServer::validateOrigin("http://localhost:5173/api", sanitized, err));
+  ASSERT_FALSE(ApiServer::validateOrigin("http://localhost:5173/", sanitized, err));
+  ASSERT_FALSE(ApiServer::validateOrigin("http://localhost:5173?token=secret", sanitized, err));
+  ASSERT_FALSE(ApiServer::validateOrigin("http://localhost:5173#anchor", sanitized, err));
+  return true;
+}
+
+bool test_api_Cors_RejectsCredentials() {
+  std::string sanitized;
+  std::string err;
+
+  // RFC 6454: Origins must not contain user credentials
+  ASSERT_FALSE(ApiServer::validateOrigin("http://admin:secret@localhost:5173", sanitized, err));
+  ASSERT_FALSE(ApiServer::validateOrigin("http://user@hospital.local", sanitized, err));
+  return true;
+}
+
+bool test_api_Cors_RejectsMalformedAndControlChars() {
+  std::string sanitized;
+  std::string err;
+
+  // Empty or whitespace
+  ASSERT_FALSE(ApiServer::validateOrigin("", sanitized, err));
+  ASSERT_FALSE(ApiServer::validateOrigin("   ", sanitized, err));
+
+  // Missing scheme delimiter
+  ASSERT_FALSE(ApiServer::validateOrigin("localhost:5173", sanitized, err));
+  ASSERT_FALSE(ApiServer::validateOrigin("http:localhost", sanitized, err));
+
+  // Port invalid or out of range
+  ASSERT_FALSE(ApiServer::validateOrigin("http://localhost:abc", sanitized, err));
+  ASSERT_FALSE(ApiServer::validateOrigin("http://localhost:0", sanitized, err));
+  ASSERT_FALSE(ApiServer::validateOrigin("http://localhost:70000", sanitized, err));
+
+  // HTTP response splitting attempt (CR/LF)
+  ASSERT_FALSE(ApiServer::validateOrigin("http://localhost:5173\r\nX-Injected: Bad", sanitized, err));
+  return true;
+}
+
+bool test_api_Cors_PrecedenceAndFallback() {
+#ifdef _WIN32
+  // Helper to set and unset environment variables
+  auto setEnv = [](const char *name, const char *val) {
+    _putenv_s(name, val);
+  };
+  auto unsetEnv = [](const char *name) {
+    _putenv_s(name, "");
+  };
+
+  // Case 1: Both set -> ISISLAB_CORS_ORIGIN takes precedence
+  setEnv("ISISLAB_CORS_ORIGIN", "https://isislab-preferred.local:443");
+  setEnv("OPENSYLAB_CORS_ORIGIN", "http://opensylab-fallback.local:8080");
+  {
+    ApiServer server(nullptr, 8080);
+    ASSERT_EQ(server.getCorsOrigin(), "https://isislab-preferred.local:443");
+  }
+
+  // Case 2: Only legacy key set -> falls back to OPENSYLAB_CORS_ORIGIN
+  unsetEnv("ISISLAB_CORS_ORIGIN");
+  setEnv("OPENSYLAB_CORS_ORIGIN", "http://opensylab-fallback.local:8080");
+  {
+    ApiServer server(nullptr, 8080);
+    ASSERT_EQ(server.getCorsOrigin(), "http://opensylab-fallback.local:8080");
+  }
+
+  // Case 3: Neither set in development -> defaults to http://localhost:5173
+  unsetEnv("ISISLAB_CORS_ORIGIN");
+  unsetEnv("OPENSYLAB_CORS_ORIGIN");
+  unsetEnv("ISISLAB_ENV");
+  unsetEnv("OPENSYLAB_ENV");
+  {
+    ApiServer server(nullptr, 8080);
+    ASSERT_EQ(server.getCorsOrigin(), "http://localhost:5173");
+  }
+
+  // Case 4: Neither set in production -> defaults to http://localhost (port 80)
+  setEnv("ISISLAB_ENV", "production");
+  {
+    ApiServer server(nullptr, 8080);
+    ASSERT_EQ(server.getCorsOrigin(), "http://localhost");
+  }
+
+  // Case 5: Invalid origin in production -> falls back to http://localhost
+  setEnv("ISISLAB_CORS_ORIGIN", "http://evil.com/path_not_allowed");
+  {
+    ApiServer server(nullptr, 8080);
+    ASSERT_EQ(server.getCorsOrigin(), "http://localhost");
+  }
+
+  // Case 6: Explicit origin in production overrides production default
+  setEnv("ISISLAB_CORS_ORIGIN", "https://lims.hospital.local:8443");
+  {
+    ApiServer server(nullptr, 8080);
+    ASSERT_EQ(server.getCorsOrigin(), "https://lims.hospital.local:8443");
+  }
+
+  unsetEnv("ISISLAB_ENV");
+  unsetEnv("ISISLAB_CORS_ORIGIN");
+  unsetEnv("OPENSYLAB_CORS_ORIGIN");
+#endif
+  return true;
+}
+
+bool test_api_Jwt_DefaultIssuerIsIsislab() {
+  auth::JwtAuth::JwtConfig cfg;
+  cfg.secret = "0123456789abcdef0123456789abcdef";
+  ASSERT_EQ(cfg.issuer, "isislab");
+
+  auth::JwtAuth auth(cfg);
+  const std::string token = auth.generateToken(1, "admin", "ADMIN");
+  const auto payload = auth.validateToken(token);
+  ASSERT_TRUE(payload.has_value());
+  ASSERT_EQ(payload->issuer, "isislab");
+  ASSERT_EQ(payload->username, "admin");
+  ASSERT_EQ(payload->role, "ADMIN");
+  return true;
+}
+
+bool test_api_Jwt_AcceptsMigrationIssuers() {
+  // 1. Legacy token generated with opensylab issuer
+  auth::JwtAuth::JwtConfig legacyCfg;
+  legacyCfg.secret = "0123456789abcdef0123456789abcdef";
+  legacyCfg.issuer = "opensylab";
+  auth::JwtAuth legacyAuth(legacyCfg);
+  const std::string legacyToken = legacyAuth.generateToken(42, "legacy_doc", "OPERATOR");
+
+  // 2. Modern server with default isislab issuer
+  auth::JwtAuth::JwtConfig modernCfg;
+  modernCfg.secret = "0123456789abcdef0123456789abcdef";
+  auth::JwtAuth modernAuth(modernCfg);
+
+  // Modern server must accept legacy token during migration window
+  const auto verifiedLegacy = modernAuth.validateToken(legacyToken);
+  ASSERT_TRUE(verifiedLegacy.has_value());
+  ASSERT_EQ(verifiedLegacy->issuer, "opensylab");
+  ASSERT_EQ(verifiedLegacy->userId, 42);
+  ASSERT_EQ(verifiedLegacy->username, "legacy_doc");
+
+  // 3. Modern server must also accept modern isislab token
+  const std::string modernToken = modernAuth.generateToken(43, "modern_doc", "OPERATOR");
+  const auto verifiedModern = modernAuth.validateToken(modernToken);
+  ASSERT_TRUE(verifiedModern.has_value());
+  ASSERT_EQ(verifiedModern->issuer, "isislab");
+  ASSERT_EQ(verifiedModern->userId, 43);
+  ASSERT_EQ(verifiedModern->username, "modern_doc");
+
+  return true;
+}
+
+bool test_api_Jwt_RejectsUntrustedIssuer() {
+  // Token generated with unauthorized rogue issuer
+  auth::JwtAuth::JwtConfig rogueCfg;
+  rogueCfg.secret = "0123456789abcdef0123456789abcdef";
+  rogueCfg.issuer = "untrusted_third_party";
+  auth::JwtAuth rogueAuth(rogueCfg);
+  const std::string rogueToken = rogueAuth.generateToken(99, "rogue_user", "ADMIN");
+
+  // Modern server with default accepted issuers
+  auth::JwtAuth::JwtConfig modernCfg;
+  modernCfg.secret = "0123456789abcdef0123456789abcdef";
+  auth::JwtAuth modernAuth(modernCfg);
+
+  // Must reject untrusted issuer even with valid HMAC signature
+  const auto result = modernAuth.validateToken(rogueToken);
+  ASSERT_FALSE(result.has_value());
+
+  return true;
+}
+
+bool test_api_Jwt_ConfigurableIssuer() {
+  // Custom hospital enterprise federation issuer
+  auth::JwtAuth::JwtConfig customCfg;
+  customCfg.secret = "0123456789abcdef0123456789abcdef";
+  customCfg.issuer = "cairo_central_hospital";
+  customCfg.acceptedIssuers = {"cairo_central_hospital"};
+
+  auth::JwtAuth customAuth(customCfg);
+  const std::string token = customAuth.generateToken(10, "hospital_director", "ADMIN");
+  const auto payload = customAuth.validateToken(token);
+  ASSERT_TRUE(payload.has_value());
+  ASSERT_EQ(payload->issuer, "cairo_central_hospital");
+
+  // Old opensylab token rejected when custom acceptedIssuers restricts it
+  auth::JwtAuth::JwtConfig legacyCfg;
+  legacyCfg.secret = "0123456789abcdef0123456789abcdef";
+  legacyCfg.issuer = "opensylab";
+  auth::JwtAuth legacyAuth(legacyCfg);
+  const std::string legacyToken = legacyAuth.generateToken(11, "legacy_user", "OPERATOR");
+
+  ASSERT_FALSE(customAuth.validateToken(legacyToken).has_value());
+  return true;
+}
+
+bool test_api_Catalog_Pricing_AdminUpdateAndValidation() {
+  std::string dbPath = uniqueDbPath();
+  auto db = std::make_shared<Database>(dbPath);
+  ASSERT_TRUE(db->open());
+  ASSERT_TRUE(db->initializeSchema());
+  ASSERT_TRUE(db->upsertApiKey("adminkey-000000000000000000000000", true, "ADMIN"));
+  ASSERT_TRUE(db->upsertApiKey("operatorkey-000000000000000000000000", true, "OPERATOR"));
+
+  // 1. Create a test definition with price
+  core::TestDefinition td("CBC", "صورة دم كاملة", "Complete Blood Count", "CBC", "Hematology", "Hematology");
+  td.setPrice(150.0);
+  td.setSpecimenType("Whole Blood");
+  td.setContainer("EDTA");
+  ASSERT_TRUE(db->createTestDefinition(td, "admin"));
+
+  ApiRouter router(db);
+
+  // 2. Query test definition and check price is returned
+  ApiRequest getReq;
+  getReq.method = "GET";
+  getReq.path = "/api/v1/catalog/tests";
+  getReq.headers["x-api-key"] = "operatorkey-000000000000000000000000";
+  ApiResponse getRes = router.handleRequest(getReq);
+  ASSERT_EQ(getRes.status, 200);
+  ASSERT_TRUE(getRes.body.find("\"price\":150") != std::string::npos);
+
+  // 3. Unauthorized operator attempt to update price -> 403 Forbidden
+  ApiRequest opPutReq;
+  opPutReq.method = "PUT";
+  opPutReq.path = "/api/v1/catalog/tests/1";
+  opPutReq.headers["x-api-key"] = "operatorkey-000000000000000000000000";
+  opPutReq.headers["content-type"] = "application/json";
+  opPutReq.body = "{\"price\":\"200.0\"}";
+  ApiResponse opPutRes = router.handleRequest(opPutReq);
+  ASSERT_EQ(opPutRes.status, 403);
+
+  // 4. Admin attempt to set negative price -> 400 Validation Error
+  ApiRequest negPutReq;
+  negPutReq.method = "PUT";
+  negPutReq.path = "/api/v1/catalog/tests/1";
+  negPutReq.headers["x-api-key"] = "adminkey-000000000000000000000000";
+  negPutReq.headers["content-type"] = "application/json";
+  negPutReq.body = "{\"price\":\"-50.0\"}";
+  ApiResponse negPutRes = router.handleRequest(negPutReq);
+  ASSERT_EQ(negPutRes.status, 400);
+
+  // 5. Admin updates price to 220.0 -> 200 Success
+  ApiRequest adminPutReq;
+  adminPutReq.method = "PUT";
+  adminPutReq.path = "/api/v1/catalog/tests/1";
+  adminPutReq.headers["x-api-key"] = "adminkey-000000000000000000000000";
+  adminPutReq.headers["content-type"] = "application/json";
+  adminPutReq.body = "{\"price\":\"220.0\"}";
+  ApiResponse adminPutRes = router.handleRequest(adminPutReq);
+  ASSERT_EQ(adminPutRes.status, 200);
+
+  // 6. Verify updated price persists in database
+  auto updatedDef = db->getTestDefinition(1);
+  ASSERT_TRUE(updatedDef != nullptr);
+  ASSERT_EQ(updatedDef->getPrice(), 220.0);
+
+  db->close();
+  std::remove(dbPath.c_str());
+  return true;
+}
+
+bool test_api_Catalog_OrderPriceSnapshot_Immutability() {
+  std::string dbPath = uniqueDbPath();
+  auto db = std::make_shared<Database>(dbPath);
+  ASSERT_TRUE(db->open());
+  ASSERT_TRUE(db->initializeSchema());
+  ASSERT_TRUE(db->upsertApiKey("adminkey-000000000000000000000000", true, "ADMIN"));
+
+  // 1. Create catalog test definition with initial price = 300.0
+  core::TestDefinition td("LIPID", "تحليل دهون", "Lipid Profile", "LIPID", "Biochemistry", "Biochemistry");
+  td.setPrice(300.0);
+  ASSERT_TRUE(db->createTestDefinition(td, "admin"));
+
+  // 2. Create sample and order with the test
+  core::Sample sample("SMP-999", "P-999");
+  ASSERT_TRUE(db->createSample(sample, "admin"));
+
+  core::Order order("ORD-999", "SMP-999", "LIPID");
+  order.setTestDefinitionId(1);
+  order.setPrice(300.0);
+  order.setRequestedBy("Dr. Fawzy");
+  ASSERT_TRUE(db->createOrder(order, "admin"));
+
+  // 3. Admin modifies catalog price later to 450.0
+  ApiRouter router(db);
+  ApiRequest putReq;
+  putReq.method = "PUT";
+  putReq.path = "/api/v1/catalog/tests/1";
+  putReq.headers["x-api-key"] = "adminkey-000000000000000000000000";
+  putReq.headers["content-type"] = "application/json";
+  putReq.body = "{\"price\":\"450.0\"}";
+  ApiResponse putRes = router.handleRequest(putReq);
+  ASSERT_EQ(putRes.status, 200);
+
+  // 4. Historical order must remain unchanged with snapshot price = 300.0
+  auto histOrder = db->getOrderByOrderId("ORD-999");
+  ASSERT_TRUE(histOrder != nullptr);
+  ASSERT_EQ(histOrder->getPrice(), 300.0);
+  ASSERT_EQ(histOrder->getNetPrice(), 300.0);
+
+  // Catalog test definition has the new price 450.0
+  auto catDef = db->getTestDefinition(1);
+  ASSERT_TRUE(catDef != nullptr);
+  ASSERT_EQ(catDef->getPrice(), 450.0);
+
+  db->close();
+  std::remove(dbPath.c_str());
+  return true;
+}
+
+bool test_api_Patient_ThreeComponentNameAndPhoneValidation() {
+  std::string dbPath = uniqueDbPath();
+  auto db = std::make_shared<Database>(dbPath);
+  ASSERT_TRUE(db->open());
+  ASSERT_TRUE(db->initializeSchema());
+  ASSERT_TRUE(db->upsertApiKey("adminkey-000000000000000000000000", true, "ADMIN"));
+
+  ApiRouter router(db);
+
+  // 1. Two-component name rejected (fails 3-component rule)
+  ApiRequest twoPartReq;
+  twoPartReq.method = "POST";
+  twoPartReq.path = "/api/v1/patients";
+  twoPartReq.headers["x-api-key"] = "adminkey-000000000000000000000000";
+  twoPartReq.headers["content-type"] = "application/json";
+  twoPartReq.body = "{\"patient_id\":\"P-101\",\"name_ar\":\"محمد علي\",\"phone\":\"01012345678\"}";
+  ApiResponse twoPartRes = router.handleRequest(twoPartReq);
+  ASSERT_EQ(twoPartRes.status, 400);
+  ASSERT_TRUE(twoPartRes.body.find("three name components") != std::string::npos);
+
+  // 2. Missing phone rejected
+  ApiRequest noPhoneReq;
+  noPhoneReq.method = "POST";
+  noPhoneReq.path = "/api/v1/patients";
+  noPhoneReq.headers["x-api-key"] = "adminkey-000000000000000000000000";
+  noPhoneReq.headers["content-type"] = "application/json";
+  noPhoneReq.body = "{\"patient_id\":\"P-102\",\"name_ar\":\"محمد علي حسن\",\"phone\":\"\"}";
+  ApiResponse noPhoneRes = router.handleRequest(noPhoneReq);
+  ASSERT_EQ(noPhoneRes.status, 400);
+  ASSERT_TRUE(noPhoneRes.body.find("telephone number") != std::string::npos);
+
+  // 3. Valid 3-component name + phone succeeds
+  ApiRequest validReq;
+  validReq.method = "POST";
+  validReq.path = "/api/v1/patients";
+  validReq.headers["x-api-key"] = "adminkey-000000000000000000000000";
+  validReq.headers["content-type"] = "application/json";
+  validReq.body = "{\"patient_id\":\"P-103\",\"name_ar\":\"أحمد محمود إبراهيم\",\"name_en\":\"Ahmed Mahmoud Ibrahim\",\"phone\":\"01098765432\"}";
+  ApiResponse validRes = router.handleRequest(validReq);
+  ASSERT_EQ(validRes.status, 201);
+  ASSERT_TRUE(validRes.body.find("\"status\":\"success\"") != std::string::npos);
+  ASSERT_TRUE(validRes.body.find("\"patient_id\":\"P-103\"") != std::string::npos);
+
+  // 4. Match search by phone detects candidate
+  ApiRequest matchReq;
+  matchReq.method = "GET";
+  matchReq.path = "/api/v1/patients/match?phone=01098765432";
+  matchReq.headers["x-api-key"] = "adminkey-000000000000000000000000";
+  ApiResponse matchRes = router.handleRequest(matchReq);
+  ASSERT_EQ(matchRes.status, 200);
+  ASSERT_TRUE(matchRes.body.find("\"patient_id\":\"P-103\"") != std::string::npos);
+  ASSERT_TRUE(matchRes.body.find("\"match_type\":\"PHONE_MATCH\"") != std::string::npos ||
+              matchRes.body.find("\"match_type\":\"EXACT_MATCH\"") != std::string::npos);
+
+  db->close();
+  std::remove(dbPath.c_str());
+  return true;
+}
+

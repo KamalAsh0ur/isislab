@@ -535,7 +535,17 @@ ApiRouter::ApiRouter(std::shared_ptr<db::IDatabase> database)
     } catch (...) {}
   }
   jwtConfig.expirationMinutes = expMin;
-  jwtConfig.issuer = "opensylab";
+
+  const char *envIssuer = std::getenv("ISISLAB_JWT_ISSUER");
+  if (envIssuer == nullptr || std::strlen(envIssuer) == 0) {
+    envIssuer = std::getenv("OPENSYLAB_JWT_ISSUER");
+  }
+  if (envIssuer != nullptr && std::strlen(envIssuer) > 0) {
+    jwtConfig.issuer = envIssuer;
+  } else {
+    jwtConfig.issuer = "isislab";
+  }
+  jwtConfig.acceptedIssuers = {jwtConfig.issuer, "isislab", "opensylab"};
 
   jwtAuth_ = std::make_unique<auth::JwtAuth>(jwtConfig);
 
@@ -2125,6 +2135,265 @@ ApiResponse ApiRouter::handleGetOrder(const RouteContext &ctx) const {
                      "application/json"};
 }
 
+ApiResponse ApiRouter::handleGetOrderReceipt(const RouteContext &ctx) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Unauthorized", "Please authenticate.");
+  }
+
+  // Path is /api/v1/orders/<orderId>/receipt
+  const std::string prefix = "/api/v1/orders/";
+  const std::string suffix = "/receipt";
+  auto startPos = ctx.path.find(prefix);
+  auto endPos = ctx.path.find(suffix);
+  if (startPos == std::string::npos || endPos == std::string::npos || endPos <= startPos + prefix.size()) {
+    return makeError(400, "validation_error", "Invalid URL path", "Expected /api/v1/orders/{order_id}/receipt");
+  }
+
+  const std::string orderId = urlDecode(ctx.path.substr(startPos + prefix.size(), endPos - (startPos + prefix.size())));
+  if (orderId.empty()) {
+    return makeError(400, "validation_error", "Missing order_id", "Provide order_id in URL path.");
+  }
+
+  std::unique_ptr<core::Order> order;
+  int numericId = 0;
+  if (parseIntValue(orderId, numericId) && numericId > 0) {
+    order = database_->getOrder(numericId);
+  }
+  if (!order) {
+    database_->clearError();
+    order = database_->getOrderByOrderId(orderId);
+  }
+  if (!order) {
+    return makeError(404, "not_found", "Order not found", "Verify the order_id.");
+  }
+
+  // Patient details
+  std::unique_ptr<core::Patient> patient;
+  if (order->getPatientId() > 0) {
+    patient = database_->getPatient(order->getPatientId());
+  } else if (!order->getSampleId().empty()) {
+    auto sample = database_->getSampleByBarcode(order->getSampleId());
+    if (sample && !sample->getPatientId().empty()) {
+      auto matches = database_->searchPatients(sample->getPatientId());
+      if (!matches.empty()) {
+        patient = std::move(matches.front());
+      }
+    }
+  }
+
+  // Itemized test(s)
+  nlohmann::json testsArr = nlohmann::json::array();
+  if (order->getTestDefinitionId() > 0) {
+    auto td = database_->getTestDefinition(order->getTestDefinitionId());
+    nlohmann::json t;
+    t["test_code"] = td ? td->getTestCode() : "";
+    t["name_en"] = td ? td->getNameEn() : order->getTestType();
+    t["name_ar"] = td ? td->getNameAr() : "";
+    t["department"] = td ? td->getDepartment() : "";
+    t["price"] = order->getPrice();
+    t["quantity"] = 1;
+    t["line_total"] = order->getPrice();
+    testsArr.push_back(t);
+  } else {
+    nlohmann::json t;
+    t["test_code"] = "";
+    t["name_en"] = order->getTestType();
+    t["name_ar"] = "";
+    t["department"] = "";
+    t["price"] = order->getPrice();
+    t["quantity"] = 1;
+    t["line_total"] = order->getPrice();
+    testsArr.push_back(t);
+  }
+
+  // Linked invoice & payment records
+  const std::string invNumber = "INV-" + order->getOrderId();
+  auto invoice = database_->getInvoiceByNumber(invNumber);
+  if (!invoice) {
+    core::Invoice inv;
+    inv.setInvoiceNumber(invNumber);
+    inv.setVisitId(order->getVisitId() > 0 ? order->getVisitId() : 1);
+    inv.setSubtotal(order->getPrice());
+    inv.setDiscountType(core::Invoice::stringToDiscountType(order->getDiscountType()));
+    inv.setDiscountValue(order->getDiscountValue());
+    inv.setPaid(0.0);
+    inv.setStatus(order->getNetPrice() > 0.0 ? core::Invoice::Status::UNPAID : core::Invoice::Status::PAID);
+    inv.setCreatedAt(order->getRequestedDate() > 0 ? order->getRequestedDate() : std::time(nullptr));
+    database_->createInvoice(inv, ctx.actor);
+    invoice = database_->getInvoiceByNumber(invNumber);
+  }
+
+  nlohmann::json paymentsArr = nlohmann::json::array();
+  if (invoice) {
+    auto payments = database_->getPaymentsByInvoice(invoice->getId());
+    for (const auto &p : payments) {
+      nlohmann::json pj;
+      pj["id"] = p->getId();
+      pj["amount"] = p->getAmount();
+      pj["method"] = p->getMethodString();
+      pj["reference"] = p->getReference();
+      pj["created_by"] = p->getCreatedBy();
+      pj["created_at"] = static_cast<long long>(p->getCreatedAt());
+      pj["notes"] = p->getNotes();
+      paymentsArr.push_back(pj);
+    }
+  }
+
+  double subtotal = invoice ? invoice->getSubtotal() : order->getPrice();
+  std::string discType = invoice ? invoice->getDiscountTypeString() : order->getDiscountType();
+  double discVal = invoice ? invoice->getDiscountValue() : order->getDiscountValue();
+  double netTotal = invoice ? invoice->getNetTotal() : order->getNetPrice();
+  double paid = invoice ? invoice->getPaid() : 0.0;
+  double balance = invoice ? invoice->getBalance() : netTotal;
+  std::string paymentStatus = invoice ? invoice->getStatusString() : (netTotal > 0.0 ? "UNPAID" : "PAID");
+
+  nlohmann::json resp;
+  resp["receipt_number"] = "REC-" + order->getOrderId();
+  resp["invoice_number"] = invNumber;
+  resp["receipt_date"] = static_cast<long long>(std::time(nullptr));
+
+  nlohmann::json orderJson;
+  orderJson["id"] = order->getId();
+  orderJson["order_id"] = order->getOrderId();
+  orderJson["sample_id"] = order->getSampleId();
+  orderJson["test_type"] = order->getTestType();
+  orderJson["status"] = order->getStatusString();
+  orderJson["priority"] = order->getPriorityString();
+  orderJson["requested_date"] = static_cast<long long>(order->getRequestedDate());
+  orderJson["requested_by"] = order->getRequestedBy();
+  orderJson["notes"] = order->getNotes();
+  resp["order"] = orderJson;
+
+  nlohmann::json patJson;
+  patJson["patient_id"] = patient ? patient->getPatientId() : "";
+  patJson["name_ar"] = patient ? patient->getNameAr() : "";
+  patJson["name_en"] = patient ? patient->getNameEn() : "";
+  patJson["phone"] = patient ? patient->getPhone() : "";
+  patJson["date_of_birth"] = patient ? patient->getDateOfBirth() : "";
+  patJson["sex"] = patient ? core::Patient::sexToString(patient->getSex()) : "";
+  patJson["address"] = patient ? patient->getAddress() : "";
+  resp["patient"] = patJson;
+
+  resp["tests"] = testsArr;
+
+  nlohmann::json finJson;
+  finJson["subtotal"] = subtotal;
+  finJson["discount_type"] = discType;
+  finJson["discount_value"] = discVal;
+  finJson["discount_amount"] = std::max(0.0, subtotal - netTotal);
+  finJson["net_total"] = netTotal;
+  finJson["paid"] = paid;
+  finJson["balance"] = balance;
+  finJson["payment_status"] = paymentStatus;
+  resp["financials"] = finJson;
+
+  resp["payments"] = paymentsArr;
+
+  core::AuditEntry audit(core::AuditEntry::ActionType::ACCESS,
+                         core::AuditEntry::EntityType::ORDER, order->getOrderId(),
+                         ctx.actor, "Patient order receipt generated for order #" + order->getOrderId());
+  database_->logAudit(audit);
+
+  return ApiResponse{200, resp.dump(), "application/json"};
+}
+
+ApiResponse ApiRouter::handleRecordOrderPayment(
+    const RouteContext &ctx,
+    std::unordered_map<std::string, std::string> &payload) const {
+  if (!ctx.jwtPayload.has_value()) {
+    return makeError(401, "unauthorized", "Unauthorized", "Please authenticate.");
+  }
+  if (ctx.effectiveRole != "ADMIN" && ctx.effectiveRole != "OPERATOR") {
+    return makeError(403, "forbidden", "Forbidden", "Only operators and administrators can record payments.");
+  }
+
+  const std::string prefix = "/api/v1/orders/";
+  const std::string suffix = "/payments";
+  auto startPos = ctx.path.find(prefix);
+  auto endPos = ctx.path.find(suffix);
+  if (startPos == std::string::npos || endPos == std::string::npos || endPos <= startPos + prefix.size()) {
+    return makeError(400, "validation_error", "Invalid URL path", "Expected /api/v1/orders/{order_id}/payments");
+  }
+
+  const std::string orderId = urlDecode(ctx.path.substr(startPos + prefix.size(), endPos - (startPos + prefix.size())));
+  if (orderId.empty()) {
+    return makeError(400, "validation_error", "Missing order_id", "Provide order_id in URL path.");
+  }
+
+  auto order = database_->getOrderByOrderId(orderId);
+  if (!order) {
+    int numericId = 0;
+    if (parseIntValue(orderId, numericId) && numericId > 0) {
+      order = database_->getOrder(numericId);
+    }
+  }
+  if (!order) {
+    return makeError(404, "not_found", "Order not found", "Verify order_id.");
+  }
+
+  double amount = 0.0;
+  if (payload.count("amount")) {
+    try {
+      amount = std::stod(payload.at("amount"));
+    } catch (...) {
+      return makeError(400, "validation_error", "Invalid amount", "Amount must be a valid number.");
+    }
+  }
+  if (amount <= 0.0) {
+    return makeError(400, "validation_error", "Invalid amount", "Amount must be greater than zero.");
+  }
+
+  std::string method = payload.count("method") ? payload.at("method") : "CASH";
+  std::string reference = payload.count("reference") ? payload.at("reference") : "";
+  std::string notes = payload.count("notes") ? payload.at("notes") : "";
+
+  const std::string invNumber = "INV-" + order->getOrderId();
+  auto invoice = database_->getInvoiceByNumber(invNumber);
+  if (!invoice) {
+    core::Invoice inv;
+    inv.setInvoiceNumber(invNumber);
+    inv.setVisitId(order->getVisitId() > 0 ? order->getVisitId() : 1);
+    inv.setSubtotal(order->getPrice());
+    inv.setDiscountType(core::Invoice::stringToDiscountType(order->getDiscountType()));
+    inv.setDiscountValue(order->getDiscountValue());
+    inv.setPaid(0.0);
+    inv.setStatus(order->getNetPrice() > 0.0 ? core::Invoice::Status::UNPAID : core::Invoice::Status::PAID);
+    inv.setCreatedAt(order->getRequestedDate() > 0 ? order->getRequestedDate() : std::time(nullptr));
+    database_->createInvoice(inv, ctx.actor);
+    invoice = database_->getInvoiceByNumber(invNumber);
+  }
+
+  if (!invoice) {
+    return makeError(500, "internal_error", "Failed to retrieve invoice for order", "");
+  }
+
+  core::Payment payment;
+  payment.setInvoiceId(invoice->getId());
+  payment.setAmount(amount);
+  payment.setMethod(core::Payment::stringToMethod(method));
+  payment.setReference(reference);
+  payment.setNotes(notes);
+  payment.setCreatedBy(ctx.actor);
+  payment.setCreatedAt(std::time(nullptr));
+
+  if (!database_->createPayment(payment, ctx.actor)) {
+    return makeError(500, "internal_error", "Failed to record payment", database_->getLastError());
+  }
+
+  invoice = database_->getInvoice(invoice->getId());
+
+  nlohmann::json resp;
+  resp["status"] = "success";
+  resp["message"] = "Payment recorded successfully";
+  resp["order_id"] = order->getOrderId();
+  resp["amount"] = amount;
+  resp["paid"] = invoice ? invoice->getPaid() : amount;
+  resp["balance"] = invoice ? invoice->getBalance() : 0.0;
+  resp["payment_status"] = invoice ? invoice->getStatusString() : "PAID";
+
+  return ApiResponse{200, resp.dump(), "application/json"};
+}
+
 ApiResponse ApiRouter::handleListResults(const RouteContext &ctx) const {
   std::vector<std::unique_ptr<core::TestResult>> results;
   std::optional<int> limit;
@@ -3465,6 +3734,9 @@ if (path == "/api/v1/samples" && isPost) {
     if (isPost && path.rfind("/api/v1/orders/", 0) == 0 && path.find("/interpretation/amendments") != std::string::npos) {
       return handleAmendInterpretation(ctx, payload);
     }
+    if (isPost && path.rfind("/api/v1/orders/", 0) == 0 && path.find("/payments") != std::string::npos) {
+      return handleRecordOrderPayment(ctx, payload);
+    }
 
     // Clinical Templates (POST & PUT)
     if (isPost && path == "/api/v1/clinical/templates") {
@@ -3640,12 +3912,20 @@ if (path == "/api/v1/samples" && isPost) {
     return handleListOrders(ctx);
   }
 
+  if (path.rfind("/api/v1/orders/", 0) == 0 && path.find("/receipt") != std::string::npos && isGet) {
+    return handleGetOrderReceipt(ctx);
+  }
+
   if (path.rfind("/api/v1/orders/", 0) == 0 && isGet) {
     return handleGetOrder(ctx);
   }
 
   if (path == "/api/v1/patients" && isGet) {
     return handleListPatients(ctx);
+  }
+
+  if (path == "/api/v1/patients/match" && isGet) {
+    return handleMatchPatients(ctx);
   }
 
   if (path.rfind("/api/v1/patients/", 0) == 0 && path.find("/history") != std::string::npos && isGet) {
@@ -3919,20 +4199,219 @@ if (path == "/api/v1/samples" && isPost) {
                    "Check the requested path.");
 }
 
+bool ApiServer::validateOrigin(const std::string &rawOrigin,
+                               std::string &sanitizedOrigin,
+                               std::string &errReason) {
+  // 1. Trim leading and trailing whitespace
+  std::string s = rawOrigin;
+  const size_t first = s.find_first_not_of(" \t\r\n");
+  if (first == std::string::npos) {
+    errReason = "Origin is empty or whitespace only";
+    return false;
+  }
+  const size_t last = s.find_last_not_of(" \t\r\n");
+  s = s.substr(first, last - first + 1);
+
+  // 2. Reject control characters (prevent HTTP response splitting)
+  for (unsigned char c : s) {
+    if (c < 0x20 || c > 0x7E) {
+      errReason = "Origin contains control characters or non-ASCII bytes";
+      return false;
+    }
+  }
+
+  // 3. Special cases: "*" and "null"
+  if (s == "*") {
+    sanitizedOrigin = "*";
+    return true;
+  }
+  if (s == "null") {
+    sanitizedOrigin = "null";
+    return true;
+  }
+
+  // 4. Validate standard Web Origin per RFC 6454: scheme "://" host [ ":" port ]
+  const size_t schemeDelim = s.find("://");
+  if (schemeDelim == std::string::npos || schemeDelim == 0) {
+    errReason = "Missing or malformed scheme delimiter (://)";
+    return false;
+  }
+
+  std::string scheme = s.substr(0, schemeDelim);
+  std::transform(scheme.begin(), scheme.end(), scheme.begin(),
+                 [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+
+  if (scheme != "http" && scheme != "https" && scheme != "app" && scheme != "vscode-webview") {
+    errReason = "Unsupported URI scheme: " + scheme + " (expected http, https, or app)";
+    return false;
+  }
+
+  std::string hostPort = s.substr(schemeDelim + 3);
+  if (hostPort.empty()) {
+    errReason = "Empty host component";
+    return false;
+  }
+
+  // RFC 6454: Origin MUST NOT contain userinfo, path, query, or fragment
+  if (hostPort.find('@') != std::string::npos) {
+    errReason = "Origin must not contain user credentials (@)";
+    return false;
+  }
+  if (hostPort.find('/') != std::string::npos) {
+    errReason = "Origin must not contain path components (/)";
+    return false;
+  }
+  if (hostPort.find('?') != std::string::npos) {
+    errReason = "Origin must not contain query parameters (?)";
+    return false;
+  }
+  if (hostPort.find('#') != std::string::npos) {
+    errReason = "Origin must not contain fragments (#)";
+    return false;
+  }
+
+  // Extract host and optional port
+  std::string host;
+  int port = -1;
+
+  if (hostPort[0] == '[') {
+    const size_t closeBracket = hostPort.find(']');
+    if (closeBracket == std::string::npos) {
+      errReason = "Malformed IPv6 address (missing closing bracket)";
+      return false;
+    }
+    host = hostPort.substr(0, closeBracket + 1);
+    if (closeBracket + 1 < hostPort.size()) {
+      if (hostPort[closeBracket + 1] != ':') {
+        errReason = "Unexpected character after IPv6 bracket";
+        return false;
+      }
+      std::string portStr = hostPort.substr(closeBracket + 2);
+      try {
+        port = std::stoi(portStr);
+      } catch (...) {
+        errReason = "Invalid port in IPv6 origin";
+        return false;
+      }
+    }
+  } else {
+    const size_t colonPos = hostPort.find(':');
+    if (colonPos != std::string::npos) {
+      host = hostPort.substr(0, colonPos);
+      std::string portStr = hostPort.substr(colonPos + 1);
+      if (portStr.empty()) {
+        errReason = "Empty port after colon";
+        return false;
+      }
+      for (char c : portStr) {
+        if (!std::isdigit(static_cast<unsigned char>(c))) {
+          errReason = "Port contains non-numeric characters";
+          return false;
+        }
+      }
+      try {
+        port = std::stoi(portStr);
+      } catch (...) {
+        errReason = "Port number overflow";
+        return false;
+      }
+    } else {
+      host = hostPort;
+    }
+  }
+
+  if (host.empty()) {
+    errReason = "Host cannot be empty";
+    return false;
+  }
+
+  if (port != -1 && (port < 1 || port > 65535)) {
+    errReason = "Port number out of valid range 1-65535";
+    return false;
+  }
+
+  for (char c : host) {
+    if (!std::isalnum(static_cast<unsigned char>(c)) && c != '.' && c != '-' && c != '[' && c != ']' && c != ':') {
+      errReason = "Host contains invalid characters";
+      return false;
+    }
+  }
+
+  std::string lowerHost = host;
+  std::transform(lowerHost.begin(), lowerHost.end(), lowerHost.begin(),
+                 [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+
+  std::ostringstream canonical;
+  canonical << scheme << "://" << lowerHost;
+  if (port != -1) {
+    canonical << ":" << port;
+  }
+
+  sanitizedOrigin = canonical.str();
+  return true;
+}
+
 ApiServer::ApiServer(std::shared_ptr<db::IDatabase> database, int port)
     : database_(std::move(database)), router_(database_), port_(port),
       serverFd_(-1), running_(false), tlsContext_(nullptr), tlsEnabled_(false) {
-  // CORS-Origin einmalig lesen (verhindert doppeltes getenv in TLS + Plain)
-  const char *cors = std::getenv("OPENSYLAB_CORS_ORIGIN");
-  corsOrigin_ = (cors && *cors) ? std::string(cors) : "http://localhost:5173";
-  const std::string trim_cors =
-      corsOrigin_.substr(corsOrigin_.find_first_not_of(" \t"));
-  corsOrigin_ = trim_cors.substr(0, trim_cors.find_last_not_of(" \t") + 1);
-  // Strip CR/LF to prevent HTTP response splitting via the CORS origin header.
-  corsOrigin_.erase(
-      std::remove_if(corsOrigin_.begin(), corsOrigin_.end(),
-                     [](unsigned char c) { return c < 0x20 || c > 0x7E; }),
-      corsOrigin_.end());
+  // 1. Environment detection: Production vs Development
+  const char *isislabEnv = std::getenv("ISISLAB_ENV");
+  if (!isislabEnv || !*isislabEnv) isislabEnv = std::getenv("OPENSYLAB_ENV");
+  if (!isislabEnv || !*isislabEnv) isislabEnv = std::getenv("NODE_ENV");
+  bool isProduction = false;
+  if (isislabEnv && *isislabEnv) {
+    std::string envStr = isislabEnv;
+    std::transform(envStr.begin(), envStr.end(), envStr.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    if (envStr == "production" || envStr == "prod" || envStr == "release") {
+      isProduction = true;
+    }
+  }
+
+  // 2. Preferred key: ISISLAB_CORS_ORIGIN, backward-compatible fallback: OPENSYLAB_CORS_ORIGIN
+  const char *isislabCors = std::getenv("ISISLAB_CORS_ORIGIN");
+  const char *opensylabCors = std::getenv("OPENSYLAB_CORS_ORIGIN");
+  const char *chosenCors = nullptr;
+
+  if (isislabCors && *isislabCors) {
+    if (opensylabCors && *opensylabCors) {
+      LOG_INFO("[CORS] Both ISISLAB_CORS_ORIGIN and OPENSYLAB_CORS_ORIGIN are set; "
+               "ISISLAB_CORS_ORIGIN takes precedence.");
+    }
+    chosenCors = isislabCors;
+  } else if (opensylabCors && *opensylabCors) {
+    LOG_INFO("[CORS] Using legacy OPENSYLAB_CORS_ORIGIN fallback.");
+    chosenCors = opensylabCors;
+  }
+
+  // 3. Fallback origin based on environment:
+  // In production desktop deployments (Nginx on port 80), default to http://localhost (port 80).
+  // Development origins (:5173) must NEVER become silently trusted production origins!
+  const std::string defaultOrigin = isProduction ? "http://localhost" : "http://localhost:5173";
+
+  if (chosenCors && *chosenCors) {
+    std::string sanitizedOrigin;
+    std::string errReason;
+    if (validateOrigin(chosenCors, sanitizedOrigin, errReason)) {
+      if (isProduction && sanitizedOrigin.find(":5173") != std::string::npos) {
+        LOG_WARN("[CORS SECURITY WARNING] Development origin (port 5173) explicitly configured in production environment: '{}'",
+                 sanitizedOrigin);
+      }
+      corsOrigin_ = sanitizedOrigin;
+    } else {
+      LOG_WARN("[CORS] Invalid CORS origin rejected: '{}' ({}) - Falling back to safe {} default '{}'",
+               chosenCors, errReason, isProduction ? "production" : "development", defaultOrigin);
+      corsOrigin_ = defaultOrigin;
+    }
+  } else {
+    if (isProduction) {
+      LOG_INFO("[CORS] Production environment active: default CORS origin set to 'http://localhost' (desktop Nginx). "
+               "Development origin :5173 is NOT trusted.");
+    } else {
+      LOG_INFO("[CORS] Development environment active: default CORS origin set to 'http://localhost:5173'.");
+    }
+    corsOrigin_ = defaultOrigin;
+  }
 
   // JWT-Secret-Validierung
   const char *jwtSecret = std::getenv("ISISLAB_JWT_SECRET");
@@ -4620,13 +5099,85 @@ ApiResponse ApiRouter::handleCreatePatient(
     return makeError(400, "validation_error", "Missing patient_id", "");
   }
 
+  const std::string nameAr = payload.count("name_ar") ? payload["name_ar"] : "";
+  const std::string nameEn = payload.count("name_en") ? payload["name_en"] : "";
+  const std::string phone = payload.count("phone") ? payload["phone"] : "";
+
+  // Require telephone number for patient registration
+  if (phone.empty()) {
+    return makeError(400, "validation_error", "Missing patient telephone number", "Telephone number is required for patient registration.");
+  }
+
+  // Validate phone format: normalize and ensure valid length (minimum 7 digits, maximum 15 digits)
+  std::string digitsOnly;
+  for (char ch : phone) {
+    if (std::isdigit(static_cast<unsigned char>(ch))) {
+      digitsOnly += ch;
+    }
+  }
+  if (digitsOnly.length() < 7 || digitsOnly.length() > 15) {
+    return makeError(400, "validation_error", "Invalid telephone number format", "Phone number must contain between 7 and 15 digits.");
+  }
+
+  // Check 3-component name minimum (Arabic or English)
+  auto countComponents = [](const std::string &str) -> int {
+    int count = 0;
+    bool inWord = false;
+    for (unsigned char c : str) {
+      if (c <= 32) {
+        inWord = false;
+      } else {
+        if (!inWord) {
+          count++;
+          inWord = true;
+        }
+      }
+    }
+    return count;
+  };
+
+  const int countAr = countComponents(nameAr);
+  const int countEn = countComponents(nameEn);
+  if (countAr < 3 && countEn < 3) {
+    return makeError(400, "validation_error",
+                     "Patient full name must consist of at least three name components",
+                     "Please provide a complete 3-part name (First, Middle/Father, and Family/Grandfather name).");
+  }
+
+  // Check for duplicate patient (same telephone and matching name)
+  const bool confirmDuplicate = (payload.count("confirm_duplicate") &&
+                                 (payload.at("confirm_duplicate") == "true" || payload.at("confirm_duplicate") == "1"));
+  if (!confirmDuplicate) {
+    auto candidates = database_->searchPatients(digitsOnly);
+    for (const auto &cand : candidates) {
+      if (!cand) continue;
+      std::string candDigits;
+      for (char ch : cand->getPhone()) {
+        if (std::isdigit(static_cast<unsigned char>(ch))) candDigits += ch;
+      }
+      if (candDigits == digitsOnly) {
+        bool exactName = (!nameAr.empty() && cand->getNameAr() == nameAr) ||
+                         (!nameEn.empty() && cand->getNameEn() == nameEn);
+        if (exactName) {
+          std::string dupJson = "{\"code\":\"duplicate_patient\",\"message\":\"A patient with the same name and telephone number already exists.\",\"existing_patient\":{"
+                                "\"id\":" + std::to_string(cand->getId()) + ","
+                                "\"patient_id\":\"" + jsonEscape(cand->getPatientId()) + "\","
+                                "\"name_ar\":\"" + jsonEscape(cand->getNameAr()) + "\","
+                                "\"name_en\":\"" + jsonEscape(cand->getNameEn()) + "\","
+                                "\"phone\":\"" + jsonEscape(cand->getPhone()) + "\"}}";
+          return ApiResponse{409, "{\"error\":" + dupJson + "}", "application/json"};
+        }
+      }
+    }
+  }
+
   core::Patient patient;
   patient.setPatientId(payload["patient_id"]);
-  if (payload.count("name_ar")) patient.setNameAr(payload["name_ar"]);
-  if (payload.count("name_en")) patient.setNameEn(payload["name_en"]);
+  if (!nameAr.empty()) patient.setNameAr(nameAr);
+  if (!nameEn.empty()) patient.setNameEn(nameEn);
   if (payload.count("sex")) patient.setSex(core::Patient::stringToSex(payload["sex"]));
   if (payload.count("date_of_birth")) patient.setDateOfBirth(payload["date_of_birth"]);
-  if (payload.count("phone")) patient.setPhone(payload["phone"]);
+  patient.setPhone(phone);
   if (payload.count("address")) patient.setAddress(payload["address"]);
   if (payload.count("referring_physician")) patient.setReferringPhysician(payload["referring_physician"]);
   if (payload.count("notes")) patient.setNotes(payload["notes"]);
@@ -4634,8 +5185,101 @@ ApiResponse ApiRouter::handleCreatePatient(
   if (!database_->createPatient(patient, ctx.actor)) {
     return makeDbErrorResponse(database_->getLastError());
   }
-  
-  return ApiResponse{201, "{\"status\":\"success\"}", "application/json"};
+
+  int createdId = 0;
+  auto matches = database_->searchPatients(patient.getPatientId());
+  for (const auto &m : matches) {
+    if (m && m->getPatientId() == patient.getPatientId()) {
+      createdId = m->getId();
+      break;
+    }
+  }
+
+  std::string respJson = "{\"status\":\"success\",\"data\":{"
+                         "\"id\":" + std::to_string(createdId) + ","
+                         "\"patient_id\":\"" + jsonEscape(patient.getPatientId()) + "\","
+                         "\"name_ar\":\"" + jsonEscape(patient.getNameAr()) + "\","
+                         "\"name_en\":\"" + jsonEscape(patient.getNameEn()) + "\","
+                         "\"phone\":\"" + jsonEscape(patient.getPhone()) + "\""
+                         "}}";
+  return ApiResponse{201, respJson, "application/json"};
+}
+
+ApiResponse ApiRouter::handleMatchPatients(const RouteContext &ctx) const {
+  std::string nameQuery;
+  std::string phoneQuery;
+  auto nIt = ctx.query.find("name");
+  if (nIt != ctx.query.end()) nameQuery = nIt->second;
+  auto pIt = ctx.query.find("phone");
+  if (pIt != ctx.query.end()) phoneQuery = pIt->second;
+
+  std::vector<std::unique_ptr<core::Patient>> candidates;
+  std::unordered_set<int> seenIds;
+
+  if (!phoneQuery.empty()) {
+    auto pMatches = database_->searchPatients(phoneQuery);
+    for (auto &p : pMatches) {
+      if (p && seenIds.insert(p->getId()).second) {
+        candidates.push_back(std::move(p));
+      }
+    }
+  }
+  if (!nameQuery.empty()) {
+    auto nMatches = database_->searchPatients(nameQuery);
+    for (auto &p : nMatches) {
+      if (p && seenIds.insert(p->getId()).second) {
+        candidates.push_back(std::move(p));
+      }
+    }
+  }
+
+  auto normalizePhone = [](const std::string &p) {
+    std::string d;
+    for (char c : p) if (std::isdigit(static_cast<unsigned char>(c))) d += c;
+    return d;
+  };
+  std::string normQueryPhone = normalizePhone(phoneQuery);
+
+  std::string jsonStr = "{\"data\":[";
+  size_t addedCount = 0;
+  for (const auto &pat : candidates) {
+    if (!pat) continue;
+    std::string candPhone = normalizePhone(pat->getPhone());
+    std::string matchType = "FUZZY_MATCH";
+    int confidenceScore = 50;
+
+    bool phoneMatch = (!normQueryPhone.empty() && candPhone == normQueryPhone);
+    bool nameMatch = (!nameQuery.empty() && 
+                      (pat->getNameAr().find(nameQuery) != std::string::npos ||
+                       pat->getNameEn().find(nameQuery) != std::string::npos ||
+                       nameQuery.find(pat->getNameEn()) != std::string::npos));
+
+    if (phoneMatch && nameMatch) {
+      matchType = "EXACT_MATCH";
+      confidenceScore = 100;
+    } else if (phoneMatch) {
+      matchType = "PHONE_MATCH"; // Possible family member sharing phone
+      confidenceScore = 80;
+    } else if (nameMatch) {
+      matchType = "NAME_MATCH";
+      confidenceScore = 75;
+    }
+
+    if (addedCount > 0) jsonStr += ",";
+    jsonStr += "{\"id\":" + std::to_string(pat->getId()) +
+               ",\"patient_id\":\"" + jsonEscape(pat->getPatientId()) +
+               "\",\"name_ar\":\"" + jsonEscape(pat->getNameAr()) +
+               "\",\"name_en\":\"" + jsonEscape(pat->getNameEn()) +
+               "\",\"phone\":\"" + jsonEscape(pat->getPhone()) +
+               "\",\"sex\":\"" + jsonEscape(core::Patient::sexToString(pat->getSex())) +
+               "\",\"date_of_birth\":\"" + jsonEscape(pat->getDateOfBirth()) +
+               "\",\"match_type\":\"" + matchType +
+               "\",\"confidence\":" + std::to_string(confidenceScore) + "}";
+    addedCount++;
+  }
+  jsonStr += "]}";
+
+  return ApiResponse{200, jsonStr, "application/json"};
 }
 
 ApiResponse ApiRouter::handleUpdatePatient(
@@ -4817,7 +5461,11 @@ ApiResponse ApiRouter::handleListTestDefinitions(const RouteContext &ctx) const 
                "\",\"unit\":\"" + jsonEscape(defs[i]->getUnit()) +
                "\",\"department\":\"" + jsonEscape(defs[i]->getDepartment()) +
                "\",\"turnaround_time_mins\":" + std::to_string(defs[i]->getTurnaroundTimeMins()) +
-               ",\"is_active\":" + (defs[i]->isActive() ? "true" : "false") + "}";
+               ",\"price\":" + std::to_string(defs[i]->getPrice()) +
+               ",\"specimen_type\":\"" + jsonEscape(defs[i]->getSpecimenType()) +
+               "\",\"container\":\"" + jsonEscape(defs[i]->getContainer()) +
+               "\",\"result_type\":\"" + jsonEscape(defs[i]->getResultType()) +
+               "\",\"is_active\":" + (defs[i]->isActive() ? "true" : "false") + "}";
   }
   jsonStr += "]}";
 
@@ -4846,7 +5494,12 @@ ApiResponse ApiRouter::handleGetTestDefinition(const RouteContext &ctx) const {
              "\",\"unit\":\"" + jsonEscape(def->getUnit()) +
              "\",\"department\":\"" + jsonEscape(def->getDepartment()) +
              "\",\"turnaround_time_mins\":" + std::to_string(def->getTurnaroundTimeMins()) +
-             ",\"is_active\":" + (def->isActive() ? "true" : "false") +
+             ",\"price\":" + std::to_string(def->getPrice()) +
+             ",\"specimen_type\":\"" + jsonEscape(def->getSpecimenType()) +
+             "\",\"container\":\"" + jsonEscape(def->getContainer()) +
+             "\",\"method\":\"" + jsonEscape(def->getMethod()) +
+             "\",\"result_type\":\"" + jsonEscape(def->getResultType()) +
+             "\",\"is_active\":" + (def->isActive() ? "true" : "false") +
              ",\"reference_ranges\":[";
   
   const auto& rrs = def->getReferenceRanges();
@@ -4870,6 +5523,10 @@ ApiResponse ApiRouter::handleCreateTestDefinition(
     const RouteContext &ctx,
     std::unordered_map<std::string, std::string> &payload) const {
     
+  if (ctx.effectiveRole != "ADMIN" && ctx.effectiveRole != "LAB_DIRECTOR") {
+    return makeError(403, "forbidden", "Only administrators can create catalog tests", "");
+  }
+
   if (payload.find("test_code") == payload.end() || payload["test_code"].empty()) {
     return makeError(400, "validation_error", "Missing test_code", "");
   }
@@ -4887,6 +5544,23 @@ ApiResponse ApiRouter::handleCreateTestDefinition(
       } catch(...) {}
   }
 
+  if (payload.count("price") && !payload["price"].empty()) {
+    try {
+      double p = std::stod(payload["price"]);
+      if (p < 0.0) {
+        return makeError(400, "validation_error", "Price cannot be negative", "Enter a non-negative price in EGP.");
+      }
+      def.setPrice(p);
+    } catch (...) {
+      return makeError(400, "validation_error", "Invalid numeric price format", "");
+    }
+  }
+
+  if (payload.count("specimen_type")) def.setSpecimenType(payload["specimen_type"]);
+  if (payload.count("container")) def.setContainer(payload["container"]);
+  if (payload.count("result_type")) def.setResultType(payload["result_type"]);
+  if (payload.count("method")) def.setMethod(payload["method"]);
+
   if (!database_->createTestDefinition(def, ctx.actor)) {
     return makeDbErrorResponse(database_->getLastError());
   }
@@ -4897,8 +5571,55 @@ ApiResponse ApiRouter::handleCreateTestDefinition(
 ApiResponse ApiRouter::handleUpdateTestDefinition(
     const RouteContext &ctx,
     const std::unordered_map<std::string, std::string> &payload) const {
-  // To be implemented fully in WS3 integration
-  return ApiResponse{200, "{\"status\":\"success\"}", "application/json"};
+  if (ctx.effectiveRole != "ADMIN" && ctx.effectiveRole != "LAB_DIRECTOR") {
+    return makeError(403, "forbidden", "Only administrators can edit catalog test definitions and pricing", "");
+  }
+
+  const std::string idStr = urlDecode(ctx.path.substr(std::string("/api/v1/catalog/tests/").size()));
+  int id = 0;
+  try {
+    id = std::stoi(idStr);
+  } catch (...) {
+    return makeError(400, "validation_error", "Invalid test id format", "");
+  }
+
+  auto def = database_->getTestDefinition(id);
+  if (!def) {
+    return makeError(404, "not_found", "Test Definition not found", "");
+  }
+
+  if (payload.count("test_code") && !payload.at("test_code").empty()) def->setTestCode(payload.at("test_code"));
+  if (payload.count("name_ar")) def->setNameAr(payload.at("name_ar"));
+  if (payload.count("name_en")) def->setNameEn(payload.at("name_en"));
+  if (payload.count("unit")) def->setUnit(payload.at("unit"));
+  if (payload.count("department")) def->setDepartment(payload.at("department"));
+  if (payload.count("turnaround_time_mins") && !payload.at("turnaround_time_mins").empty()) {
+    try { def->setTurnaroundTimeMins(std::stoi(payload.at("turnaround_time_mins"))); } catch (...) {}
+  }
+  if (payload.count("price") && !payload.at("price").empty()) {
+    try {
+      double p = std::stod(payload.at("price"));
+      if (p < 0.0) {
+        return makeError(400, "validation_error", "Price cannot be negative", "Enter a non-negative price in EGP.");
+      }
+      def->setPrice(p);
+    } catch (...) {
+      return makeError(400, "validation_error", "Invalid numeric price format", "");
+    }
+  }
+  if (payload.count("is_active")) {
+    def->setActive(payload.at("is_active") == "true" || payload.at("is_active") == "1");
+  }
+  if (payload.count("specimen_type")) def->setSpecimenType(payload.at("specimen_type"));
+  if (payload.count("container")) def->setContainer(payload.at("container"));
+  if (payload.count("result_type")) def->setResultType(payload.at("result_type"));
+  if (payload.count("method")) def->setMethod(payload.at("method"));
+
+  if (!database_->updateTestDefinition(*def, ctx.actor)) {
+    return makeDbErrorResponse(database_->getLastError());
+  }
+
+  return ApiResponse{200, "{\"status\":\"success\",\"data\":{\"id\":" + std::to_string(def->getId()) + ",\"price\":" + std::to_string(def->getPrice()) + "}}", "application/json"};
 }
 
 ApiResponse ApiRouter::handleListTestProfiles(const RouteContext &ctx) const {

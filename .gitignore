@@ -20,6 +20,7 @@ _deps/
 *.obj
 *.lo
 *.slo
+*.res
 
 # Precompiled Headers
 *.gch
@@ -85,6 +86,7 @@ tools/create_admin
 tools/hash_password
 tools/test_*
 !tools/*.cpp
+!tools/*.ps1
 
 # Test and temporary files
 PROJECT_INDEX.json
@@ -143,4 +145,5 @@ packaging/nginx/temp/
 packaging/nginx/html/assets/
 packaging/nginx/html/vite.svg
 packaging/nginx/docs/
+packaging/Output/
 

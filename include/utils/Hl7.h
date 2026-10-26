@@ -83,6 +83,14 @@ private:
   static std::string fieldValue(const Segment &segment, size_t index);
 };
 
+struct Hl7Config {
+  std::string sendingApp = "ISISLAB";
+  std::string sendingFacility = "LAB";
+  std::string receivingApp = "ISISLAB";
+  std::string receivingFacility = "LAB";
+  std::string controlIdPrefix = "ISIS";
+};
+
 class Hl7Exchange {
 public:
   struct ImportSummary {
@@ -94,6 +102,12 @@ public:
   };
 
   explicit Hl7Exchange(std::shared_ptr<db::IDatabase> database);
+  Hl7Exchange(std::shared_ptr<db::IDatabase> database, const Hl7Config &config);
+
+  [[nodiscard]] const Hl7Config &getConfig() const { return config_; }
+  void setConfig(const Hl7Config &config) { config_ = config; }
+
+  static Hl7Config loadConfig(std::shared_ptr<db::IDatabase> database);
 
   bool importOruR01Message(const std::string &message,
                            const std::string &actor,
@@ -104,6 +118,7 @@ public:
 
 private:
   std::shared_ptr<db::IDatabase> database_;
+  Hl7Config config_;
   void logErrors(const std::vector<Hl7Parser::Error> &errors,
                  const std::string &actor,
                  const std::string &messageId,

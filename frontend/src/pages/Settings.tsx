@@ -22,9 +22,28 @@ import {
   LicenseData
 } from '../services/system';
 import { useTranslation } from '../i18n';
+import { useNavigation } from '../context/NavigationContext';
 
 export const Settings: React.FC = () => {
   const { t, isRTL } = useTranslation();
+  const {
+    sidebarMode,
+    setSidebarMode,
+    labName,
+    setLabName,
+    branchName,
+    setBranchName,
+    labAddress,
+    setLabAddress,
+    labPhone,
+    setLabPhone,
+    labTaxNumber,
+    setLabTaxNumber,
+    receiptMessage,
+    setReceiptMessage,
+    labLogo,
+    setLabLogo,
+  } = useNavigation();
   const [showEulaModal, setShowEulaModal] = useState(false);
   const [eulaLang, setEulaLang] = useState<'ar' | 'en'>('ar');
   useDocumentTitle({ module: 'System Settings & Data Architecture' });
@@ -43,6 +62,9 @@ export const Settings: React.FC = () => {
   const [integrityResult, setIntegrityResult] = useState<{ healthy: boolean; message: string } | null>(null);
   const [backupReason, setBackupReason] = useState<string>('manual');
   const [verifyingId, setVerifyingId] = useState<string | null>(null);
+  const [copiedHwid, setCopiedHwid] = useState(false);
+  const [copiedHashId, setCopiedHashId] = useState<string | null>(null);
+  const [copiedPath, setCopiedPath] = useState<string | null>(null);
 
   const [licenseData, setLicenseData] = useState<LicenseData | null>(null);
   const [loadingLicense, setLoadingLicense] = useState<boolean>(false);
@@ -238,7 +260,28 @@ export const Settings: React.FC = () => {
 
   const copyToClipboard = (text: string) => {
     navigator.clipboard.writeText(text);
-    showToast('تم نسخ البصمة الرقمية (SHA-256) إلى الحافظة', 'success');
+    showToast(isRTL ? 'تم نسخ البصمة الرقمية (SHA-256) إلى الحافظة' : 'SHA-256 checksum copied', 'success');
+  };
+
+  const copyHwid = (text: string) => {
+    navigator.clipboard.writeText(text);
+    setCopiedHwid(true);
+    showToast(isRTL ? 'تم نسخ معرّف المحطة (HWID) إلى الحافظة' : 'Workstation ID copied to clipboard', 'success');
+    setTimeout(() => setCopiedHwid(false), 2000);
+  };
+
+  const copyHash = (id: string, hash: string) => {
+    navigator.clipboard.writeText(hash);
+    setCopiedHashId(id);
+    showToast(isRTL ? 'تم نسخ البصمة الرقمية (SHA-256) إلى الحافظة' : 'SHA-256 checksum copied to clipboard', 'success');
+    setTimeout(() => setCopiedHashId(null), 2000);
+  };
+
+  const copyPathToClipboard = (key: string, path: string) => {
+    navigator.clipboard.writeText(path);
+    setCopiedPath(key);
+    showToast(isRTL ? 'تم نسخ المسار إلى الحافظة' : 'Path copied to clipboard', 'success');
+    setTimeout(() => setCopiedPath(null), 2000);
   };
 
   const handleActivateLicense = async () => {
@@ -265,122 +308,181 @@ export const Settings: React.FC = () => {
     <Layout>
       <div className="space-y-8 pb-12">
         {/* Title Header */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 pb-4">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200/80 pb-5">
           <div>
-            <h2 className="text-3xl font-extrabold text-slate-900 tracking-tight flex items-center gap-3">
-              <span className="p-2 rounded-xl bg-blue-50 text-blue-600 border border-blue-100">
-                <svg className="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <div className="flex items-center gap-2 text-xs font-semibold text-slate-500 mb-1">
+              <span>{t('nav.settings') || 'الإعدادات'}</span>
+              <span>/</span>
+              <span className="text-blue-600 font-bold">{t('settings.systemInfo') || 'إدارة المعمارية والبيانات'}</span>
+            </div>
+            <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight flex items-center gap-3">
+              <span className="p-2.5 rounded-2xl bg-blue-50 text-blue-600 border border-blue-100 shadow-2xs">
+                <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
                 </svg>
               </span>
               <span>{t('settings.title')} — إدارة المعمارية والبيانات المستقلة</span>
             </h2>
-            <p className="text-sm text-slate-500 mt-1">
+            <p className="text-xs sm:text-sm text-slate-500 mt-1">
               إدارة بنية مجلد بيانات المعمل المستقلة، فحص النزاهة الإكلينيكية، والنسخ الاحتياطي الآمن (ISO 15189)
             </p>
           </div>
+
+          <div className="flex items-center gap-2 self-start md:self-auto">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-semibold shadow-2xs">
+              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+              <span>محطة عمل مستقلة • وضع أوفلاين آمن</span>
+            </div>
+          </div>
         </div>
 
-        {/* System Information & Ownership Card */}
-        <Card className="border border-slate-200/90 shadow-sm overflow-hidden bg-white">
-          <div className="bg-gradient-to-r from-slate-900 via-slate-800 to-blue-950 p-6 text-white">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-              <div className="flex items-center gap-4">
-                <div className="p-2.5 bg-white/10 backdrop-blur-md rounded-xl shadow-md border border-white/20 flex items-center justify-center">
+        {/* System Information & Ownership Card — Light Clinical Workstation Aesthetic */}
+        <Card className="border border-slate-200/90 shadow-xs overflow-hidden bg-white rounded-2xl">
+          {/* Top subtle clinical gradient accent bar */}
+          <div className="h-1.5 w-full bg-gradient-to-r from-blue-600 via-indigo-600 to-teal-500"></div>
+
+          {/* Developer & Brand Showcase */}
+          <div className="bg-gradient-to-b from-slate-50/90 via-white to-blue-50/20 p-6 sm:p-8 border-b border-slate-200/70">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+              {/* Brand Identity */}
+              <div className="flex items-start sm:items-center gap-4 sm:gap-5">
+                <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-white p-2.5 shadow-xs border border-slate-200/90 flex items-center justify-center shrink-0">
                   <img
                     src="/assets/logo.png"
                     alt="ISIS Lab maintainers"
-                    className="h-12 w-12 object-contain"
+                    className="h-full w-full object-contain"
                   />
                 </div>
                 <div>
-                  <div className="text-xs font-semibold tracking-wider text-blue-300 uppercase">
-                    {t('settings.developerAndOwner') || 'Owner Company & Developer'}
+                  <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200/80 text-[11px] font-bold mb-1.5">
+                    <span>🛡️</span>
+                    <span>{t('settings.developerAndOwner') || 'الشركة المالكة والمطورة المعتمدة'}</span>
                   </div>
-                  <h3 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2">
-                    ISIS Lab maintainers
+                  <h3 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 flex items-center gap-2">
+                    <span>ISIS Lab maintainers</span>
+                    <span className="text-blue-600 text-base font-bold" title="Verified Developer">✓</span>
                   </h3>
-                  <p className="text-sm text-slate-300 italic font-medium">
-                    &ldquo;Simplifying Labs. Empowering Care.&rdquo;
-                  </p>
+                  <div className="text-xs sm:text-sm text-slate-600 font-medium mt-1 flex items-center gap-2 flex-wrap">
+                    <span className="text-slate-400 font-serif text-base">“</span>
+                    <span dir="ltr" className="font-semibold text-slate-800 tracking-wide">
+                      Simplifying Labs. Empowering Care.
+                    </span>
+                    <span className="text-slate-400 font-serif text-base">”</span>
+                    <span className="text-slate-300 hidden sm:inline">•</span>
+                    <span className="text-xs text-slate-500 font-normal">تمكين المشاريع الصغيرة بنمو واعد وكبير</span>
+                  </div>
                 </div>
               </div>
-              <div className="flex flex-wrap items-center gap-2.5">
+
+              {/* Action CTAs */}
+              <div className="flex flex-wrap items-center gap-3">
                 <a
                   href="https://wa.me/2[removed]"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow-md transition-all transform hover:-translate-y-0.5"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-600 text-emerald-800 hover:text-white border border-emerald-200 hover:border-emerald-600 text-xs font-bold shadow-2xs transition-all group cursor-pointer"
+                  title="الدعم الفني والسريري المباشر"
                 >
-                  <span>💬</span>
-                  <span>WhatsApp: [removed]</span>
+                  <span className="text-base group-hover:scale-110 transition-transform">💬</span>
+                  <span>{isRTL ? 'واتساب الدعم الفني:' : 'Support WhatsApp:'}</span>
+                  <span dir="ltr" className="font-mono font-bold tracking-wider">+20 155 224 0893</span>
                 </a>
                 <a
                   href="https://github.com/KamalAsh0ur/isislab"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold shadow-md transition-all transform hover:-translate-y-0.5"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-xs transition-all cursor-pointer"
                 >
-                  <span>{t('settings.visitWebsite') || 'Visit Official Website'}</span>
-                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <span>{t('settings.visitWebsite') || 'زيارة موقع ISIS Lab maintainers'}</span>
+                  <svg className="w-4 h-4 rtl:rotate-180" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
                   </svg>
                 </a>
               </div>
             </div>
           </div>
-          <div className="p-6 bg-slate-50/70 border-t border-slate-200/80 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-sm">
-            <div className="p-4 bg-white rounded-xl border border-slate-200 shadow-2xs">
-              <span className="text-xs text-slate-500 font-medium block">{t('settings.systemName') || 'System'}</span>
-              <span className="text-slate-900 font-bold text-base">ISIS Lab Desktop LIMS</span>
-              <span className="text-xs text-slate-400 block mt-0.5">Windows Standalone Workstation</span>
+
+          {/* 4 Specification Cards */}
+          <div className="p-6 bg-slate-50/60 border-t border-slate-200/80 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-sm">
+            <div className="p-4 bg-white rounded-xl border border-slate-200/90 shadow-2xs hover:border-slate-300 transition-colors">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-xs text-slate-500 font-semibold">{t('settings.systemName') || 'منظومة النظام'}</span>
+                <div className="w-7 h-7 rounded-lg bg-sky-50 text-sky-600 flex items-center justify-center text-xs font-bold border border-sky-100">
+                  💻
+                </div>
+              </div>
+              <span className="text-slate-900 font-extrabold text-base block">ISIS Lab Desktop LIMS</span>
+              <span className="text-xs text-slate-400 block mt-1">Windows Standalone Workstation</span>
             </div>
-            <div className="p-4 bg-white rounded-xl border border-slate-200 shadow-2xs">
-              <span className="text-xs text-slate-500 font-medium block">Standard &amp; Compliance</span>
-              <span className="text-emerald-700 font-bold text-sm flex items-center gap-1.5 mt-0.5">
+
+            <div className="p-4 bg-white rounded-xl border border-slate-200/90 shadow-2xs hover:border-slate-300 transition-colors">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-xs text-slate-500 font-semibold">Standard &amp; Compliance</span>
+                <div className="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center text-xs font-bold border border-emerald-100">
+                  ✓
+                </div>
+              </div>
+              <span className="text-emerald-700 font-extrabold text-base flex items-center gap-1.5">
                 <span className="inline-block w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
                 ISO 15189:2022 Verified
               </span>
-              <span className="text-xs text-slate-400 block mt-0.5">Immutable Audit Trails &amp; QC</span>
+              <span className="text-xs text-slate-400 block mt-1">Immutable Audit Trails &amp; QC</span>
             </div>
-            <div className="p-4 bg-white rounded-xl border border-slate-200 shadow-2xs">
-              <span className="text-xs text-slate-500 font-medium block">Version &amp; Build</span>
-              <span className="text-slate-900 font-semibold text-sm">v1.1.0 Clinical Production</span>
-              <span className="text-xs text-slate-400 block mt-0.5">C++17 High Performance Core</span>
+
+            <div className="p-4 bg-white rounded-xl border border-slate-200/90 shadow-2xs hover:border-slate-300 transition-colors">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-xs text-slate-500 font-semibold">Version &amp; Build</span>
+                <div className="w-7 h-7 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center text-xs font-bold border border-indigo-100">
+                  ⚙️
+                </div>
+              </div>
+              <span className="text-slate-900 font-extrabold text-base block">v1.1.0 Clinical Production</span>
+              <span className="text-xs text-slate-400 block mt-1">C++17 High Performance Core</span>
             </div>
-            <div className="p-4 bg-white rounded-xl border border-slate-200 shadow-2xs">
-              <span className="text-xs text-slate-500 font-medium block">Corporate Portal</span>
+
+            <div className="p-4 bg-white rounded-xl border border-slate-200/90 shadow-2xs hover:border-slate-300 transition-colors">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-xs text-slate-500 font-semibold">Corporate Portal</span>
+                <div className="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center text-xs font-bold border border-blue-100">
+                  🌐
+                </div>
+              </div>
               <a
                 href="https://github.com/KamalAsh0ur/isislab"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-blue-600 hover:text-blue-700 font-semibold text-sm truncate block hover:underline mt-0.5"
+                className="text-blue-600 hover:text-blue-700 font-extrabold text-base truncate block hover:underline"
               >
                 github.com/KamalAsh0ur/isislab
               </a>
-              <span className="text-xs text-slate-400 block mt-0.5">Technical Support &amp; Updates</span>
+              <span className="text-xs text-slate-400 block mt-1">Technical Support &amp; Updates</span>
             </div>
           </div>
 
-          {/* Commercial Licensing & Rights Declaration Strip */}
-          <div className="px-6 py-3.5 bg-slate-100/90 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-600">
+          {/* Commercial Licensing & Rights Declaration Strip (Fixed RTL Bi-Di Inversion) */}
+          <div className="px-6 py-4 bg-slate-100/90 border-t border-slate-200/90 flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs text-slate-600">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="font-bold text-slate-800">Commercial License:</span>
-              <span className="text-slate-700">Proprietary Clinical Desktop License</span>
+              <span className="font-bold text-slate-800 flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-blue-600"></span>
+                <span>الترخيص التجاري:</span>
+              </span>
+              <span className="px-2 py-0.5 rounded-md bg-white border border-slate-200 font-semibold text-slate-800 text-[11px]" dir="ltr">
+                Proprietary Clinical Desktop License
+              </span>
               <span className="text-slate-300">•</span>
               <span className="text-slate-500">
-                Copyright &copy; 2026 ISIS Lab maintainers. All rights reserved in ISIS Lab-owned original materials and modifications, subject to applicable third-party licenses.
+                جميع الحقوق محفوظة لشركة <strong className="text-slate-700">ISIS Lab maintainers</strong> © 2026 بموجب قوانين الملكية الفكرية وتراخيص المصادر المفتوحة.
               </span>
             </div>
             <div className="flex items-center gap-2.5 shrink-0">
-              <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 font-semibold">
-                Egyptian Law No. 82 of 2002
+              <span className="text-[11px] px-3 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-200 font-bold whitespace-nowrap">
+                القانون المصري رقم 82 لسنة 2002
               </span>
               <button
                 type="button"
                 onClick={() => setShowEulaModal(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold border border-indigo-200 transition-colors cursor-pointer text-xs"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold border border-indigo-200 transition-colors cursor-pointer text-xs shadow-2xs whitespace-nowrap"
               >
                 <span>⚖️</span>
                 <span>{isRTL ? 'عرض الترخيص التجاري (EULA)' : 'View Commercial EULA'}</span>
@@ -389,8 +491,220 @@ export const Settings: React.FC = () => {
           </div>
         </Card>
 
+        {/* Navigation & Laboratory Identity Preferences Card */}
+        <Card className="border border-slate-200 shadow-sm overflow-hidden bg-white rounded-2xl">
+          <div className="p-6">
+            <div className="flex items-center gap-3 border-b border-slate-100 pb-4 mb-5">
+              <div className="p-2.5 rounded-xl bg-indigo-50 text-indigo-600 border border-indigo-100 text-lg">
+                🧭
+              </div>
+              <div>
+                <h3 className="text-lg font-bold text-slate-900">
+                  {isRTL ? 'تخصيص الشريط الجانبي وهوية المختبر' : 'Sidebar Display & Laboratory Identity'}
+                </h3>
+                <p className="text-xs text-slate-500">
+                  {isRTL
+                    ? 'اختر وضع عرض القائمة الجانبية وحدد اسم المختبر والفرع المعروض في الترويسة العلوية'
+                    : 'Configure dynamic sidebar behavior and active customer laboratory branding'}
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {/* Sidebar Display Mode */}
+              <div className="space-y-3">
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+                  {isRTL ? 'وضع عرض القائمة الجانبية (Sidebar Display Mode)' : 'Sidebar Display Mode'}
+                </label>
+                <div className="space-y-2">
+                  <div
+                    onClick={() => setSidebarMode('dynamic')}
+                    className={`flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition-all ${
+                      sidebarMode === 'dynamic'
+                        ? 'bg-blue-50/70 border-blue-400 shadow-xs'
+                        : 'bg-white border-slate-200 hover:bg-slate-50'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="sidebar_mode"
+                      value="dynamic"
+                      checked={sidebarMode === 'dynamic'}
+                      onChange={() => setSidebarMode('dynamic')}
+                      className="mt-1 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                    />
+                    <div>
+                      <span className="text-xs font-bold text-slate-900 block">
+                        {isRTL ? 'الشريط الجانبي الديناميكي (يتمدد عند التمرير)' : 'Mode A: Dynamic Sidebar (Expand on Hover)'}
+                      </span>
+                      <span className="text-[11px] text-slate-500 leading-relaxed block mt-0.5">
+                        {isRTL
+                          ? 'يبقى الشريط الجانبي مصغراً في وضع أيقونات أنيق، ويتمدد تلقائياً عند تمرير مؤشر الفأرة فوقه.'
+                          : 'Collapsed by default (70px). Smoothly expands to full width when hovering with mouse.'}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div
+                    onClick={() => setSidebarMode('expanded')}
+                    className={`flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition-all ${
+                      sidebarMode === 'expanded'
+                        ? 'bg-blue-50/70 border-blue-400 shadow-xs'
+                        : 'bg-white border-slate-200 hover:bg-slate-50'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="sidebar_mode"
+                      value="expanded"
+                      checked={sidebarMode === 'expanded'}
+                      onChange={() => setSidebarMode('expanded')}
+                      className="mt-1 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                    />
+                    <div>
+                      <span className="text-xs font-bold text-slate-900 block">
+                        {isRTL ? 'الشريط الجانبي الثابت (مفتوح دائماً)' : 'Mode B: Always Expanded Sidebar'}
+                      </span>
+                      <span className="text-[11px] text-slate-500 leading-relaxed block mt-0.5">
+                        {isRTL
+                          ? 'يبقى الشريط الجانبي مفتوحاً بالكامل بشكل دائم مع ظهور نصوص القوائم طوال الوقت.'
+                          : 'The sidebar remains open and fully visible (256px) at all times across sessions.'}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Customer Laboratory Profile & Active Branch */}
+              <div className="space-y-4">
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+                  {isRTL ? 'هوية المختبر والفرع النشط (Top Header Identity)' : 'Top Header Laboratory Identity'}
+                </label>
+
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 mb-1">
+                    {isRTL ? 'اسم المختبر الطبي (Customer Laboratory Name)' : 'Customer Laboratory Name'}
+                  </label>
+                  <input
+                    type="text"
+                    value={labName}
+                    onChange={(e) => setLabName(e.target.value)}
+                    placeholder="e.g. Al-Amal Clinical Laboratories"
+                    className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white font-medium text-slate-800"
+                  />
+                  <span className="text-[10px] text-slate-400 mt-1 block">
+                    {isRTL
+                      ? 'يظهر اسم مختبرك في الترويسة العلوية لتمييزه عن اسم برنامج ISIS Lab.'
+                      : 'Displayed prominently in the application header to represent the customer laboratory.'}
+                  </span>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 mb-1">
+                    {isRTL ? 'اسم / معرف الفرع النشط (Active Branch Identifier)' : 'Active Branch Identifier'}
+                  </label>
+                  <input
+                    type="text"
+                    value={branchName}
+                    onChange={(e) => setBranchName(e.target.value)}
+                    placeholder="e.g. Main Branch (الفرع الرئيسي)"
+                    className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white font-medium text-slate-800"
+                  />
+                </div>
+
+                {/* Laboratory Address */}
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 mb-1">
+                    {isRTL ? 'عنوان المختبر (Laboratory Address)' : 'Laboratory Address'}
+                  </label>
+                  <input
+                    type="text"
+                    value={labAddress}
+                    onChange={(e) => setLabAddress(e.target.value)}
+                    placeholder="e.g. 12 El-Tahrir St, Medical Tower, Cairo"
+                    className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white font-medium text-slate-800"
+                  />
+                  <span className="text-[10px] text-slate-400 mt-1 block">
+                    {isRTL
+                      ? 'يُطبع هذا العنوان في ترويسة إيصالات المرضى والتقارير المخبرية.'
+                      : 'Printed on patient order receipts and official laboratory headers.'}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {/* Contact Phone */}
+                  <div>
+                    <label className="block text-xs font-medium text-slate-600 mb-1">
+                      {isRTL ? 'رقم هاتف المختبر (Contact Phone)' : 'Laboratory Phone'}
+                    </label>
+                    <input
+                      type="text"
+                      value={labPhone}
+                      onChange={(e) => setLabPhone(e.target.value)}
+                      placeholder="e.g. +20 155 224 0893"
+                      className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white font-medium text-slate-800"
+                    />
+                  </div>
+
+                  {/* Tax Registration Number */}
+                  <div>
+                    <label className="block text-xs font-medium text-slate-600 mb-1">
+                      {isRTL ? 'الرقم الضريبي / السجل التجاري (Tax / Commercial ID)' : 'Tax Registration / Business ID'}
+                    </label>
+                    <input
+                      type="text"
+                      value={labTaxNumber}
+                      onChange={(e) => setLabTaxNumber(e.target.value)}
+                      placeholder="e.g. TRN-948201-EG"
+                      className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white font-medium text-slate-800"
+                    />
+                  </div>
+                </div>
+
+                {/* Laboratory Logo URL or Path */}
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 mb-1">
+                    {isRTL ? 'شعار المختبر (Laboratory Logo URL / Data URI)' : 'Laboratory Logo URL or Path'}
+                  </label>
+                  <input
+                    type="text"
+                    value={labLogo}
+                    onChange={(e) => setLabLogo(e.target.value)}
+                    placeholder="e.g. /logo.png or data:image/png;base64,..."
+                    className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white font-medium text-slate-800 font-mono"
+                  />
+                  <span className="text-[10px] text-slate-400 mt-1 block">
+                    {isRTL
+                      ? 'يُترك فارغاً لاستخدام الشعار الافتراضي بدون أي روابط خارجية.'
+                      : 'Leave blank to use default icon without any external dependencies.'}
+                  </span>
+                </div>
+
+                {/* Result Collection Instructions Message */}
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 mb-1">
+                    {isRTL ? 'تعليمات استلام النتائج بالإيصال (Result Collection Note)' : 'Receipt Result Collection Instructions'}
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={receiptMessage}
+                    onChange={(e) => setReceiptMessage(e.target.value)}
+                    placeholder="Please keep this receipt and present it when collecting your laboratory results."
+                    className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white font-medium text-slate-800 resize-none"
+                  />
+                  <span className="text-[10px] text-slate-400 mt-1 block">
+                    {isRTL
+                      ? 'نص الإشعار المطبوع أسفل إيصال المريض لتوجيهه بكيفية وتوقيت استلام النتائج.'
+                      : 'Instructions printed at the bottom of the patient receipt for collecting results.'}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </Card>
+
         {/* Commercial License & Security Hardening Card */}
-        <Card className="border border-slate-200 shadow-sm overflow-hidden bg-white">
+        <Card className="border border-slate-200 shadow-sm overflow-hidden bg-white rounded-2xl">
           <div className="p-6">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 pb-5 mb-5">
               <div className="flex items-center gap-3">
@@ -400,12 +714,12 @@ export const Settings: React.FC = () => {
                   </svg>
                 </div>
                 <div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
                     <h3 className="text-xl font-bold text-slate-900">
                       حالة الترخيص التجاري والأمان (Commercial License)
                     </h3>
                     {loadingLicense ? (
-                      <span className="text-xs px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 animate-pulse">
+                      <span className="text-xs px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-500 animate-pulse">
                         جارٍ الفحص...
                       </span>
                     ) : licenseData?.status === 'Valid' ? (
@@ -436,7 +750,7 @@ export const Settings: React.FC = () => {
               <div className="flex items-center gap-2">
                 <Button
                   onClick={() => setShowActivateModal(true)}
-                  className="bg-blue-600 hover:bg-blue-700 text-white text-xs px-4 py-2 rounded-lg font-medium flex items-center gap-1.5 shadow-xs"
+                  className="bg-blue-600 hover:bg-blue-700 text-white text-xs px-4 py-2.5 rounded-xl font-semibold flex items-center gap-1.5 shadow-xs cursor-pointer"
                 >
                   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
@@ -448,12 +762,15 @@ export const Settings: React.FC = () => {
 
             {/* License Details Grid */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
-              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
-                <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">
-                  معرّف محطة العمل (Hardware ID)
-                </span>
+              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/90 hover:border-slate-300 transition-colors">
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">
+                    معرّف محطة العمل (HWID)
+                  </span>
+                  <span className="text-xs text-blue-600 font-semibold">محلي</span>
+                </div>
                 <div className="flex items-center justify-between gap-1 mt-1">
-                  <span className="text-xs font-mono font-bold text-slate-800 truncate select-all">
+                  <span className="text-xs font-mono font-bold text-slate-800 truncate select-all" dir="ltr">
                     {licenseData?.hwid || licenseData?.device_id || (licenseData as any)?.workstation_id || 'Checking...'}
                   </span>
                   {(licenseData?.hwid || licenseData?.device_id || (licenseData as any)?.workstation_id) && (
@@ -461,88 +778,97 @@ export const Settings: React.FC = () => {
                       type="button"
                       onClick={() => {
                         const code = licenseData?.hwid || licenseData?.device_id || (licenseData as any)?.workstation_id || '';
-                        navigator.clipboard.writeText(code);
-                        showToast('تم نسخ معرّف المحطة (HWID) للحافظة', 'success');
+                        copyHwid(code);
                       }}
-                      className="p-1 text-slate-400 hover:text-blue-600 rounded transition-colors"
+                      className="p-1.5 text-slate-500 hover:text-blue-600 rounded-lg hover:bg-white transition-colors cursor-pointer border border-transparent hover:border-slate-200"
                       title="نسخ HWID"
                     >
-                      <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
-                      </svg>
+                      {copiedHwid ? (
+                        <span className="text-xs text-emerald-600 font-bold">✓</span>
+                      ) : (
+                        <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                        </svg>
+                      )}
                     </button>
                   )}
                 </div>
-                <div className="flex items-center justify-between mt-1">
-                  <span className="text-[10px] text-slate-400">مربوط بالعتاد الفيزيائي للمعمل</span>
+                <div className="flex items-center justify-between mt-2 pt-2 border-t border-slate-200/70">
+                  <span className="text-[10px] text-slate-400">مربوط بالعتاد الفيزيائي</span>
                   <a
                     href={`https://wa.me/2[removed]?text=${encodeURIComponent(
                       `طلب ترخيص/تفعيل لنظام ISIS Lab.\nكود الجهاز التعريفي:\n${licenseData?.hwid || licenseData?.device_id || (licenseData as any)?.workstation_id || ''}`
                     )}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-[10px] text-emerald-600 hover:text-emerald-700 font-semibold inline-flex items-center gap-0.5"
+                    className="text-[10px] text-emerald-600 hover:text-emerald-700 font-bold inline-flex items-center gap-0.5"
                   >
                     <span>واتساب المطور</span>
-                    <span>↗</span>
+                    <span className="rtl:rotate-180">↗</span>
                   </a>
                 </div>
               </div>
 
-              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
-                <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">
+              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/90 hover:border-slate-300 transition-colors">
+                <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block mb-1">
                   الجهة المرخص لها (Licensee)
                 </span>
-                <span className="text-xs font-bold text-slate-800 block mt-1 truncate">
+                <span className="text-xs font-extrabold text-slate-900 block mt-1 truncate">
                   {licenseData?.customer_name || 'نسخة تجريبية داخلية'}
                 </span>
-                <span className="text-[10px] text-slate-400 block mt-0.5">
-                  نوع الترخيص: {licenseData?.license_type || 'Unlicensed'}
-                </span>
+                <div className="mt-2 pt-2 border-t border-slate-200/70">
+                  <span className="text-[10px] text-slate-500 block">
+                    نوع الترخيص: <strong className="text-slate-700">{licenseData?.license_type || 'Unlicensed'}</strong>
+                  </span>
+                </div>
               </div>
 
-              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
-                <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">
+              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/90 hover:border-slate-300 transition-colors">
+                <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block mb-1">
                   سريان الصيانة والتحديثات
                 </span>
-                <span className="text-xs font-bold text-slate-800 block mt-1">
+                <span className="text-xs font-extrabold text-slate-900 block mt-1">
                   {licenseData?.maintenance_end || 'غير مقيد'}
                 </span>
-                <span className="text-[10px] text-slate-400 block mt-0.5">
-                  {licenseData?.is_perpetual ? 'ترخيص دائم للاستخدام السريري' : (licenseData?.expiry_date || 'غير محدد')}
-                </span>
+                <div className="mt-2 pt-2 border-t border-slate-200/70">
+                  <span className="text-[10px] text-slate-500 block">
+                    {licenseData?.is_perpetual ? 'ترخيص دائم للاستخدام السريري' : (licenseData?.expiry_date || 'غير محدد')}
+                  </span>
+                </div>
               </div>
 
-              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
-                <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">
+              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/90 hover:border-slate-300 transition-colors">
+                <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block mb-1">
                   التوقيع الرقمي ومحطات العمل
                 </span>
-                <span className="text-xs font-bold text-slate-800 block mt-1">
+                <span className="text-xs font-extrabold text-slate-900 block mt-1">
                   {licenseData?.max_workstations ? `${licenseData.max_workstations} محطة عمل مصرح بها` : 'محطة فردية'}
                 </span>
-                <span className="text-[10px] text-emerald-600 font-medium block mt-0.5">
-                  RSA-2048 Asymmetric Signature
-                </span>
+                <div className="mt-2 pt-2 border-t border-slate-200/70">
+                  <span className="text-[10px] text-emerald-600 font-semibold block" dir="ltr">
+                    RSA-2048 Asymmetric Signature
+                  </span>
+                </div>
               </div>
             </div>
 
             {/* Non-Destructive Clinical Safety Strip */}
-            <div className="p-3.5 rounded-xl bg-blue-50/80 border border-blue-200 text-blue-900 text-xs flex items-start gap-2.5">
-              <span className="text-base shrink-0">🛡️</span>
+            <div className="p-4 rounded-xl bg-blue-50/80 border border-blue-200/90 text-blue-900 text-xs flex items-start gap-3">
+              <span className="text-xl shrink-0 mt-0.5">🛡️</span>
               <div>
-                <span className="font-bold block text-blue-950">
+                <span className="font-bold block text-blue-950 text-sm">
                   ضمان الاستمرارية الإكلينيكية وعدم إتلاف البيانات (ISO 15189 Mandate):
                 </span>
-                <span className="text-blue-800 text-[11px] leading-relaxed">
+                <p className="text-blue-800 text-xs leading-relaxed mt-1">
                   بموجب المعايير السريرية لبرنامج ISIS Lab، لا يؤدي انتهاء الترخيص أو غيابه مطلقاً إلى حذف أو قفل قاعدة بيانات المرضى والتحاليل أو تعطيل تصدير السجلات والتقارير الطبية. يتم فقط قيد الوصول إلى الوظائف المتقدمة دون المساس بسلامة المرضى.
-                </span>
+                </p>
               </div>
             </div>
           </div>
         </Card>
 
         {/* 1. Independent Lab Data Architecture Card */}
-        <Card className="border border-slate-200 shadow-sm overflow-hidden bg-white">
+        <Card className="border border-slate-200 shadow-sm overflow-hidden bg-white rounded-2xl">
           <div className="p-6">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 pb-5 mb-5">
               <div className="flex items-center gap-3">
@@ -565,7 +891,7 @@ export const Settings: React.FC = () => {
                 <Button
                   onClick={handleCheckIntegrity}
                   disabled={isCheckingIntegrity}
-                  className="bg-slate-800 hover:bg-slate-700 text-white text-xs px-3.5 py-2 rounded-lg font-medium flex items-center gap-1.5 shadow-xs"
+                  className="bg-slate-800 hover:bg-slate-700 text-white text-xs px-4 py-2.5 rounded-xl font-semibold flex items-center gap-1.5 shadow-xs cursor-pointer"
                 >
                   <svg className={`w-4 h-4 ${isCheckingIntegrity ? 'animate-spin' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -602,59 +928,87 @@ export const Settings: React.FC = () => {
 
             {/* Architecture Details Grid */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80">
-                <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider block">مسار مجلد البيانات الرئيسي</span>
-                <span className="text-sm font-mono font-bold text-slate-800 block mt-1 break-all select-all">
+              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80 hover:border-slate-300 transition-colors">
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block">مسار مجلد البيانات الرئيسي</span>
+                  <button
+                    type="button"
+                    onClick={() => copyPathToClipboard('root', dataDir?.root_path || 'D:\\ISISlabData')}
+                    className="text-xs text-blue-600 hover:text-blue-700 font-semibold cursor-pointer"
+                  >
+                    {copiedPath === 'root' ? '✓ تم النسخ' : 'نسخ'}
+                  </button>
+                </div>
+                <span className="text-sm font-mono font-bold text-slate-800 block mt-1 break-all select-all" dir="ltr">
                   {dataDir?.root_path || 'D:\\ISISlabData'}
                 </span>
                 <span className="text-xs text-slate-400 block mt-1">يحتوي على قاعدة البيانات والملفات والهوية</span>
               </div>
 
-              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80">
-                <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider block">ملف قاعدة البيانات النشطة</span>
-                <span className="text-sm font-mono font-bold text-slate-800 block mt-1 break-all select-all">
+              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80 hover:border-slate-300 transition-colors">
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block">ملف قاعدة البيانات النشطة</span>
+                  <span className="text-[11px] px-2 py-0.5 rounded-md bg-blue-100 text-blue-800 font-bold" dir="ltr">
+                    WAL Mode
+                  </span>
+                </div>
+                <span className="text-sm font-mono font-bold text-slate-800 block mt-1 break-all select-all" dir="ltr">
                   {dataDir?.database_path || 'database/isislab.db'}
                 </span>
                 <span className="text-xs text-slate-400 block mt-1">WAL Mode Journaling (SQLite 3)</span>
               </div>
 
-              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80">
-                <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider block">المساحة المتاحة على القرص</span>
-                <div className="flex items-center gap-2 mt-1">
-                  <span className="text-xl font-extrabold text-blue-600">
-                    {dataDir?.free_disk_space_mb ? `${(dataDir.free_disk_space_mb / 1024).toFixed(1)} GB` : '—'}
-                  </span>
+              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80 hover:border-slate-300 transition-colors">
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block">المساحة المتاحة على القرص</span>
                   <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-semibold">
                     مساحة كافية (&gt; 500 MB)
                   </span>
                 </div>
-                <span className="text-xs text-slate-400 block mt-1">فحص مستمر لمنع توقف كتابة النتائج</span>
+                <div className="flex items-baseline gap-2 mt-1">
+                  <span className="text-2xl font-extrabold text-blue-600 font-mono">
+                    {dataDir?.free_disk_space_mb ? `${(dataDir.free_disk_space_mb / 1024).toFixed(1)} GB` : '—'}
+                  </span>
+                  <span className="text-xs text-slate-500">متاحة للكتابة الفورية</span>
+                </div>
+                <div className="w-full bg-slate-200 h-1.5 rounded-full mt-2 overflow-hidden">
+                  <div className="bg-emerald-500 h-full rounded-full" style={{ width: '85%' }}></div>
+                </div>
               </div>
 
-              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80">
-                <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider block">ملف تعريف المجلد (Manifest)</span>
+              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80 hover:border-slate-300 transition-colors">
+                <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1">ملف تعريف المجلد (Manifest)</span>
                 <div className="flex items-center gap-1.5 mt-1">
                   <span className="inline-block w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
-                  <span className="text-sm font-semibold text-slate-800">
+                  <span className="text-sm font-bold text-slate-800">
                     {dataDir?.has_manifest ? 'معتمد وموثق (isislab_data.manifest)' : 'غير مكتشف'}
                   </span>
                 </div>
-                <span className="text-xs text-slate-400 block mt-1 truncate">
+                <span className="text-xs text-slate-400 block mt-1 font-mono truncate" dir="ltr">
                   Lab ID: {dataDir?.lab_id || 'ec2c3602-9ec0-4148-b392-6ba45f55949d'}
                 </span>
               </div>
 
-              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80">
-                <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider block">إصدار هيكل البيانات (Schema)</span>
-                <span className="text-sm font-bold text-slate-800 block mt-1">
+              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80 hover:border-slate-300 transition-colors">
+                <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1">إصدار هيكل البيانات (Schema)</span>
+                <span className="text-sm font-extrabold text-slate-800 block mt-1">
                   Version {dataDir?.schema_version || 29} (ISO 15189:2022 Verified)
                 </span>
                 <span className="text-xs text-slate-400 block mt-1">يشمل الفحوصات والزيارات وسلسلة التدقيق SHA-256</span>
               </div>
 
-              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80">
-                <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider block">مجلد التقارير والمرفقات</span>
-                <span className="text-sm font-mono font-bold text-slate-800 block mt-1 break-all select-all">
+              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80 hover:border-slate-300 transition-colors">
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block">مجلد التقارير والمرفقات</span>
+                  <button
+                    type="button"
+                    onClick={() => copyPathToClipboard('files', dataDir?.files_path || 'files/')}
+                    className="text-xs text-blue-600 hover:text-blue-700 font-semibold cursor-pointer"
+                  >
+                    {copiedPath === 'files' ? '✓ تم النسخ' : 'نسخ'}
+                  </button>
+                </div>
+                <span className="text-sm font-mono font-bold text-slate-800 block mt-1 break-all select-all" dir="ltr">
                   {dataDir?.files_path || 'files/'}
                 </span>
                 <span className="text-xs text-slate-400 block mt-1">حفظ مستقل لملفات PDF والتقارير الطبية</span>
@@ -664,7 +1018,7 @@ export const Settings: React.FC = () => {
         </Card>
 
         {/* 2. Enterprise Offline Backup Management & Disaster Recovery */}
-        <Card className="border border-slate-200 shadow-sm overflow-hidden bg-white">
+        <Card className="border border-slate-200 shadow-sm overflow-hidden bg-white rounded-2xl">
           <div className="p-6">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-100 pb-5 mb-5">
               <div className="flex items-center gap-3">
@@ -688,7 +1042,7 @@ export const Settings: React.FC = () => {
                 <select
                   value={backupReason}
                   onChange={(e) => setBackupReason(e.target.value)}
-                  className="bg-slate-50 border border-slate-200 text-slate-800 text-xs rounded-lg px-3 py-2 font-medium focus:ring-2 focus:ring-blue-500 outline-none"
+                  className="bg-slate-50 border border-slate-200 text-slate-800 text-xs rounded-xl px-3.5 py-2.5 font-semibold focus:ring-2 focus:ring-blue-500 outline-none cursor-pointer"
                 >
                   <option value="manual">نسخة يدوية (Manual Backup)</option>
                   <option value="routine">نسخة دورية مجدولة (Routine)</option>
@@ -698,7 +1052,7 @@ export const Settings: React.FC = () => {
                 <Button
                   onClick={handleCreateBackup}
                   disabled={isCreatingBackup || isRestoring}
-                  className="bg-emerald-600 hover:bg-emerald-500 text-white text-xs px-4 py-2 rounded-lg font-semibold flex items-center gap-2 shadow-xs"
+                  className="bg-emerald-600 hover:bg-emerald-500 text-white text-xs px-4 py-2.5 rounded-xl font-bold flex items-center gap-2 shadow-xs cursor-pointer"
                 >
                   <svg className={`w-4 h-4 ${isCreatingBackup ? 'animate-spin' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4" />
@@ -716,13 +1070,13 @@ export const Settings: React.FC = () => {
                 <svg className="w-12 h-12 text-slate-300 mx-auto mb-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4" />
                 </svg>
-                <div className="text-slate-700 font-semibold text-sm">لا توجد نسخ احتياطية مسجلة بعد في المجلد</div>
+                <div className="text-slate-700 font-bold text-sm">لا توجد نسخ احتياطية مسجلة بعد في المجلد</div>
                 <p className="text-slate-400 text-xs mt-1">اضغط على زر &quot;إنشاء نسخة احتياطية فورية&quot; لإنشاء أول نسخة مشفرة ومتحقق منها.</p>
               </div>
             ) : (
               <div className="overflow-x-auto rounded-xl border border-slate-200">
                 <table className="min-w-full divide-y divide-slate-200 text-right text-xs">
-                  <thead className="bg-slate-50 text-slate-600 font-semibold">
+                  <thead className="bg-slate-50 text-slate-600 font-bold">
                     <tr>
                       <th className="py-3 px-4">اسم الملف / المعرّف</th>
                       <th className="py-3 px-4">التاريخ والوقت</th>
@@ -736,54 +1090,58 @@ export const Settings: React.FC = () => {
                   <tbody className="divide-y divide-slate-100 bg-white">
                     {backups.map((b) => (
                       <tr key={b.id} className="hover:bg-slate-50/80 transition-colors">
-                        <td className="py-3 px-4 font-mono font-medium text-slate-900">
-                          <div className="flex items-center gap-1.5">
+                        <td className="py-3.5 px-4 font-mono font-medium text-slate-900" dir="ltr">
+                          <div className="flex items-center gap-2">
                             <svg className="w-4 h-4 text-blue-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7" />
                             </svg>
-                            <span className="truncate max-w-[200px]" title={b.filename}>{b.filename}</span>
+                            <span className="truncate max-w-[220px]" title={b.filename}>{b.filename}</span>
                           </div>
                         </td>
-                        <td className="py-3 px-4 text-slate-600 font-medium">
+                        <td className="py-3.5 px-4 text-slate-600 font-medium whitespace-nowrap">
                           {b.timestamp ? new Date(b.timestamp).toLocaleString('ar-EG') : '—'}
                         </td>
-                        <td className="py-3 px-4">
-                          <span className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
+                        <td className="py-3.5 px-4 whitespace-nowrap">
+                          <span className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
                             b.reason === 'pre_upgrade' ? 'bg-amber-100 text-amber-800' :
                             b.reason === 'routine' ? 'bg-blue-100 text-blue-800' : 'bg-slate-100 text-slate-700'
                           }`}>
                             {b.reason === 'pre_upgrade' ? 'قبل ترقية' : b.reason === 'routine' ? 'دورية' : 'يدوية'}
                           </span>
                         </td>
-                        <td className="py-3 px-4 font-mono text-slate-700">
+                        <td className="py-3.5 px-4 font-mono text-slate-700 whitespace-nowrap" dir="ltr">
                           {(b.size_bytes / 1024 / 1024).toFixed(2)} MB
                         </td>
-                        <td className="py-3 px-4 font-mono text-[10px] text-slate-500">
+                        <td className="py-3.5 px-4 font-mono text-[11px] text-slate-600" dir="ltr">
                           {b.checksumSha256 ? (
                             <button
-                              onClick={() => copyToClipboard(b.checksumSha256)}
-                              className="hover:text-blue-600 flex items-center gap-1 group text-right"
+                              onClick={() => copyHash(b.id, b.checksumSha256)}
+                              className="hover:text-blue-600 flex items-center gap-1.5 group cursor-pointer"
                               title="اضغط لنسخ البصمة كاملة"
                             >
-                              <span>{b.checksumSha256.substring(0, 12)}...{b.checksumSha256.substring(b.checksumSha256.length - 8)}</span>
-                              <svg className="w-3.5 h-3.5 opacity-60 group-hover:opacity-100" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
-                              </svg>
+                              <span>{b.checksumSha256.substring(0, 10)}...{b.checksumSha256.substring(b.checksumSha256.length - 8)}</span>
+                              {copiedHashId === b.id ? (
+                                <span className="text-emerald-600 font-bold text-xs">✓</span>
+                              ) : (
+                                <svg className="w-3.5 h-3.5 opacity-60 group-hover:opacity-100" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                                </svg>
+                              )}
                             </button>
                           ) : '—'}
                         </td>
-                        <td className="py-3 px-4">
-                          <span className="inline-flex items-center gap-1 text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full text-[11px] font-semibold">
+                        <td className="py-3.5 px-4 whitespace-nowrap">
+                          <span className="inline-flex items-center gap-1.5 text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full text-[11px] font-bold">
                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
                             <span>سليمة (Verified)</span>
                           </span>
                         </td>
-                        <td className="py-3 px-4 text-center">
+                        <td className="py-3.5 px-4 text-center whitespace-nowrap">
                           <div className="flex items-center justify-center gap-2">
                             <button
                               onClick={() => handleVerifyBackup(b)}
                               disabled={verifyingId === b.id}
-                              className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-600 hover:text-blue-600 transition-colors"
+                              className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-600 hover:text-blue-600 transition-colors cursor-pointer"
                               title="فحص السلامة"
                             >
                               <svg className={`w-4 h-4 ${verifyingId === b.id ? 'animate-spin text-blue-600' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -793,7 +1151,7 @@ export const Settings: React.FC = () => {
                             <button
                               onClick={() => handleRestoreFromCatalog(b)}
                               disabled={isRestoring}
-                              className="p-1.5 rounded-lg hover:bg-amber-50 text-slate-600 hover:text-amber-600 transition-colors"
+                              className="p-1.5 rounded-lg hover:bg-amber-50 text-slate-600 hover:text-amber-600 transition-colors cursor-pointer"
                               title="استعادة آمنة"
                             >
                               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -802,7 +1160,7 @@ export const Settings: React.FC = () => {
                             </button>
                             <button
                               onClick={() => handleDeleteBackupItem(b)}
-                              className="p-1.5 rounded-lg hover:bg-rose-50 text-slate-600 hover:text-rose-600 transition-colors"
+                              className="p-1.5 rounded-lg hover:bg-rose-50 text-slate-600 hover:text-rose-600 transition-colors cursor-pointer"
                               title="حذف النسخة"
                             >
                               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -823,7 +1181,7 @@ export const Settings: React.FC = () => {
         {/* 3. Manual Portable Backup & File Restore (Legacy & External Media) */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {/* Direct File Download Card */}
-          <Card className="border border-slate-200 shadow-sm bg-white">
+          <Card className="border border-slate-200 shadow-sm bg-white rounded-2xl">
             <div className="p-6">
               <h3 className="text-lg font-bold text-slate-900 mb-2 flex items-center gap-2">
                 <svg className="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -837,7 +1195,7 @@ export const Settings: React.FC = () => {
               <Button
                 onClick={handleDownload}
                 disabled={isDownloading || isRestoring}
-                className="w-full justify-center bg-blue-600 hover:bg-blue-500 text-white font-semibold py-2.5 rounded-xl shadow-xs"
+                className="w-full justify-center bg-blue-600 hover:bg-blue-500 text-white font-bold py-2.5 rounded-xl shadow-xs cursor-pointer"
               >
                 {isDownloading ? t('settings.generatingBackup') : t('settings.downloadBackup')}
               </Button>
@@ -845,7 +1203,7 @@ export const Settings: React.FC = () => {
           </Card>
 
           {/* External File Restore Card */}
-          <Card className="border border-rose-200 shadow-sm bg-white">
+          <Card className="border border-rose-200 shadow-sm bg-white rounded-2xl">
             <div className="p-6">
               <h3 className="text-lg font-bold text-rose-700 mb-2 flex items-center gap-2">
                 <svg className="w-5 h-5 text-rose-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -870,7 +1228,7 @@ export const Settings: React.FC = () => {
               <Button
                 onClick={() => fileInputRef.current?.click()}
                 disabled={isRestoring || isDownloading}
-                className="w-full justify-center bg-rose-600 hover:bg-rose-500 text-white font-semibold py-2.5 rounded-xl shadow-xs"
+                className="w-full justify-center bg-rose-600 hover:bg-rose-500 text-white font-bold py-2.5 rounded-xl shadow-xs cursor-pointer"
               >
                 {isRestoring ? t('settings.restoringDatabase') : t('settings.selectBackupRestore')}
               </Button>
@@ -1008,14 +1366,16 @@ export const Settings: React.FC = () => {
         <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[90vh]">
             {/* Modal Header */}
-            <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-900 text-white">
-              <div className="flex items-center gap-2.5">
-                <span className="text-xl">🔑</span>
+            <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50 text-slate-900">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 border border-blue-100 flex items-center justify-center font-bold text-lg shadow-2xs">
+                  🔑
+                </div>
                 <div>
-                  <h3 className="font-bold text-base">
+                  <h3 className="font-extrabold text-base text-slate-900">
                     {isRTL ? 'تنشيط الترخيص التجاري' : 'Commercial License Activation'}
                   </h3>
-                  <p className="text-xs text-blue-300">
+                  <p className="text-xs text-slate-500 font-medium">
                     ISIS Lab maintainers — ISIS Lab Clinical LIMS
                   </p>
                 </div>
@@ -1023,7 +1383,7 @@ export const Settings: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setShowActivateModal(false)}
-                className="text-slate-400 hover:text-white p-2 rounded-lg hover:bg-slate-800 transition-colors cursor-pointer"
+                className="text-slate-400 hover:text-slate-600 p-2 rounded-lg hover:bg-slate-200/60 transition-colors cursor-pointer"
               >
                 ✕
               </button>
@@ -1031,27 +1391,24 @@ export const Settings: React.FC = () => {
 
             {/* Modal Body */}
             <div className="p-6 space-y-4 text-sm text-slate-700 overflow-y-auto">
-              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
-                <span className="text-xs font-semibold text-slate-500 block">
+              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/90">
+                <span className="text-xs font-bold text-slate-500 block mb-1">
                   {isRTL ? 'معرّف محطة العمل الحالية (HWID):' : 'Current Workstation ID:'}
                 </span>
                 <div className="flex items-center justify-between gap-2 mt-1">
-                  <span className="font-mono text-xs font-bold text-blue-700 bg-blue-50 px-2 py-1 rounded select-all break-all">
+                  <span className="font-mono text-xs font-bold text-blue-700 bg-blue-50 px-2.5 py-1.5 rounded-lg border border-blue-100 select-all break-all" dir="ltr">
                     {licenseData?.hwid || licenseData?.device_id || (licenseData as any)?.workstation_id || 'Checking...'}
                   </span>
-                  <div className="flex items-center gap-1">
+                  <div className="flex items-center gap-1.5 shrink-0">
                     <button
                       type="button"
                       onClick={() => {
                         const code = licenseData?.hwid || licenseData?.device_id || (licenseData as any)?.workstation_id;
-                        if (code) {
-                          navigator.clipboard.writeText(code);
-                          showToast('تم نسخ معرّف المحطة إلى الحافظة', 'success');
-                        }
+                        if (code) copyHwid(code);
                       }}
-                      className="px-2.5 py-1 text-xs bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 rounded font-medium cursor-pointer shrink-0"
+                      className="px-3 py-1.5 text-xs bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 rounded-lg font-bold cursor-pointer transition-colors"
                     >
-                      {isRTL ? 'نسخ' : 'Copy'}
+                      {copiedHwid ? '✓ تم النسخ' : (isRTL ? 'نسخ' : 'Copy')}
                     </button>
                     <a
                       href={`https://wa.me/2[removed]?text=${encodeURIComponent(
@@ -1059,7 +1416,7 @@ export const Settings: React.FC = () => {
                       )}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="px-2.5 py-1 text-xs bg-emerald-600 hover:bg-emerald-700 text-white rounded font-medium cursor-pointer shrink-0 inline-flex items-center gap-1"
+                      className="px-3 py-1.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold cursor-pointer inline-flex items-center gap-1 transition-colors"
                     >
                       <span>واتساب</span>
                     </a>

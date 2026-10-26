@@ -101,6 +101,8 @@ public:
   [[nodiscard]] bool createInvoice(const core::Invoice &invoice,
                                    const std::string &actor = "") override;
   [[nodiscard]] std::unique_ptr<core::Invoice> getInvoice(int id) override;
+  [[nodiscard]] std::unique_ptr<core::Invoice>
+  getInvoiceByNumber(const std::string &invoiceNumber) override;
   [[nodiscard]] std::vector<std::unique_ptr<core::Invoice>>
   getInvoicesByVisit(int visitId) override;
   [[nodiscard]] std::vector<std::unique_ptr<core::Invoice>>

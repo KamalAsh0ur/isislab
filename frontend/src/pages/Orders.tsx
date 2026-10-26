@@ -1,6 +1,6 @@
 import { useState } from'react';
 import { Link } from'react-router-dom';
-import { Printer, Barcode } from 'lucide-react';
+import { Printer, Barcode, Receipt } from 'lucide-react';
 import { Layout } from'../components/Layout/Layout';
 import { Card } from'../components/common/Card';
 import { Button } from'../components/common/Button';
@@ -13,6 +13,7 @@ import { OrderEditModal } from'../components/Orders/OrderEditModal';
 import { ClinicalInterpretationModal } from '../components/Interpretations/ClinicalInterpretationModal';
 import { ResultPrintModal } from '../components/Results/ResultPrintModal';
 import { BarcodePrinterModal } from '../components/Samples/BarcodePrinterModal';
+import { PatientOrderReceiptModal } from '../components/Orders/PatientOrderReceiptModal';
 import type { BarcodeLabelData } from '../utils/barcodeUtils';
 import { getOrders, deleteOrder } from'../services/orders';
 import type { Order } from'../types/order';
@@ -47,6 +48,8 @@ export const Orders = () => {
  const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
  const [printTargetOrderId, setPrintTargetOrderId] = useState<string | null>(null);
  const [barcodeModalOrder, setBarcodeModalOrder] = useState<Order | null>(null);
+ const [isReceiptModalOpen, setIsReceiptModalOpen] = useState(false);
+ const [receiptTargetOrderId, setReceiptTargetOrderId] = useState<string | null>(null);
  const itemsPerPage = 20;
 
  const { data: orders, total: totalOrders, loading, error, refetch } = useEntityList(
@@ -312,6 +315,21 @@ export const Orders = () => {
  variant="ghost"
  size="sm"
  onClick={() => {
+ setReceiptTargetOrderId(order.order_id);
+ setIsReceiptModalOpen(true);
+ }}
+ title={t('orders.printReceiptTooltip') || 'Print Patient Order Receipt & Invoice Summary'}
+ className="!text-blue-600 hover:!text-blue-700 hover:!bg-blue-50"
+ >
+ <span className="flex items-center gap-1">
+ <Receipt className="w-4 h-4 text-blue-600" />
+ <span className="hidden md:inline">{t('orders.receipt') || 'Receipt'}</span>
+ </span>
+ </Button>
+ <Button
+ variant="ghost"
+ size="sm"
+ onClick={() => {
  setBarcodeModalOrder(order);
  }}
  title={t('orders.printTubeBarcode') || 'Print Tube Barcode Label'}
@@ -540,6 +558,18 @@ export const Orders = () => {
  <Button
  variant="secondary"
  onClick={() => {
+ setReceiptTargetOrderId(detailOrder.order_id);
+ setIsReceiptModalOpen(true);
+ }}
+ className="!bg-blue-50 !text-blue-800 !border-blue-300 hover:!bg-blue-100 flex items-center gap-1.5"
+ title={t('orders.printReceiptTooltip') || 'Print Patient Order Receipt & Invoice Summary'}
+ >
+ <Receipt className="w-4 h-4 text-blue-700" />
+ <span>{t('orders.printReceipt') || 'Print Receipt'}</span>
+ </Button>
+ <Button
+ variant="secondary"
+ onClick={() => {
  setBarcodeModalOrder(detailOrder);
  }}
  className="!bg-teal-50 !text-teal-800 !border-teal-300 hover:!bg-teal-100 flex items-center gap-1.5"
@@ -580,6 +610,18 @@ export const Orders = () => {
  }]}
  />
  )}
+
+ <PatientOrderReceiptModal
+ isOpen={isReceiptModalOpen}
+ orderId={receiptTargetOrderId}
+ onClose={() => {
+ setIsReceiptModalOpen(false);
+ setReceiptTargetOrderId(null);
+ }}
+ onPaymentSuccess={() => {
+ refetch();
+ }}
+ />
  </Layout>
  );
 };

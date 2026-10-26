@@ -367,6 +367,7 @@ public:
   // Billing Operations (ISO 15189)
   [[nodiscard]] bool createInvoice(const core::Invoice &invoice, const std::string &actor = "") override { (void)invoice; (void)actor; return false; }
   [[nodiscard]] std::unique_ptr<core::Invoice> getInvoice(int id) override { (void)id; return nullptr; }
+  [[nodiscard]] std::unique_ptr<core::Invoice> getInvoiceByNumber(const std::string &invoiceNumber) override { (void)invoiceNumber; return nullptr; }
   [[nodiscard]] std::vector<std::unique_ptr<core::Invoice>> getInvoicesByVisit(int visitId) override { (void)visitId; return {}; }
   [[nodiscard]] std::vector<std::unique_ptr<core::Invoice>> getInvoices(const std::string &status = "", const std::string &query = "", int limit = 100, int offset = 0) override { (void)status; (void)query; (void)limit; (void)offset; return {}; }
   [[nodiscard]] bool updateInvoice(const core::Invoice &invoice, const std::string &actor = "") override { (void)invoice; (void)actor; return false; }

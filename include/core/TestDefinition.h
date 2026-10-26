@@ -48,6 +48,7 @@ public:
   const std::string &getDepartment() const { return department_; }
   int getTurnaroundTimeMins() const { return turnaroundTimeMins_; }
   bool isActive() const { return isActive_; }
+  double getPrice() const { return price_; }
 
   const std::string &getResultType() const { return resultType_; }
   const std::string &getSpecimenType() const { return specimenType_; }
@@ -69,6 +70,7 @@ public:
   void setDepartment(const std::string &dept) { department_ = dept; }
   void setTurnaroundTimeMins(int mins) { turnaroundTimeMins_ = mins; }
   void setActive(bool active) { isActive_ = active; }
+  void setPrice(double price) { price_ = price; }
 
   void setResultType(const std::string &type) { resultType_ = type; }
   void setSpecimenType(const std::string &type) { specimenType_ = type; }
@@ -87,6 +89,7 @@ private:
   std::string department_;
   int turnaroundTimeMins_;
   bool isActive_;
+  double price_{0.0};
 
   std::string resultType_;
   std::string specimenType_;

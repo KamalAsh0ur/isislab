@@ -11,6 +11,7 @@ export interface ImportSummary {
 export async function importHl7(content: string): Promise<ImportSummary> {
   const response = await api.post<ImportSummary>('/hl7/import', content, {
     headers: { 'Content-Type': 'text/plain' },
+    timeout: 120000, // 2 minutes
   });
   return response.data;
 }
@@ -18,6 +19,7 @@ export async function importHl7(content: string): Promise<ImportSummary> {
 export async function importFhir(content: string): Promise<ImportSummary> {
   const response = await api.post<ImportSummary>('/fhir/import', content, {
     headers: { 'Content-Type': 'application/fhir+json' },
+    timeout: 120000, // 2 minutes
   });
   return response.data;
 }
@@ -94,11 +96,15 @@ export async function inspectLegacyBackup(filePaths: string | string[]): Promise
   const payload = Array.isArray(filePaths)
     ? { file_paths: filePaths }
     : { file_path: filePaths };
-  const response = await api.post<{ data: LegacyInspectionData }>('/backup/legacy/inspect', payload);
+  const response = await api.post<{ data: LegacyInspectionData }>('/backup/legacy/inspect', payload, {
+    timeout: 300000, // 5 minutes for deep inspection of multiple large MDB databases
+  });
   return response.data.data;
 }
 
 export async function restoreLegacyBackup(options: LegacyMigrationOptions): Promise<LegacyMigrationData> {
-  const response = await api.post<{ data: LegacyMigrationData }>('/backup/legacy/restore', options);
+  const response = await api.post<{ data: LegacyMigrationData }>('/backup/legacy/restore', options, {
+    timeout: 1800000, // 30 minutes for multi-database MDB migration with deduplication
+  });
   return response.data.data;
 }

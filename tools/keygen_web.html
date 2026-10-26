@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ISIS Lab — Commercial License Key Generator (ISIS Lab maintainers)</title>
+  <style>
+    :root {
+      --bg: #0b1329;
+      --card-bg: #162244;
+      --card-border: #233566;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --cyan: #06b6d4;
+      --cyan-hover: #0891b2;
+      --green: #10b981;
+      --blue: #3b82f6;
+      --input-bg: #0f172a;
+      --input-border: #334155;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background-color: var(--bg);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 40px 20px;
+    }
+    .container {
+      width: 100%;
+      max-width: 820px;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 16px;
+      padding: 32px;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--card-border);
+      padding-bottom: 24px;
+      margin-bottom: 28px;
+    }
+    .header-title h1 {
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: var(--cyan);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .header-title p {
+      color: var(--text-muted);
+      font-size: 0.88rem;
+      margin-top: 4px;
+    }
+    .vendor-badge {
+      text-align: right;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+    .vendor-badge strong {
+      color: #38bdf8;
+      display: block;
+    }
+    .form-group {
+      margin-bottom: 20px;
+    }
+    label {
+      display: block;
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: #cbd5e1;
+      margin-bottom: 8px;
+    }
+    .input-row {
+      display: flex;
+      gap: 10px;
+    }
+    input, select, textarea {
+      width: 100%;
+      padding: 12px 14px;
+      background: var(--input-bg);
+      border: 1px solid var(--input-border);
+      border-radius: 8px;
+      color: var(--text-main);
+      font-size: 0.95rem;
+      transition: border-color 0.2s;
+    }
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--cyan);
+    }
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-weight: 600;
+    }
+    .btn {
+      padding: 10px 18px;
+      border-radius: 8px;
+      border: none;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: all 0.2s;
+      white-space: nowrap;
+    }
+    .btn-secondary {
+      background: #334155;
+      color: #f8fafc;
+    }
+    .btn-secondary:hover {
+      background: #475569;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--cyan), #0284c7);
+      color: white;
+      font-size: 1.05rem;
+      padding: 14px 24px;
+      width: 100%;
+      margin-top: 10px;
+      margin-bottom: 24px;
+    }
+    .btn-primary:hover {
+      filter: brightness(1.1);
+    }
+    .btn-copy {
+      background: var(--blue);
+      color: white;
+    }
+    .btn-copy:hover {
+      background: #2563eb;
+    }
+    .btn-wa {
+      background: #166534;
+      color: white;
+    }
+    .btn-wa:hover {
+      background: #15803d;
+    }
+    .btn-download {
+      background: #475569;
+      color: white;
+    }
+    .btn-download:hover {
+      background: #64748b;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+    .output-card {
+      background: #0f172a;
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 20px;
+      margin-top: 20px;
+    }
+    .output-actions {
+      display: flex;
+      gap: 12px;
+      margin-top: 14px;
+      flex-wrap: wrap;
+    }
+    .badge-status {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      background: rgba(16, 185, 129, 0.2);
+      color: var(--green);
+      margin-left: 10px;
+    }
+    .features-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 8px;
+      margin-top: 8px;
+      font-size: 0.82rem;
+      color: #94a3b8;
+    }
+    .features-list span::before {
+      content: "✓ ";
+      color: var(--cyan);
+      font-weight: bold;
+    }
+    .footer {
+      margin-top: 24px;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 0.8rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="header-title">
+        <h1>ISIS Lab <span>LIMS</span></h1>
+        <p>Commercial RSA-2048 Cryptographic License Key Generator</p>
+      </div>
+      <div class="vendor-badge">
+        <strong>ISIS Lab maintainers</strong>
+        <span>Lead Architect: Eng. Kamal Ashour</span><br>
+        <span>[removed]</span>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label for="hwid">Client Workstation Hardware ID (HWID):</label>
+      <div class="input-row">
+        <input type="text" id="hwid" class="mono" placeholder="ISIS-HWID-XXXXXX or ANY" value="ANY">
+        <button class="btn btn-secondary" onclick="pasteHwid()">📋 Paste</button>
+        <button class="btn btn-secondary" onclick="document.getElementById('hwid').value = 'ANY'">🌐 ANY</button>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label for="customer">Client / Medical Laboratory Name:</label>
+      <input type="text" id="customer" value="Alexandria Specialized Clinical Laboratories">
+    </div>
+
+    <div class="grid-2">
+      <div class="form-group">
+        <label for="plan">License Plan:</label>
+        <select id="plan">
+          <option value="lifetime">Lifetime Perpetual (Enterprise - Recommended)</option>
+          <option value="subscription_365">1-Year Commercial Subscription (365 Days)</option>
+          <option value="subscription_180">6-Month Standard Subscription (180 Days)</option>
+          <option value="trial">30-Day Evaluation / Trial (30 Days)</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label for="edition">Edition & Workstations:</label>
+        <div class="input-row">
+          <select id="edition">
+            <option value="ENTERPRISE">ENTERPRISE</option>
+            <option value="PROFESSIONAL">PROFESSIONAL</option>
+          </select>
+          <input type="number" id="workstations" value="10" min="1" max="100" style="width: 100px;">
+        </div>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label>Included Clinical Modules:</label>
+      <div class="features-list">
+        <span>Clinical LIMS Core</span>
+        <span>Advanced Interpretations</span>
+        <span>Barcode & Thermal Printing</span>
+        <span>Offline Backup Engine</span>
+        <span>Longitudinal Analytics</span>
+        <span>Lab-to-Lab Referrals</span>
+        <span>Patient Consent & GDPR</span>
+        <span>Inventory Tracking</span>
+        <span>Accounting & Invoicing</span>
+      </div>
+    </div>
+
+    <button class="btn btn-primary" onclick="generateKey()">⚡ GENERATE RSA-SIGNED ACTIVATION KEY</button>
+
+    <div class="output-card">
+      <label style="display:flex; justify-content:space-between; align-items:center;">
+        <span>Generated Activation Key (ISIS-ACT-...):</span>
+        <span id="badge" class="badge-status" style="display:none;">READY</span>
+      </label>
+      <textarea id="output" class="mono" rows="6" readonly placeholder="Click Generate above to issue an activation key..."></textarea>
+      
+      <div class="output-actions">
+        <button class="btn btn-copy" onclick="copyKey()">📋 Copy Key</button>
+        <button class="btn btn-wa" onclick="sendWhatsApp()">💬 Send via WhatsApp</button>
+        <button class="btn btn-download" onclick="downloadLicense()">💾 Download isislab.lic</button>
+      </div>
+    </div>
+
+    <div class="footer">
+      ISO 15189:2022 Compliant · ISIS Lab maintainers (github.com/KamalAsh0ur/isislab) · 100% Offline Standalone Tool
+    </div>
+  </div>
+
+  <script>
+    // Embedded ISIS Lab maintainers RSA-2048 PKCS#8 Private Key
+    const PKCS8_B64 = 
+      "MIIEvwIBADANBgkqhkiG9w0BAQEFAASCBKkwggSlAgEAAoIBAQDFoAHz37VPTJD7" +
+      "PLxWPoYlw2oyttj2MRqrxSVrrPbUT/+vEavDdvoRCKgMDkXwC8+5ZIskTM+rZk0K" +
+      "5fT1me+muXbRCCHHmloszdbIVQZFuzOaQuL8aTVuVNSEsZBMhSwi75oKCyJ0t/6d" +
+      "++kil7H1raA3aZG/s/ayUH5eLf4WDSlS64eeXacjyMX5Qy/iSO9yXadrwYLTOdnz" +
+      "cJgH8HEXGxEmaWk284NPTQuAJHnv6zA/caznGxr1bUY32OLUyQjIJLZlKYJymTr5" +
+      "csCu5FG5UezDvaWerCk4Uv+zm68kPxe+TmI/SylWDxo4mi4kltig96zVWx1WJoST" +
+      "Coad0AuXAgMBAAECggEARUwMszvEA3j5M6fB8Mn+1xoVUJAuNvHUBNxd+UpOyPb+" +
+      "VKCxJpq/KB7tckDFBF3X6o3XfpSSk2sNY99rzH08fC13fOfJlIjKywAoqtmpl+UD" +
+      "PLnshw7LRhNn69mpnDNsXRnAXXo3DE+CcFpnjxI7PEc0MYoKqfqMbE1uak7dVFSO" +
+      "WHeSA1gmnjxXhM0/g6uuNt+Uhh0ThAZqjUnKVdOfvpNvUJJMXvovz+M0mH/q2nNG" +
+      "o8MBRD+2au0N+jejum0Jgw847bC1OJfE89vQbSewMJXPF6JOQHKN8tGRp+b4hkun" +
+      "xDvYqOcA1GPz+3hBWV0XRa9mn0K6PWMriCUksRXuRQKBgQDmqCbGlhn23BaoboqJ" +
+      "FpufmKJaESmZJfunV5l4kUGehzWIFLlUSWK7TAeHyOcArNWzrkRuOAgqFN3W1Zc5" +
+      "Rnvy9uBAdk0wN8A+OOQ71mC6jrkoDIAqrhJHTdxH9PWIBL7ISfid5M+M2l9a7NQ7" +
+      "gMkFaIDSDU1aQ90G40ZEoN+ztQKBgQDbVr85KmreMy0ydJVYgtHspjeyX6wNYQCc" +
+      "KZMj8jPMZ7OyYwercP+vzKcLWkiD0vnvyVTNYJluS0IkYa0I356I/0XDoQ14qihK" +
+      "puSdqm7BTMj5aeLO9xNWD8mniVlPjWIK6Xg34HXa3LHrwv1U7PoaxkXkNDlB9X3S" +
+      "Slu9WqVpmwKBgQCYeZHgdvtE9+q2fxRvWRWZI/I27d980OIRllPqosMpA6J8iY6V" +
+      "zElLHRBhT4p9JMPEGrA72Ch1gQPA78Me5pwrWc2Wb13JQSGBQGSHtciNqql1cwYK" +
+      "sLV+k1bJ7oGc394qUtPZtJcLOpQMbEBD8XdxbsqxkH+Q6wmicv1RgrM+fQKBgQDF" +
+      "z/E7fB7PcHYll/EM10a915ZJn3EKy94B+JjEBW5jvW7Zxegn3QwrnzVTzsOxZ7eT" +
+      "Yw7A/orBZswrBZBJfWt8AEUJzpjYpxUZZnSuIQQr/rUOA0nTAA+HQUvLddp/HXI7" +
+      "hx2tvxhrHziy+LMCQYq6VPC5g8PT0bP80KT2G+csWwKBgQCH8kg4MFCbnNilILKR" +
+      "464eS27oclUOXKdJSLGfphgBi7NWRmABT9NLrycfQENg1ynY7NoMrgQpFwbRGiLc" +
+      "UHmNC9d6ZG2FIcRrC/Aizaloa/VN4gVRlmKL5J5KF1cD3YmCFBW+DHqzESH9Vv7J" +
+      "M1tX2zFBwUyCKrxRntrxdOS7gA==";
+
+    let cachedPrivateKey = null;
+    let lastGeneratedJson = null;
+
+    async function getCryptoKey() {
+      if (cachedPrivateKey) return cachedPrivateKey;
+      const binaryString = atob(PKCS8_B64);
+      const bytes = new Uint8Array(binaryString.length);
+      for (let i = 0; i < binaryString.length; i++) {
+        bytes[i] = binaryString.charCodeAt(i);
+      }
+      cachedPrivateKey = await window.crypto.subtle.importKey(
+        "pkcs8",
+        bytes.buffer,
+        {
+          name: "RSASSA-PKCS1-v1_5",
+          hash: { name: "SHA-256" }
+        },
+        false,
+        ["sign"]
+      );
+      return cachedPrivateKey;
+    }
+
+    function canonicalize(obj) {
+      const keys = Object.keys(obj).filter(k => k !== 'signature').sort();
+      const sortedObj = {};
+      for (const k of keys) {
+        sortedObj[k] = obj[k];
+      }
+      return JSON.stringify(sortedObj);
+    }
+
+    async function generateKey() {
+      try {
+        const pkey = await getCryptoKey();
+        const hwid = document.getElementById('hwid').value.trim() || 'ANY';
+        const customer = document.getElementById('customer').value.trim() || 'Alexandria Clinical Laboratories';
+        const planVal = document.getElementById('plan').value;
+        const edition = document.getElementById('edition').value;
+        const workstations = parseInt(document.getElementById('workstations').value, 10) || 10;
+
+        const now = Math.floor(Date.now() / 1000);
+        let perpetual = false;
+        let maintenanceEnd = 0;
+        let plan = 'subscription';
+
+        if (planVal === 'lifetime') {
+          perpetual = true;
+          plan = 'lifetime';
+          maintenanceEnd = 4070908800; // 2099-01-01
+        } else if (planVal === 'trial') {
+          perpetual = false;
+          plan = 'trial';
+          maintenanceEnd = now + (30 * 86400);
+        } else if (planVal === 'subscription_180') {
+          perpetual = false;
+          plan = 'subscription';
+          maintenanceEnd = now + (180 * 86400);
+        } else {
+          perpetual = false;
+          plan = 'subscription';
+          maintenanceEnd = now + (365 * 86400);
+        }
+
+        const licenseId = `LIC-${perpetual ? 'PERP' : (plan === 'trial' ? 'TRL' : 'SUB')}-${now % 10000000}`;
+
+        const lic = {
+          product: "ISIS-LAB",
+          license_id: licenseId,
+          edition: edition,
+          customer_id: `CUST-${now % 100000}`,
+          customer_name: customer,
+          issued_at: now,
+          maintenance_end: maintenanceEnd,
+          max_workstations: workstations,
+          device_id: hwid,
+          perpetual: perpetual,
+          plan: plan,
+          features: [
+            "CLINICAL_LIMS",
+            "ADVANCED_INTERPRETATIONS",
+            "BARCODE_PRINTING",
+            "OFFLINE_BACKUP",
+            "LONGITUDINAL_ANALYTICS",
+            "LAB_TO_LAB_REFERRALS",
+            "PATIENT_CONSENT",
+            "INVENTORY_TRACKING",
+            "ACCOUNTING_FINANCE"
+          ]
+        };
+
+        const canonical = canonicalize(lic);
+        const encoder = new TextEncoder();
+        const dataBytes = encoder.encode(canonical);
+
+        const signatureBuffer = await window.crypto.subtle.sign(
+          "RSASSA-PKCS1-v1_5",
+          pkey,
+          dataBytes
+        );
+
+        const sigBase64 = btoa(String.fromCharCode(...new Uint8Array(signatureBuffer)));
+        lic.signature = sigBase64;
+        lastGeneratedJson = lic;
+
+        const fullJsonStr = JSON.stringify(lic);
+        const armoredKey = "ISIS-ACT-" + btoa(fullJsonStr);
+
+        document.getElementById('output').value = armoredKey;
+        const badge = document.getElementById('badge');
+        badge.style.display = 'inline-block';
+        badge.innerText = 'VALIDATED RSA-2048';
+      } catch (err) {
+        alert("Signature Error: " + err.message);
+      }
+    }
+
+    async function pasteHwid() {
+      try {
+        const text = await navigator.clipboard.readText();
+        if (text) {
+          document.getElementById('hwid').value = text.trim();
+        }
+      } catch (e) {
+        alert("Clipboard read access denied. Please paste manually (Ctrl+V).");
+      }
+    }
+
+    function copyKey() {
+      const out = document.getElementById('output');
+      if (!out.value) {
+        alert("Please generate a key first.");
+        return;
+      }
+      out.select();
+      navigator.clipboard.writeText(out.value);
+      alert("Activation key copied to clipboard!");
+    }
+
+    function sendWhatsApp() {
+      const out = document.getElementById('output').value;
+      if (!out) {
+        alert("Please generate a key first.");
+        return;
+      }
+      const customer = document.getElementById('customer').value;
+      const msg = `مرحباً ${customer}\nمفتاح تفعيل نظام ISIS Lab المعتمد الخاص بكم:\n\n${out}\n\nISIS Lab maintainers (Eng. Kamal Ashour: [removed])`;
+      window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
+    }
+
+    function downloadLicense() {
+      if (!lastGeneratedJson) {
+        alert("Please generate a key first.");
+        return;
+      }
+      const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(lastGeneratedJson, null, 2));
+      const downloadAnchor = document.createElement('a');
+      downloadAnchor.setAttribute("href", dataStr);
+      downloadAnchor.setAttribute("download", "isislab.lic");
+      document.body.appendChild(downloadAnchor);
+      downloadAnchor.click();
+      downloadAnchor.remove();
+    }
+
+    // Auto-generate on load
+    window.addEventListener('DOMContentLoaded', () => {
+      generateKey();
+    });
+  </script>
+</body>
+</html>

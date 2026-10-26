@@ -46,17 +46,23 @@ export const listBackups = async (path?: string): Promise<{ backups: BackupItem[
 };
 
 export const createOfflineBackup = async (reason = 'manual', targetDir?: string): Promise<BackupItem> => {
-  const response = await api.post('/system/backup', { reason, target_dir: targetDir });
+  const response = await api.post('/system/backup', { reason, target_dir: targetDir }, {
+    timeout: 300000, // 5 minutes
+  });
   return response.data.data.backup;
 };
 
 export const verifyBackupIntegrity = async (filePath: string, checksumSha256?: string): Promise<{ verified: boolean; message: string }> => {
-  const response = await api.post('/system/backup/verify', { file_path: filePath, checksum_sha256: checksumSha256 });
+  const response = await api.post('/system/backup/verify', { file_path: filePath, checksum_sha256: checksumSha256 }, {
+    timeout: 120000, // 2 minutes
+  });
   return response.data.data;
 };
 
 export const restoreFromBackupPath = async (filePath: string): Promise<{ status: string; message: string }> => {
-  const response = await api.post('/system/restore', { path: filePath });
+  const response = await api.post('/system/restore', { path: filePath }, {
+    timeout: 600000, // 10 minutes
+  });
   return response.data.data;
 };
 
@@ -97,7 +103,8 @@ export const restoreBackup = async (file: File): Promise<{ status: string }> => 
   const response = await api.post('/system/restore', file, {
     headers: {
       'Content-Type': 'application/octet-stream'
-    }
+    },
+    timeout: 600000, // 10 minutes
   });
   return response.data.data;
 };

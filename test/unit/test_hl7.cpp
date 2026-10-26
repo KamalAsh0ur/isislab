@@ -246,6 +246,155 @@ bool test_hl7_ImportPartialObservationValidationAbortsAllWrites() {
   return true;
 }
 
+bool test_hl7_ConfigurableNewInstallDefaults() {
+  opensylab::core::Sample sample("S_DEF", "P_DEF");
+  opensylab::core::Order order("O_DEF", "S_DEF", "CBC");
+  opensylab::core::TestResult result("R_DEF", 1, "WBC");
+  result.setValue("7.2");
+  std::vector<opensylab::core::TestResult> results = {result};
+
+  Hl7Exchange exchange(nullptr); // uses default config
+  const std::string message = exchange.exportOruR01Message(sample, order, results);
+
+  // MSH field 3: Sending App (ISISLAB), field 4: Sending Fac (LAB), field 5: Recv App (ISISLAB), field 6: Recv Fac (LAB)
+  ASSERT_NE(message.find("MSH|^~\\&|ISISLAB|LAB|ISISLAB|LAB|"), std::string::npos);
+  // Control ID starts with ISIS
+  ASSERT_NE(message.find("||ORU^R01|ISIS"), std::string::npos);
+  return true;
+}
+
+bool test_hl7_ConfigurableLegacyCompatibility() {
+  opensylab::core::Sample sample("S_LEG", "P_LEG");
+  opensylab::core::Order order("O_LEG", "S_LEG", "GLU");
+  opensylab::core::TestResult result("R_LEG", 1, "GLU");
+  result.setValue("95");
+  std::vector<opensylab::core::TestResult> results = {result};
+
+  Hl7Config legacyCfg;
+  legacyCfg.sendingApp = "OPENSYLAB";
+  legacyCfg.sendingFacility = "LAB";
+  legacyCfg.receivingApp = "OPENSYLAB";
+  legacyCfg.receivingFacility = "LAB";
+  legacyCfg.controlIdPrefix = "OSY";
+
+  Hl7Exchange exchange(nullptr, legacyCfg);
+  const std::string message = exchange.exportOruR01Message(sample, order, results);
+
+  // Verifies legacy external HIS/analyzer compatibility
+  ASSERT_NE(message.find("MSH|^~\\&|OPENSYLAB|LAB|OPENSYLAB|LAB|"), std::string::npos);
+  ASSERT_NE(message.find("||ORU^R01|OSY"), std::string::npos);
+  return true;
+}
+
+bool test_hl7_ConfigurableCustomValues() {
+  opensylab::core::Sample sample("S_CUST", "P_CUST");
+  opensylab::core::Order order("O_CUST", "S_CUST", "ALT");
+  opensylab::core::TestResult result("R_CUST", 1, "ALT");
+  result.setValue("28");
+  std::vector<opensylab::core::TestResult> results = {result};
+
+  Hl7Config customCfg;
+  customCfg.sendingApp = "CENTRAL_HOSPITAL";
+  customCfg.sendingFacility = "CLINICAL_PATHOLOGY";
+  customCfg.receivingApp = "REGIONAL_LIS";
+  customCfg.receivingFacility = "MAIN_CAMPUS";
+  customCfg.controlIdPrefix = "CTRL_";
+
+  Hl7Exchange exchange(nullptr, customCfg);
+  const std::string message = exchange.exportOruR01Message(sample, order, results);
+
+  ASSERT_NE(message.find("MSH|^~\\&|CENTRAL_HOSPITAL|CLINICAL_PATHOLOGY|REGIONAL_LIS|MAIN_CAMPUS|"), std::string::npos);
+  ASSERT_NE(message.find("||ORU^R01|CTRL_"), std::string::npos);
+  return true;
+}
+
+bool test_hl7_ControlIdUniqueness() {
+  opensylab::core::Sample sample("S_UNIQ", "P_UNIQ");
+  opensylab::core::Order order("O_UNIQ", "S_UNIQ", "AST");
+  opensylab::core::TestResult result("R_UNIQ", 1, "AST");
+  result.setValue("32");
+  std::vector<opensylab::core::TestResult> results = {result};
+
+  Hl7Exchange exchange(nullptr);
+  const std::string msg1 = exchange.exportOruR01Message(sample, order, results);
+  const std::string msg2 = exchange.exportOruR01Message(sample, order, results);
+
+  // Extract MSH segment and control ID field (field 10)
+  auto getControlId = [](const std::string &msg) -> std::string {
+    size_t mshPos = msg.find("MSH|");
+    if (mshPos == std::string::npos) return "";
+    size_t endPos = msg.find('\r', mshPos);
+    std::string msh = msg.substr(mshPos, endPos - mshPos);
+    // Split by '|'
+    std::stringstream ss(msh);
+    std::string segment;
+    std::vector<std::string> fields;
+    while (std::getline(ss, segment, '|')) {
+      fields.push_back(segment);
+    }
+    // MSH field 1 is '|', so field 10 is index 9 or 10 depending on split
+    return fields.size() > 9 ? fields[9] : "";
+  };
+
+  const std::string id1 = getControlId(msg1);
+  const std::string id2 = getControlId(msg2);
+
+  ASSERT_FALSE(id1.empty());
+  ASSERT_FALSE(id2.empty());
+  ASSERT_NE(id1, id2);
+  return true;
+}
+
+bool test_hl7_ConfigSpecialDelimiterEscaping() {
+  opensylab::core::Sample sample("S_ESC_ID", "P_ESC_ID");
+  opensylab::core::Order order("O_ESC_ID", "S_ESC_ID", "LIP");
+  opensylab::core::TestResult result("R_ESC_ID", 1, "CHOL");
+  result.setValue("180");
+  std::vector<opensylab::core::TestResult> results = {result};
+
+  Hl7Config escCfg;
+  escCfg.sendingApp = "APP|WITH|PIPE";
+  escCfg.sendingFacility = "FAC^WITH^HAT";
+  escCfg.receivingApp = "RECV&AMP";
+  escCfg.receivingFacility = "FAC~REP";
+  escCfg.controlIdPrefix = "PRE|";
+
+  Hl7Exchange exchange(nullptr, escCfg);
+  const std::string message = exchange.exportOruR01Message(sample, order, results);
+
+  // Delimiters must be escaped in MSH header
+  ASSERT_NE(message.find("APP\\F\\WITH\\F\\PIPE"), std::string::npos);
+  ASSERT_NE(message.find("FAC\\S\\WITH\\S\\HAT"), std::string::npos);
+  ASSERT_NE(message.find("RECV\\T\\AMP"), std::string::npos);
+  ASSERT_NE(message.find("FAC\\R\\REP"), std::string::npos);
+  ASSERT_NE(message.find("PRE\\F\\"), std::string::npos);
+  return true;
+}
+
+bool test_hl7_InboundBackwardCompatibilityWithVariousApps() {
+  // Inbound parser handles OPENSYLAB, ISISLAB, or third-party analyzer seamlessly
+  const std::string legacyMsg =
+      "MSH|^~\\&|OPENSYLAB|LAB|OPENSYLAB|LAB|202401011200||ORU^R01|MSG_LEG|P|2.5.1\r"
+      "PID|1||P_LEG||Patient^Legacy\r"
+      "OBR|1|ORD_LEG|SAMP_LEG|GLU\r"
+      "OBX|1|NM|GLU||5.5|mmol/L|3.9-6.1\r";
+
+  const std::string isisMsg =
+      "MSH|^~\\&|ISISLAB|LAB|ISISLAB|LAB|202401011200||ORU^R01|MSG_ISIS|P|2.5.1\r"
+      "PID|1||P_ISIS||Patient^Isis\r"
+      "OBR|1|ORD_ISIS|SAMP_ISIS|GLU\r"
+      "OBX|1|NM|GLU||5.5|mmol/L|3.9-6.1\r";
+
+  Hl7Parser p1;
+  ASSERT_TRUE(p1.parse(legacyMsg));
+  ASSERT_TRUE(p1.validateOruR01());
+
+  Hl7Parser p2;
+  ASSERT_TRUE(p2.parse(isisMsg));
+  ASSERT_TRUE(p2.validateOruR01());
+  return true;
+}
+
 void registerHl7Tests() {
   registerTest("HL7::ParseValidOruR01", test_hl7_ParseValidOruR01);
   registerTest("HL7::MissingSegmentReported", test_hl7_MissingSegmentReported);
@@ -258,4 +407,16 @@ void registerHl7Tests() {
                test_hl7_ExportEscapesSpecialChars);
   registerTest("HL7::ImportPartialObservationValidationAbortsAllWrites",
                test_hl7_ImportPartialObservationValidationAbortsAllWrites);
+  registerTest("HL7::ConfigurableNewInstallDefaults",
+               test_hl7_ConfigurableNewInstallDefaults);
+  registerTest("HL7::ConfigurableLegacyCompatibility",
+               test_hl7_ConfigurableLegacyCompatibility);
+  registerTest("HL7::ConfigurableCustomValues",
+               test_hl7_ConfigurableCustomValues);
+  registerTest("HL7::ControlIdUniqueness",
+               test_hl7_ControlIdUniqueness);
+  registerTest("HL7::ConfigSpecialDelimiterEscaping",
+               test_hl7_ConfigSpecialDelimiterEscaping);
+  registerTest("HL7::InboundBackwardCompatibilityWithVariousApps",
+               test_hl7_InboundBackwardCompatibilityWithVariousApps);
 }

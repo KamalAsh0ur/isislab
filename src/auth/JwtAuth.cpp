@@ -61,10 +61,31 @@ JwtAuth::validateToken(const std::string &token) {
 
     // Verify signature and claims
     auto verifier = jwt::verify()
-                        .allow_algorithm(jwt::algorithm::hs256{config_.secret})
-                        .with_issuer(config_.issuer);
+                        .allow_algorithm(jwt::algorithm::hs256{config_.secret});
 
     verifier.verify(decoded);
+
+    // Verify issuer claim with backward-compatible migration support
+    if (!decoded.has_issuer()) {
+      LOG_ERROR("[JwtAuth] Token verification failed: missing issuer claim");
+      return std::nullopt;
+    }
+
+    const std::string tokenIssuer = decoded.get_issuer();
+    bool issuerAccepted = (tokenIssuer == config_.issuer);
+    if (!issuerAccepted) {
+      for (const auto &acc : config_.acceptedIssuers) {
+        if (tokenIssuer == acc) {
+          issuerAccepted = true;
+          break;
+        }
+      }
+    }
+
+    if (!issuerAccepted) {
+      LOG_ERROR("[JwtAuth] Token verification failed: issuer '{}' not accepted", tokenIssuer);
+      return std::nullopt;
+    }
 
     // Extract payload
     TokenPayload payload;

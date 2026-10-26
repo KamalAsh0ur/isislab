@@ -1,7 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Layout } from '../components/Layout/Layout';
 import { Button } from '../components/common/Button';
-import { useTranslation } from '../i18n/useTranslation';
+import { useTranslation } from '../i18n';
 import analyzerService, {
   AnalyzerDevice,
   AnalyzerInboxRecord,
@@ -21,15 +21,18 @@ import {
   FiTerminal,
   FiServer,
   FiWifi,
-  FiArrowRight
+  FiClock,
+  FiTag,
+  FiFilter
 } from 'react-icons/fi';
 
 export const Analyzers: React.FC = () => {
-  const { t } = useTranslation();
+  const { t, isRTL } = useTranslation();
   const [devices, setDevices] = useState<AnalyzerDevice[]>([]);
   const [inbox, setInbox] = useState<AnalyzerInboxRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [inboxLoading, setInboxLoading] = useState(false);
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'PENDING' | 'MATCHED' | 'DISMISSED'>('ALL');
 
   // Modals & Simulator
   const [isAddDeviceModalOpen, setIsAddDeviceModalOpen] = useState(false);
@@ -87,7 +90,11 @@ export const Analyzers: React.FC = () => {
   const handleMatch = async (record: AnalyzerInboxRecord) => {
     try {
       await analyzerService.matchResult(record.id);
-      toast.success(`Matched ${record.analyte_name} (${record.raw_value} ${record.unit}) to order`);
+      toast.success(
+        t('analyzers.matchedSuccess')
+          ? t('analyzers.matchedSuccess').replace('{analyte}', `${record.analyte_name} (${record.raw_value} ${record.unit})`)
+          : `Matched ${record.analyte_name} to order`
+      );
       loadInbox();
     } catch (err: any) {
       toast.error(err.response?.data?.error || 'Failed to match result');
@@ -98,7 +105,11 @@ export const Analyzers: React.FC = () => {
   const handleDismiss = async (record: AnalyzerInboxRecord) => {
     try {
       await analyzerService.dismissResult(record.id);
-      toast.success(`Dismissed record #${record.id}`);
+      toast.success(
+        t('analyzers.dismissedSuccess')
+          ? t('analyzers.dismissedSuccess').replace('{id}', String(record.id))
+          : `Dismissed record #${record.id}`
+      );
       loadInbox();
     } catch (err: any) {
       toast.error(err.response?.data?.error || 'Failed to dismiss record');
@@ -115,7 +126,7 @@ export const Analyzers: React.FC = () => {
 
     try {
       await analyzerService.createDevice(newDevice);
-      toast.success('Analyzer device registered');
+      toast.success(t('analyzers.deviceRegistered') || 'Analyzer device registered');
       setIsAddDeviceModalOpen(false);
       loadDevices();
     } catch (err: any) {
@@ -172,95 +183,215 @@ export const Analyzers: React.FC = () => {
 
     try {
       const res = await analyzerService.simulatePacket(Number(simDevice), simPacket);
-      toast.success(`Success: Staged ${res.staged_records} analyte records!`);
+      toast.success(
+        t('analyzers.simulationSuccess')
+          ? t('analyzers.simulationSuccess').replace('{count}', String(res.staged_records))
+          : `Success: Staged ${res.staged_records} analyte records!`
+      );
+      setIsSimulatorOpen(false);
       loadInbox();
     } catch (err: any) {
       toast.error(err.response?.data?.error || 'Simulation failed');
     }
   };
 
+  // Filtered inbox
+  const filteredInbox = useMemo(() => {
+    if (statusFilter === 'ALL') return inbox;
+    return inbox.filter(r => r.status === statusFilter);
+  }, [inbox, statusFilter]);
+
+  // KPIs
+  const pendingCount = useMemo(() => inbox.filter(r => r.status === 'PENDING').length, [inbox]);
+  const matchedCount = useMemo(() => inbox.filter(r => r.status === 'MATCHED').length, [inbox]);
+  const autoMatchDevicesCount = useMemo(() => devices.filter(d => d.auto_match).length, [devices]);
+
   return (
     <Layout>
-      <div className="space-y-6 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-        {/* Banner */}
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 bg-gradient-to-r from-blue-950 via-slate-900 to-indigo-950 p-6 rounded-2xl shadow-xl border border-blue-800/40 text-white">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <span className="p-2 bg-blue-500/20 text-blue-400 rounded-lg">
+      <div className="space-y-6 max-w-7xl mx-auto pb-12">
+        {/* Modern Clinical Header */}
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pb-4 border-b border-slate-200">
+          <div>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="p-2 bg-blue-50 text-blue-600 rounded-xl border border-blue-100 flex items-center justify-center">
                 <FiCpu className="w-6 h-6" />
               </span>
-              <h1 className="text-2xl font-bold tracking-tight">Clinical Analyzer Interfacing (LIS)</h1>
+              <h1 className="text-2xl md:text-3xl font-extrabold text-slate-900 tracking-tight mb-0">
+                {t('analyzers.title')}
+              </h1>
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200/80">
+                <span className="w-2 h-2 rounded-full bg-blue-500 animate-pulse"></span>
+                {t('analyzers.lisBadge')}
+              </span>
             </div>
-            <p className="text-sm text-blue-200/80">
-              Direct ASTM 1394-97, HL7 v2, and RS-232 / TCP-IP Real-Time Instrument Capture & Auto-Matching Queue
+            <p className="text-slate-500 text-sm mt-1.5 font-medium">
+              {t('analyzers.subtitle')}
             </p>
           </div>
 
           <div className="flex items-center gap-3">
             <Button
-              variant="outline"
-              className="bg-white/10 hover:bg-white/20 text-white border-white/20"
+              variant="secondary"
+              className="bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 shadow-xs text-sm"
               onClick={() => {
                 loadPreset('mindray');
                 setIsSimulatorOpen(true);
               }}
             >
-              <FiTerminal className="w-4 h-4 mr-2" />
-              Simulate Instrument Stream
+              <FiTerminal className={`w-4 h-4 ${isRTL ? 'ml-1.5' : 'mr-1.5'} text-blue-600`} />
+              {t('analyzers.simulateStream')}
             </Button>
             <Button
-              className="bg-blue-600 hover:bg-blue-700 text-white shadow-lg shadow-blue-500/30"
+              className="bg-blue-600 hover:bg-blue-700 text-white shadow-sm shadow-blue-600/20 text-sm"
               onClick={() => setIsAddDeviceModalOpen(true)}
             >
-              <FiPlus className="w-4 h-4 mr-2" />
-              Add Analyzer
+              <FiPlus className={`w-4 h-4 ${isRTL ? 'ml-1.5' : 'mr-1.5'}`} />
+              {t('analyzers.addAnalyzer')}
             </Button>
           </div>
         </div>
 
-        {/* Configured Devices Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+        {/* 4 Clinical KPI Cards */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {/* Card 1: Connected Devices */}
+          <div className="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-xs hover:border-blue-500/40 hover:shadow-md transition-all group">
+            <div className="flex items-center justify-between">
+              <div>
+                <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block">
+                  {t('analyzers.connectedDevices')}
+                </span>
+                <h3 className="text-3xl font-mono font-bold text-slate-900 mt-1 tabular-nums mb-0">
+                  {devices.length}
+                </h3>
+              </div>
+              <span className="p-3 bg-blue-50 text-blue-600 rounded-2xl border border-blue-100 group-hover:scale-105 transition-transform">
+                <FiCpu className="w-6 h-6" />
+              </span>
+            </div>
+            <p className="text-xs text-slate-400 mt-3 font-medium">
+              {devices.filter(d => d.status === 'CONNECTED').length > 0
+                ? `${devices.filter(d => d.status === 'CONNECTED').length} ${t('analyzers.connected')}`
+                : t('analyzers.connectedSubtitle')}
+            </p>
+          </div>
+
+          {/* Card 2: Total Staged Records */}
+          <div className="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-xs hover:border-teal-500/40 hover:shadow-md transition-all group">
+            <div className="flex items-center justify-between">
+              <div>
+                <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block">
+                  {t('analyzers.totalRecords')}
+                </span>
+                <h3 className="text-3xl font-mono font-bold text-teal-600 mt-1 tabular-nums mb-0">
+                  {inbox.length}
+                </h3>
+              </div>
+              <span className="p-3 bg-teal-50 text-teal-600 rounded-2xl border border-teal-100 group-hover:scale-105 transition-transform">
+                <FiRadio className="w-6 h-6" />
+              </span>
+            </div>
+            <p className="text-xs text-slate-400 mt-3 font-medium">
+              {t('analyzers.recordsSubtitle')}
+            </p>
+          </div>
+
+          {/* Card 3: Pending Review */}
+          <div className="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-xs hover:border-amber-500/40 hover:shadow-md transition-all group">
+            <div className="flex items-center justify-between">
+              <div>
+                <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block">
+                  {t('analyzers.pendingMatch')}
+                </span>
+                <h3 className="text-3xl font-mono font-bold text-amber-600 mt-1 tabular-nums mb-0">
+                  {pendingCount}
+                </h3>
+              </div>
+              <span className="p-3 bg-amber-50 text-amber-600 rounded-2xl border border-amber-100 group-hover:scale-105 transition-transform">
+                <FiClock className="w-6 h-6" />
+              </span>
+            </div>
+            <p className="text-xs text-slate-400 mt-3 font-medium">
+              {t('analyzers.pendingSubtitle')}
+            </p>
+          </div>
+
+          {/* Card 4: Auto-Match Engine */}
+          <div className="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-xs hover:border-emerald-500/40 hover:shadow-md transition-all group">
+            <div className="flex items-center justify-between">
+              <div>
+                <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block">
+                  {t('analyzers.autoMatchRate')}
+                </span>
+                <h3 className="text-3xl font-mono font-bold text-emerald-600 mt-1 tabular-nums mb-0">
+                  {autoMatchDevicesCount} / {devices.length}
+                </h3>
+              </div>
+              <span className="p-3 bg-emerald-50 text-emerald-600 rounded-2xl border border-emerald-100 group-hover:scale-105 transition-transform">
+                <FiCheckCircle className="w-6 h-6" />
+              </span>
+            </div>
+            <p className="text-xs text-slate-400 mt-3 font-medium">
+              {t('analyzers.autoMatchActive')}
+            </p>
+          </div>
+        </div>
+
+        {/* Configured Analyzer Hardware Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {devices.map((d) => (
             <div
               key={d.id}
-              className="bg-white dark:bg-slate-800 rounded-xl p-5 shadow-sm border border-slate-200 dark:border-slate-700 space-y-3 relative overflow-hidden"
+              className="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-xs hover:shadow-md hover:border-blue-500/40 transition-all space-y-3.5 relative overflow-hidden"
             >
               <div className="flex items-start justify-between">
                 <div>
-                  <h3 className="font-bold text-slate-900 dark:text-white text-base">{d.name}</h3>
-                  <p className="text-xs text-slate-500">{d.model}</p>
+                  <h3 className="font-bold text-slate-900 text-base mb-0">{d.name}</h3>
+                  <p className="text-xs text-slate-500 font-medium mt-0.5">{d.model}</p>
                 </div>
-                <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ${
+                <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border ${
                   d.status === 'CONNECTED'
-                    ? 'bg-emerald-50 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800'
-                    : 'bg-blue-50 dark:bg-blue-950 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-800'
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    : 'bg-blue-50 text-blue-700 border-blue-200'
                 }`}>
                   <span className={`w-2 h-2 rounded-full ${d.status === 'CONNECTED' ? 'bg-emerald-500 animate-pulse' : 'bg-blue-500'}`}></span>
-                  {d.status}
+                  {d.status === 'CONNECTED' ? (t('analyzers.connected') || 'Connected') : (t('analyzers.ready') || 'Ready')}
                 </span>
               </div>
 
-              <div className="space-y-1.5 text-xs text-slate-600 dark:text-slate-300 pt-2 border-t border-slate-100 dark:border-slate-700/60">
+              <div className="space-y-2 text-xs text-slate-600 pt-3 border-t border-slate-100">
                 <div className="flex items-center justify-between">
-                  <span className="text-slate-400 flex items-center gap-1">
-                    <FiServer className="w-3.5 h-3.5" /> Protocol:
+                  <span className="text-slate-400 flex items-center gap-1.5">
+                    <FiServer className="w-3.5 h-3.5 text-slate-400" /> {t('analyzers.protocol')}:
                   </span>
-                  <span className="font-mono font-medium">{d.protocol}</span>
+                  <span className="font-mono font-bold text-slate-800 bg-slate-100/90 px-2 py-0.5 rounded-md border border-slate-200/60">
+                    {d.protocol}
+                  </span>
                 </div>
+
                 <div className="flex items-center justify-between">
-                  <span className="text-slate-400 flex items-center gap-1">
-                    <FiWifi className="w-3.5 h-3.5" /> Link:
+                  <span className="text-slate-400 flex items-center gap-1.5">
+                    <FiWifi className="w-3.5 h-3.5 text-slate-400" /> {t('analyzers.link')}:
                   </span>
-                  <span className="font-mono">
+                  <span className="font-mono text-slate-700">
                     {d.connection_type === 'TCP_IP'
                       ? `${d.ip_address}:${d.port}`
                       : `${d.serial_port} (${d.baud_rate || 9600} baud)`}
                   </span>
                 </div>
+
                 <div className="flex items-center justify-between">
-                  <span className="text-slate-400">Auto-Matching:</span>
-                  <span className={`font-semibold ${d.auto_match ? 'text-emerald-600' : 'text-slate-400'}`}>
-                    {d.auto_match ? 'Enabled' : 'Manual Approval'}
+                  <span className="text-slate-400">{t('analyzers.autoMatching')}:</span>
+                  <span className={`font-bold inline-flex items-center gap-1 px-2 py-0.5 rounded-md ${
+                    d.auto_match ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'
+                  }`}>
+                    {d.auto_match ? (
+                      <>
+                        <FiCheck className="w-3 h-3 text-emerald-600" />
+                        {t('analyzers.enabled')}
+                      </>
+                    ) : (
+                      t('analyzers.manualApproval')
+                    )}
                   </span>
                 </div>
               </div>
@@ -268,28 +399,66 @@ export const Analyzers: React.FC = () => {
           ))}
         </div>
 
-        {/* Live Staging Queue */}
-        <div className="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
-          <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        {/* Live Staging Queue Table */}
+        <div className="bg-white border border-slate-200/80 rounded-2xl shadow-xs overflow-hidden">
+          <div className="px-6 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
-              <h3 className="font-bold text-slate-900 dark:text-white flex items-center gap-2">
+              <h3 className="font-bold text-slate-900 text-base flex items-center gap-2 mb-0">
                 <FiRadio className="text-blue-600" />
-                Live Instrument Staging Inbox
+                {t('analyzers.inboxTitle')}
               </h3>
-              <p className="text-xs text-slate-500">
-                Parsed ASTM/HL7 incoming results. Unmatched results remain staged until approved or linked.
+              <p className="text-xs text-slate-500 mt-0.5 font-medium">
+                {t('analyzers.inboxSubtitle')}
               </p>
             </div>
 
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              {/* Filter Tabs */}
+              <div className="flex items-center p-1 bg-slate-100 rounded-xl border border-slate-200/80 text-xs font-semibold">
+                <button
+                  type="button"
+                  onClick={() => setStatusFilter('ALL')}
+                  className={`px-3 py-1 rounded-lg transition-all ${
+                    statusFilter === 'ALL'
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  All ({inbox.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStatusFilter('PENDING')}
+                  className={`px-3 py-1 rounded-lg transition-all ${
+                    statusFilter === 'PENDING'
+                      ? 'bg-white text-amber-700 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Pending ({pendingCount})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStatusFilter('MATCHED')}
+                  className={`px-3 py-1 rounded-lg transition-all ${
+                    statusFilter === 'MATCHED'
+                      ? 'bg-white text-emerald-700 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Matched ({matchedCount})
+                </button>
+              </div>
+
               <Button
                 variant="ghost"
                 size="sm"
                 onClick={loadInbox}
                 disabled={inboxLoading}
+                className="text-slate-600 hover:text-blue-700 hover:bg-blue-50 text-xs"
               >
-                <FiRefreshCw className={`w-4 h-4 mr-1 ${inboxLoading ? 'animate-spin' : ''}`} />
-                Refresh Inbox
+                <FiRefreshCw className={`w-4 h-4 ${isRTL ? 'ml-1.5' : 'mr-1.5'} ${inboxLoading ? 'animate-spin text-blue-600' : ''}`} />
+                {t('analyzers.refreshInbox')}
               </Button>
             </div>
           </div>
@@ -297,95 +466,99 @@ export const Analyzers: React.FC = () => {
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-sm">
               <thead>
-                <tr className="bg-slate-50 dark:bg-slate-900/50 text-slate-500 text-xs uppercase tracking-wider border-b border-slate-200 dark:border-slate-700">
-                  <th className="py-3 px-4 font-semibold">Received</th>
-                  <th className="py-3 px-4 font-semibold">Sample Barcode</th>
-                  <th className="py-3 px-4 font-semibold">Analyte</th>
-                  <th className="py-3 px-4 font-semibold">Raw Value</th>
-                  <th className="py-3 px-4 font-semibold">Flags</th>
-                  <th className="py-3 px-4 font-semibold">Status</th>
-                  <th className="py-3 px-4 font-semibold text-right">Action</th>
+                <tr className="bg-slate-50 text-slate-600 text-xs uppercase tracking-wider border-b border-slate-200">
+                  <th className="py-3 px-4 font-bold">{t('analyzers.received')}</th>
+                  <th className="py-3 px-4 font-bold">{t('analyzers.sampleBarcode')}</th>
+                  <th className="py-3 px-4 font-bold">{t('analyzers.analyte')}</th>
+                  <th className="py-3 px-4 font-bold">{t('analyzers.rawValue')}</th>
+                  <th className="py-3 px-4 font-bold">{t('analyzers.flags')}</th>
+                  <th className="py-3 px-4 font-bold">{t('analyzers.status')}</th>
+                  <th className="py-3 px-4 font-bold text-right">{t('analyzers.actions')}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-700/60">
-                {inbox.length === 0 ? (
+              <tbody className="divide-y divide-slate-100">
+                {filteredInbox.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="py-12 text-center text-slate-400">
-                      <div className="flex flex-col items-center justify-center space-y-2">
-                        <FiRadio className="w-8 h-8 text-slate-300" />
-                        <p>No instrument results currently in staging queue.</p>
-                        <p className="text-xs text-slate-500">
-                          Click "Simulate Instrument Stream" above to test receiving ASTM frames.
-                        </p>
+                    <td colSpan={7} className="py-12 text-center">
+                      <div className="flex flex-col items-center justify-center">
+                        <span className="p-3 bg-slate-100 text-slate-400 rounded-2xl mb-2">
+                          <FiRadio className="w-8 h-8" />
+                        </span>
+                        <p className="text-sm font-semibold text-slate-700">{t('analyzers.noRecords')}</p>
+                        <p className="text-xs text-slate-400 mt-1">{t('analyzers.noRecordsDesc')}</p>
                       </div>
                     </td>
                   </tr>
                 ) : (
-                  inbox.map((r) => {
+                  filteredInbox.map((r) => {
                     const isHigh = r.flags === 'H' || r.flags === 'HIGH';
                     const isLow = r.flags === 'L' || r.flags === 'LOW';
 
                     return (
-                      <tr key={r.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-750 transition-colors">
+                      <tr key={r.id} className="hover:bg-slate-50/80 transition-colors">
                         <td className="py-3 px-4 text-xs font-mono text-slate-500">
                           {r.received_at}
                         </td>
-                        <td className="py-3 px-4 font-mono font-semibold text-teal-700 dark:text-teal-400">
+                        <td className="py-3 px-4 font-mono font-bold text-teal-700">
                           {r.sample_barcode}
                         </td>
-                        <td className="py-3 px-4 font-medium text-slate-800 dark:text-white">
+                        <td className="py-3 px-4 font-semibold text-slate-900">
                           {r.analyte_name}
                           {r.test_code && r.test_code !== r.analyte_name && (
-                            <span className="ml-1 text-xs text-slate-400">({r.test_code})</span>
+                            <span className="ml-1 text-xs text-slate-400 font-mono">({r.test_code})</span>
                           )}
                         </td>
-                        <td className="py-3 px-4 font-bold text-slate-900 dark:text-white">
+                        <td className="py-3 px-4 font-bold text-slate-900 font-mono">
                           {r.raw_value} <span className="text-xs font-normal text-slate-500">{r.unit}</span>
                         </td>
                         <td className="py-3 px-4">
                           {isHigh ? (
-                            <span className="px-2 py-0.5 rounded text-xs font-bold bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300">
-                              HIGH (H)
+                            <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-800">
+                              {t('analyzers.flagHigh')}
                             </span>
                           ) : isLow ? (
-                            <span className="px-2 py-0.5 rounded text-xs font-bold bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
-                              LOW (L)
+                            <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800">
+                              {t('analyzers.flagLow')}
                             </span>
                           ) : (
-                            <span className="text-xs text-slate-400">NORMAL</span>
+                            <span className="text-xs text-slate-400 font-medium">{t('analyzers.flagNormal')}</span>
                           )}
                         </td>
                         <td className="py-3 px-4">
                           {r.status === 'MATCHED' ? (
-                            <span className="inline-flex items-center gap-1 text-xs text-emerald-600 font-semibold">
-                              <FiCheckCircle /> Matched
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                              <FiCheckCircle className="w-3.5 h-3.5 text-emerald-500" />
+                              {t('analyzers.statusMatched')}
                             </span>
                           ) : r.status === 'DISMISSED' ? (
-                            <span className="inline-flex items-center gap-1 text-xs text-slate-400">
-                              <FiXCircle /> Dismissed
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-500">
+                              <FiXCircle className="w-3.5 h-3.5 text-slate-400" />
+                              {t('analyzers.statusDismissed')}
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 text-xs text-blue-600 font-semibold animate-pulse">
-                              <FiRadio /> Pending Match
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200 animate-pulse">
+                              <FiRadio className="w-3.5 h-3.5 text-blue-500" />
+                              {t('analyzers.statusPending')}
                             </span>
                           )}
                         </td>
                         <td className="py-3 px-4 text-right">
                           {r.status === 'PENDING' && (
-                            <div className="flex items-center justify-end gap-2">
+                            <div className="flex items-center justify-end gap-1.5">
                               <Button
                                 size="sm"
-                                className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs py-1"
+                                className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs py-1 px-3 shadow-xs font-semibold"
                                 onClick={() => handleMatch(r)}
                               >
-                                <FiCheck className="w-3.5 h-3.5 mr-1" />
-                                Commit
+                                <FiCheck className={`w-3.5 h-3.5 ${isRTL ? 'ml-1' : 'mr-1'}`} />
+                                {t('analyzers.commit')}
                               </Button>
                               <Button
                                 variant="outline"
                                 size="sm"
-                                className="text-slate-500 hover:text-rose-600 hover:border-rose-300 text-xs py-1"
+                                className="text-slate-400 hover:text-rose-600 hover:border-rose-300 text-xs py-1 px-2 border-slate-200"
                                 onClick={() => handleDismiss(r)}
+                                title={t('analyzers.dismiss')}
                               >
                                 <FiTrash2 className="w-3.5 h-3.5" />
                               </Button>
@@ -404,34 +577,34 @@ export const Analyzers: React.FC = () => {
 
       {/* MODAL 1: Instrument Packet Simulator */}
       {isSimulatorOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="bg-white dark:bg-slate-800 rounded-2xl max-w-2xl w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-700 space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-700">
-              <h3 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+          <div className="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl border border-slate-200 space-y-4 animate-scaleIn">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-200">
+              <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2 mb-0">
                 <FiTerminal className="text-blue-600" />
-                ASTM 1394-97 & HL7 Analyzer Packet Simulator
+                {t('analyzers.modalSimTitle')}
               </h3>
               <button
                 onClick={() => setIsSimulatorOpen(false)}
-                className="text-slate-400 hover:text-slate-600 dark:hover:text-white"
+                className="text-slate-400 hover:text-slate-600 p-1 rounded-lg"
               >
                 ✕
               </button>
             </div>
 
             <p className="text-xs text-slate-500">
-              Simulate direct byte-stream data from clinical instruments directly into the ISIS Lab C++ parsing engine.
+              {t('analyzers.modalSimDesc')}
             </p>
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Target Device
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  {t('analyzers.targetDevice')}
                 </label>
                 <select
                   value={simDevice}
                   onChange={(e) => setSimDevice(Number(e.target.value))}
-                  className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-1.5 text-xs font-medium"
+                  className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 focus:outline-none"
                 >
                   {devices.map(d => (
                     <option key={d.id} value={d.id}>{d.name} ({d.model})</option>
@@ -440,43 +613,43 @@ export const Analyzers: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Sample Barcode
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  {t('analyzers.sampleBarcode')}
                 </label>
                 <input
                   type="text"
                   value={simBarcode}
                   onChange={(e) => setSimBarcode(e.target.value)}
                   placeholder="e.g. SMP-9901"
-                  className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-1.5 text-xs font-mono"
+                  className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-mono font-bold focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 focus:outline-none"
                 />
               </div>
             </div>
 
             {/* Presets */}
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Load Standard Instrument Presets:
+              <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                {t('analyzers.presets')}:
               </label>
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
                   onClick={() => loadPreset('mindray')}
-                  className="px-2.5 py-1 bg-slate-100 hover:bg-blue-50 hover:text-blue-700 dark:bg-slate-700 dark:hover:bg-slate-600 rounded text-xs font-medium text-slate-700 dark:text-slate-200 transition-colors"
+                  className="px-3 py-1.5 bg-slate-100 hover:bg-blue-50 hover:text-blue-700 hover:border-blue-200 border border-slate-200/80 rounded-xl text-xs font-semibold text-slate-700 transition-colors"
                 >
                   Mindray BC-5000 (CBC)
                 </button>
                 <button
                   type="button"
                   onClick={() => loadPreset('sysmex')}
-                  className="px-2.5 py-1 bg-slate-100 hover:bg-blue-50 hover:text-blue-700 dark:bg-slate-700 dark:hover:bg-slate-600 rounded text-xs font-medium text-slate-700 dark:text-slate-200 transition-colors"
+                  className="px-3 py-1.5 bg-slate-100 hover:bg-blue-50 hover:text-blue-700 hover:border-blue-200 border border-slate-200/80 rounded-xl text-xs font-semibold text-slate-700 transition-colors"
                 >
                   Sysmex XP-300 (WBC/HGB)
                 </button>
                 <button
                   type="button"
                   onClick={() => loadPreset('dirui')}
-                  className="px-2.5 py-1 bg-slate-100 hover:bg-blue-50 hover:text-blue-700 dark:bg-slate-700 dark:hover:bg-slate-600 rounded text-xs font-medium text-slate-700 dark:text-slate-200 transition-colors"
+                  className="px-3 py-1.5 bg-slate-100 hover:bg-blue-50 hover:text-blue-700 hover:border-blue-200 border border-slate-200/80 rounded-xl text-xs font-semibold text-slate-700 transition-colors"
                 >
                   Dirui CS-T240 (Glucose/ALT)
                 </button>
@@ -485,27 +658,27 @@ export const Analyzers: React.FC = () => {
 
             {/* Raw Packet Text */}
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Raw ASTM 1394-97 Frame (\r separated):
+              <label className="block text-xs font-bold text-slate-700 mb-1">
+                {t('analyzers.rawFrame')}:
               </label>
               <textarea
                 rows={7}
                 value={simPacket}
                 onChange={(e) => setSimPacket(e.target.value)}
-                className="w-full bg-slate-950 text-emerald-400 font-mono text-xs p-3 rounded-lg border border-slate-700 focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                className="w-full bg-slate-900 text-emerald-400 font-mono text-xs p-3 rounded-xl border border-slate-700 focus:ring-2 focus:ring-blue-500/20 focus:outline-none"
               />
             </div>
 
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200 dark:border-slate-700">
+            <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200">
               <Button variant="ghost" onClick={() => setIsSimulatorOpen(false)}>
-                Close
+                {t('analyzers.close')}
               </Button>
               <Button
-                className="bg-blue-600 hover:bg-blue-700 text-white"
+                className="bg-blue-600 hover:bg-blue-700 text-white shadow-sm shadow-blue-600/20"
                 onClick={handleSimulate}
               >
-                <FiPlay className="w-4 h-4 mr-2" />
-                Transmit to Parser Engine
+                <FiPlay className={`w-4 h-4 ${isRTL ? 'ml-1.5' : 'mr-1.5'}`} />
+                {t('analyzers.transmit')}
               </Button>
             </div>
           </div>
@@ -514,54 +687,54 @@ export const Analyzers: React.FC = () => {
 
       {/* MODAL 2: Add Device */}
       {isAddDeviceModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="bg-white dark:bg-slate-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-700 space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-700">
-              <h3 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-4 animate-scaleIn">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-200">
+              <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2 mb-0">
                 <FiPlus className="text-blue-600" />
-                Register Clinical Analyzer Device
+                {t('analyzers.modalAddTitle')}
               </h3>
               <button
                 onClick={() => setIsAddDeviceModalOpen(false)}
-                className="text-slate-400 hover:text-slate-600 dark:hover:text-white"
+                className="text-slate-400 hover:text-slate-600 p-1 rounded-lg"
               >
                 ✕
               </button>
             </div>
 
-            <form onSubmit={handleCreateDevice} className="space-y-3">
+            <form onSubmit={handleCreateDevice} className="space-y-3.5">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Name *</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">{t('analyzers.deviceName')} *</label>
                   <input
                     type="text"
                     required
                     placeholder="e.g. Mindray BC-5000"
                     value={newDevice.name}
                     onChange={(e) => setNewDevice({ ...newDevice, name: e.target.value })}
-                    className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-1.5 text-sm"
+                    className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 focus:outline-none"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Model *</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">{t('analyzers.model')} *</label>
                   <input
                     type="text"
                     required
                     placeholder="e.g. 5-Part Auto Hematology"
                     value={newDevice.model}
                     onChange={(e) => setNewDevice({ ...newDevice, model: e.target.value })}
-                    className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-1.5 text-sm"
+                    className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 focus:outline-none"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Protocol</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">{t('analyzers.protocol')}</label>
                   <select
                     value={newDevice.protocol}
                     onChange={(e) => setNewDevice({ ...newDevice, protocol: e.target.value })}
-                    className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-1.5 text-sm"
+                    className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 focus:outline-none"
                   >
                     <option value="ASTM_1394">ASTM 1394-97 (Standard)</option>
                     <option value="HL7_V2">HL7 v2.x (Standard)</option>
@@ -570,14 +743,14 @@ export const Analyzers: React.FC = () => {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Link Type</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">{t('analyzers.linkType')}</label>
                   <select
                     value={newDevice.connection_type}
                     onChange={(e) => setNewDevice({ ...newDevice, connection_type: e.target.value })}
-                    className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-1.5 text-sm"
+                    className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 focus:outline-none"
                   >
-                    <option value="TCP_IP">TCP/IP Network Socket</option>
-                    <option value="SERIAL_COM">Serial RS-232 COM Port</option>
+                    <option value="TCP_IP">{t('analyzers.tcpIpSocket')}</option>
+                    <option value="SERIAL_COM">{t('analyzers.serialCom')}</option>
                   </select>
                 </div>
               </div>
@@ -585,66 +758,66 @@ export const Analyzers: React.FC = () => {
               {newDevice.connection_type === 'TCP_IP' ? (
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">IP Address</label>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">{t('analyzers.ipAddress')}</label>
                     <input
                       type="text"
                       value={newDevice.ip_address}
                       onChange={(e) => setNewDevice({ ...newDevice, ip_address: e.target.value })}
-                      className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-1.5 text-sm font-mono"
+                      className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm font-mono focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 focus:outline-none"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Port</label>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">{t('analyzers.port')}</label>
                     <input
                       type="number"
                       value={newDevice.port}
                       onChange={(e) => setNewDevice({ ...newDevice, port: parseInt(e.target.value) || 5100 })}
-                      className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-1.5 text-sm font-mono"
+                      className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm font-mono focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 focus:outline-none"
                     />
                   </div>
                 </div>
               ) : (
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">COM Port</label>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">{t('analyzers.comPort')}</label>
                     <input
                       type="text"
                       placeholder="COM1, COM2..."
                       value={newDevice.serial_port}
                       onChange={(e) => setNewDevice({ ...newDevice, serial_port: e.target.value })}
-                      className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-1.5 text-sm font-mono"
+                      className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm font-mono focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 focus:outline-none"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Baud Rate</label>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">{t('analyzers.baudRate')}</label>
                     <input
                       type="number"
                       value={newDevice.baud_rate}
                       onChange={(e) => setNewDevice({ ...newDevice, baud_rate: parseInt(e.target.value) || 9600 })}
-                      className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-1.5 text-sm font-mono"
+                      className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm font-mono focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 focus:outline-none"
                     />
                   </div>
                 </div>
               )}
 
               <div className="pt-2">
-                <label className="flex items-center gap-2 cursor-pointer text-xs font-medium text-slate-700 dark:text-slate-300">
+                <label className="flex items-center gap-2 cursor-pointer text-xs font-medium text-slate-700">
                   <input
                     type="checkbox"
                     checked={newDevice.auto_match}
                     onChange={(e) => setNewDevice({ ...newDevice, auto_match: e.target.checked })}
                     className="rounded text-blue-600 focus:ring-blue-500"
                   />
-                  <span>Automatically match incoming results to pending orders by sample barcode</span>
+                  <span>{t('analyzers.autoMatchCheckbox')}</span>
                 </label>
               </div>
 
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200 dark:border-slate-700">
+              <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-200">
                 <Button variant="ghost" onClick={() => setIsAddDeviceModalOpen(false)}>
-                  Cancel
+                  {t('analyzers.cancel')}
                 </Button>
-                <Button type="submit" className="bg-blue-600 hover:bg-blue-700 text-white">
-                  Save Analyzer
+                <Button type="submit" className="bg-blue-600 hover:bg-blue-700 text-white shadow-sm shadow-blue-600/20">
+                  {t('analyzers.saveDevice')}
                 </Button>
               </div>
             </form>

@@ -238,6 +238,8 @@ public:
   [[nodiscard]] virtual bool createInvoice(const core::Invoice &invoice,
                                            const std::string &actor = "") = 0;
   [[nodiscard]] virtual std::unique_ptr<core::Invoice> getInvoice(int id) = 0;
+  [[nodiscard]] virtual std::unique_ptr<core::Invoice>
+  getInvoiceByNumber(const std::string &invoiceNumber) = 0;
   [[nodiscard]] virtual std::vector<std::unique_ptr<core::Invoice>>
   getInvoicesByVisit(int visitId) = 0;
   [[nodiscard]] virtual std::vector<std::unique_ptr<core::Invoice>>

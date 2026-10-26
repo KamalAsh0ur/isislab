@@ -47,6 +47,9 @@ interface BackendOrder {
  visit_id?: number;
  patient_id?: number;
  price?: number;
+ discount_type?: 'NONE' | 'PERCENTAGE' | 'FIXED';
+ discount_value?: number;
+ net_price?: number;
 }
 
 const transformOrder = (backendOrder: BackendOrder): Order => {
@@ -67,6 +70,9 @@ const transformOrder = (backendOrder: BackendOrder): Order => {
  visit_id: backendOrder.visit_id || 0,
  patient_id: backendOrder.patient_id || 0,
  price: backendOrder.price || 0,
+ discount_type: backendOrder.discount_type || 'NONE',
+ discount_value: backendOrder.discount_value || 0,
+ net_price: backendOrder.net_price !== undefined ? backendOrder.net_price : (backendOrder.price || 0),
  };
 };
 
@@ -103,4 +109,17 @@ export const updateOrder = async (id: string, order: Partial<Order>): Promise<Or
 
 export const deleteOrder = async (id: string): Promise<void> => {
  await api.delete(`/orders/${id}`);
+};
+
+export const getOrderReceipt = async (orderId: string): Promise<import('../types/order').OrderReceiptData> => {
+  const response = await api.get(`/orders/${encodeURIComponent(orderId)}/receipt`);
+  return response.data;
+};
+
+export const recordOrderPayment = async (
+  orderId: string,
+  data: { amount: number; method: string; reference?: string; notes?: string }
+): Promise<{ status: string; message: string; paid: number; balance: number; payment_status: string }> => {
+  const response = await api.post(`/orders/${encodeURIComponent(orderId)}/payments`, data);
+  return response.data;
 };

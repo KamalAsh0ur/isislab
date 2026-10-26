@@ -3,6 +3,8 @@
 
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   --color-clinical-bg: #F8FAFC;
   --color-clinical-surface: #FFFFFF;
@@ -57,11 +59,12 @@ body {
   line-height: 1.6;
 }
 
-h1, h2, h3, h4, h5 {
-  font-weight: 600;
-  letter-spacing: -0.015em;
-  color: var(--text-primary);
-  margin-bottom: 1rem;
+@layer base {
+  h1, h2, h3, h4, h5 {
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    color: var(--text-primary);
+  }
 }
 
 .font-mono {

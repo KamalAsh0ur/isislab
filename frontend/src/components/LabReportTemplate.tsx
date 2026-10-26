@@ -448,7 +448,7 @@ const LabReportTemplate = forwardRef<HTMLDivElement, LabReportTemplateProps>(
                 </td>
               </tr>
 
-              {/* Row 4: Referring Doctor */}
+              {/* Row 4: Referring Doctor & Specimen Type */}
               <tr>
                 <td className="font-bold border-r border-black px-2 py-1">
                   Ref.By Prof.Dr
@@ -460,7 +460,12 @@ const LabReportTemplate = forwardRef<HTMLDivElement, LabReportTemplateProps>(
                 >
                   {referringDoctor}
                 </td>
-                <td colSpan={2} className="px-2 py-1 bg-white"></td>
+                <td className="font-bold border-r border-black px-2 py-1 w-[16%]">
+                  Specimen
+                </td>
+                <td className="px-2 py-1 font-mono text-[11px] w-[18%]">
+                  {order?.specimen_type || order?.container || 'Serum / Whole Blood'}
+                </td>
               </tr>
             </tbody>
           </table>

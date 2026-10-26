@@ -163,39 +163,45 @@ std::optional<std::string> DataDirectoryManager::readDataDirFromRegistry() {
         "SOFTWARE\\ISISlab",
         "SOFTWARE\\OpenSylab"
     };
+    static const HKEY kRoots[] = {
+        HKEY_LOCAL_MACHINE,
+        HKEY_CURRENT_USER
+    };
 
-    for (const char* subkey : kSubkeys) {
-        HKEY hKey = nullptr;
-        LONG result = RegOpenKeyExA(
-            HKEY_LOCAL_MACHINE,
-            subkey,
-            0,
-            KEY_READ | KEY_WOW64_64KEY,
-            &hKey);
-
-        if (result != ERROR_SUCCESS) {
-            // Try 32-bit view as fallback
-            result = RegOpenKeyExA(
-                HKEY_LOCAL_MACHINE,
+    for (HKEY root : kRoots) {
+        for (const char* subkey : kSubkeys) {
+            HKEY hKey = nullptr;
+            LONG result = RegOpenKeyExA(
+                root,
                 subkey,
                 0,
-                KEY_READ | KEY_WOW64_32KEY,
+                KEY_READ | KEY_WOW64_64KEY,
                 &hKey);
-        }
 
-        if (result == ERROR_SUCCESS && hKey != nullptr) {
-            char buffer[MAX_PATH];
-            DWORD bufferSize = sizeof(buffer);
-            DWORD type = 0;
+            if (result != ERROR_SUCCESS) {
+                // Try 32-bit view as fallback
+                result = RegOpenKeyExA(
+                    root,
+                    subkey,
+                    0,
+                    KEY_READ | KEY_WOW64_32KEY,
+                    &hKey);
+            }
 
-            result = RegQueryValueExA(
-                hKey, "DataDir", nullptr, &type,
-                reinterpret_cast<LPBYTE>(buffer), &bufferSize);
+            if (result == ERROR_SUCCESS && hKey != nullptr) {
+                char buffer[MAX_PATH];
+                DWORD bufferSize = sizeof(buffer);
+                DWORD type = 0;
 
-            RegCloseKey(hKey);
+                result = RegQueryValueExA(
+                    hKey, "DataDir", nullptr, &type,
+                    reinterpret_cast<LPBYTE>(buffer), &bufferSize);
 
-            if (result == ERROR_SUCCESS && type == REG_SZ && bufferSize > 1) {
-                return std::string(buffer, bufferSize - 1); // Remove null terminator
+                RegCloseKey(hKey);
+
+                if (result == ERROR_SUCCESS && type == REG_SZ && bufferSize > 1) {
+                    return std::string(buffer, bufferSize - 1); // Remove null terminator
+                }
             }
         }
     }
@@ -209,38 +215,42 @@ std::optional<std::string> DataDirectoryManager::readDataDirFromRegistry() {
 
 bool DataDirectoryManager::writeDataDirToRegistry(const std::string& dataDir) {
 #ifdef _WIN32
-    HKEY hKey = nullptr;
-    DWORD disposition = 0;
-
-    LONG result = RegCreateKeyExA(
+    static const HKEY kRoots[] = {
         HKEY_LOCAL_MACHINE,
-        "SOFTWARE\\ISISlab",
-        0, nullptr,
-        REG_OPTION_NON_VOLATILE,
-        KEY_WRITE | KEY_WOW64_64KEY,
-        nullptr,
-        &hKey,
-        &disposition);
+        HKEY_CURRENT_USER
+    };
 
-    if (result != ERROR_SUCCESS) {
-        LOG_WARN("Failed to create/open Registry key: error {}", result);
-        return false;
+    for (HKEY root : kRoots) {
+        HKEY hKey = nullptr;
+        DWORD disposition = 0;
+
+        LONG result = RegCreateKeyExA(
+            root,
+            "SOFTWARE\\ISISlab",
+            0, nullptr,
+            REG_OPTION_NON_VOLATILE,
+            KEY_WRITE | KEY_WOW64_64KEY,
+            nullptr,
+            &hKey,
+            &disposition);
+
+        if (result == ERROR_SUCCESS && hKey != nullptr) {
+            result = RegSetValueExA(
+                hKey, "DataDir", 0, REG_SZ,
+                reinterpret_cast<const BYTE*>(dataDir.c_str()),
+                static_cast<DWORD>(dataDir.size() + 1));
+
+            RegCloseKey(hKey);
+
+            if (result == ERROR_SUCCESS) {
+                LOG_INFO("Wrote DataDir to Registry: {}", dataDir);
+                return true;
+            }
+        }
     }
 
-    result = RegSetValueExA(
-        hKey, "DataDir", 0, REG_SZ,
-        reinterpret_cast<const BYTE*>(dataDir.c_str()),
-        static_cast<DWORD>(dataDir.size() + 1));
-
-    RegCloseKey(hKey);
-
-    if (result != ERROR_SUCCESS) {
-        LOG_WARN("Failed to write DataDir to Registry: error {}", result);
-        return false;
-    }
-
-    LOG_INFO("Wrote DataDir to Registry: {}", dataDir);
-    return true;
+    LOG_WARN("Failed to write DataDir to Registry in both HKLM and HKCU");
+    return false;
 #else
     (void)dataDir;
     return false;
