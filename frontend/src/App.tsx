@@ -7,7 +7,6 @@ import { ToastProvider } from './components/common/Toast';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { ProtectedRoute } from './components/Auth/ProtectedRoute';
 import { ActivationGate } from './components/Auth/ActivationGate';
-import { DemoBanner } from './components/Layout/DemoBanner';
 import { NavigationProvider } from './context/NavigationContext';
 
 // Lazy-loaded route components for high performance, instant page navigation, and code splitting
@@ -52,7 +51,6 @@ function App() {
               <ActivationGate>
                 <NavigationProvider>
                   <BrowserRouter>
-                    <DemoBanner />
                     <Suspense fallback={<PageFallback />}>
                       <Routes>
                         <Route path="/login" element={<Login />} />

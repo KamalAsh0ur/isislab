@@ -6,6 +6,7 @@ import { useLocale } from '../context/LocaleContext';
 
 import { Input } from '../components/common/Input';
 import { Button } from '../components/common/Button';
+import { DemoBanner } from '../components/Layout/DemoBanner';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { useTranslation } from '../i18n';
 
@@ -49,7 +50,10 @@ export const Login = () => {
   };
 
   return (
-    <div className={`min-h-screen bg-slate-50 relative flex flex-col justify-between items-center px-4 py-6 sm:py-8 overflow-hidden ${isRTL ? 'rtl' : 'ltr'}`}>
+    <div className={`min-h-screen bg-slate-50 relative flex flex-col justify-between items-center px-4 pb-6 sm:pb-8 overflow-hidden ${isRTL ? 'rtl' : 'ltr'}`}>
+      <div className="w-full -mx-4 mb-4">
+        <DemoBanner />
+      </div>
       {/* Ambient Clinical Gradients for Light Theme */}
       <div className="pointer-events-none absolute -top-32 -right-32 w-96 h-96 bg-blue-100/50 rounded-full blur-3xl" aria-hidden="true" />
       <div className="pointer-events-none absolute -bottom-32 -left-32 w-96 h-96 bg-teal-100/40 rounded-full blur-3xl" aria-hidden="true" />

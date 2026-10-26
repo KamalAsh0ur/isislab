@@ -88,7 +88,7 @@ export const BarcodeLabel: React.FC<BarcodeLabelProps> = ({
       <div className="flex-1 flex items-center justify-center my-0.5 overflow-hidden">
         <div className="max-w-full scale-100 flex justify-center">
           <Barcode
-            value={data.sampleId || 'SMP-0000'}
+            value={String(data.sampleId || 'SMP-0000').replace(/[^\x20-\x7E]/g, '').trim() || 'SMP-0000'}
             format={barcodeFormat}
             width={barcodeWidth}
             height={barcodeHeight}

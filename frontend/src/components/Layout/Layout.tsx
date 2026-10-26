@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { Header } from './Header';
 import { Sidebar } from './Sidebar';
+import { DemoBanner } from './DemoBanner';
 import { useLocale } from '../../context/LocaleContext';
 import { useTranslation } from '../../i18n';
 import { useNavigation } from '../../context/NavigationContext';
@@ -47,6 +48,7 @@ export const Layout = ({ children }: LayoutProps) => {
       )}
 
       <div className={`${contentMarginClass} flex flex-col min-h-screen transition-all duration-300`}>
+        <DemoBanner />
         <Header onMenuClick={() => setMobileSidebarOpen(true)} />
         <main id="main-content" tabIndex={-1} className="flex-1 p-6 lg:p-8 page-transition">
           {children}

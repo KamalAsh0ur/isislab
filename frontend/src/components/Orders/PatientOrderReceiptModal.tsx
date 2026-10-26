@@ -72,10 +72,25 @@ export const PatientOrderReceiptModal: React.FC<PatientOrderReceiptModalProps> =
     setLoading(true);
     setError(null);
     try {
-      const data = await getOrderReceipt(id);
+      const rawData = await getOrderReceipt(id);
+      const data: OrderReceiptData = rawData ? {
+        ...rawData,
+        financials: rawData.financials || {
+          subtotal: 0,
+          discount_type: 'NONE',
+          discount_value: 0,
+          discount_amount: 0,
+          net_total: 0,
+          paid: 0,
+          balance: 0,
+          payment_status: 'UNPAID',
+        },
+        tests: rawData.tests || [],
+        payments: rawData.payments || [],
+      } : ({} as OrderReceiptData);
       setReceiptData(data);
       // Pre-fill payment amount with remaining balance if unpaid
-      if (data.financials.balance > 0) {
+      if (data?.financials?.balance && data.financials.balance > 0) {
         setPaymentAmount(data.financials.balance.toFixed(2));
       }
     } catch (err: any) {

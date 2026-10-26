@@ -213,7 +213,8 @@ const LabReportTemplate = forwardRef<HTMLDivElement, LabReportTemplateProps>(
     // Patient & Order Identifiers
     const labNo = order?.lab_no || order?.sample_id || order?.order_id || (order?.id ? String(order.id) : '—');
     const patientNo = patient?.mrn || patient?.patient_id || (patient?.id ? String(patient.id) : '—');
-    const barcodeRaw = String(order?.barcode || patient?.patient_id || order?.order_id || patientNo || '000000').trim();
+    const rawVal = String(order?.barcode || patient?.patient_id || order?.order_id || (patientNo !== '—' ? patientNo : '') || '000000').trim();
+    const barcodeRaw = rawVal.replace(/[^\x20-\x7E]/g, '').trim() || '000000';
 
     // Patient Name: Display Arabic Name if present, fallback to English or combined
     const patientName = patient?.name_ar && patient?.name_en
