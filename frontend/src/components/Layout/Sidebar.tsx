@@ -312,8 +312,15 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
               </span>
             </div>
           ) : (
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-white font-black text-sm flex items-center justify-center shadow-xs group-hover:scale-105 transition-transform">
-              IL
+            <div className="w-10 h-10 flex items-center justify-center animate-fade-in">
+              <img
+                src="/assets/favicon.png"
+                alt="ISIS Lab"
+                className="w-10 h-10 object-contain rounded-xl shadow-xs transition-transform duration-200 group-hover:scale-105"
+                onError={(e) => {
+                  (e.currentTarget as HTMLImageElement).src = '/favicon.ico';
+                }}
+              />
             </div>
           )}
         </Link>

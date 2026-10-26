@@ -52,28 +52,51 @@ interface BackendOrder {
  net_price?: number;
 }
 
+// Safely parse timestamp from epoch seconds, milliseconds, or ISO strings
+const parseOrderTimestamp = (val: unknown, fallbackEmpty = false): string => {
+  if (!val) return fallbackEmpty ? '' : new Date().toISOString();
+  if (typeof val === 'number') {
+    const ms = val > 1e11 ? val : val * 1000;
+    const d = new Date(ms);
+    return isNaN(d.getTime()) ? (fallbackEmpty ? '' : new Date().toISOString()) : d.toISOString();
+  }
+  if (typeof val === 'string') {
+    const num = Number(val);
+    if (!isNaN(num) && num > 0) {
+      const ms = num > 1e11 ? num : num * 1000;
+      const d = new Date(ms);
+      if (!isNaN(d.getTime())) return d.toISOString();
+    }
+    const d = new Date(val);
+    return isNaN(d.getTime()) ? (fallbackEmpty ? '' : new Date().toISOString()) : d.toISOString();
+  }
+  return fallbackEmpty ? '' : new Date().toISOString();
+};
+
 const transformOrder = (backendOrder: BackendOrder): Order => {
- return {
- id: backendOrder.id,
- order_id: backendOrder.order_id,
- sample_id: backendOrder.sample_id,
- test_type: backendOrder.test_type ||'',
- status: mapStatus(backendOrder.status),
- priority: mapPriority(backendOrder.priority),
- requested_date: new Date(backendOrder.requested_date * 1000).toISOString(),
- completed_date: backendOrder.completed_date
- ? new Date(backendOrder.completed_date * 1000).toISOString()
- :'',
- requested_by: backendOrder.requested_by ||'',
- notes: backendOrder.notes ||'',
- test_definition_id: backendOrder.test_definition_id || 0,
- visit_id: backendOrder.visit_id || 0,
- patient_id: backendOrder.patient_id || 0,
- price: backendOrder.price || 0,
- discount_type: backendOrder.discount_type || 'NONE',
- discount_value: backendOrder.discount_value || 0,
- net_price: backendOrder.net_price !== undefined ? backendOrder.net_price : (backendOrder.price || 0),
- };
+  const rawOrder = backendOrder as unknown as Record<string, unknown>;
+  const rawReq = backendOrder.requested_date ?? rawOrder.created_at;
+  const rawComp = backendOrder.completed_date;
+
+  return {
+    id: backendOrder.id,
+    order_id: backendOrder.order_id,
+    sample_id: String(backendOrder.sample_id ?? ''),
+    test_type: backendOrder.test_type || '',
+    status: mapStatus(backendOrder.status),
+    priority: mapPriority(backendOrder.priority),
+    requested_date: parseOrderTimestamp(rawReq),
+    completed_date: parseOrderTimestamp(rawComp, true),
+    requested_by: backendOrder.requested_by || '',
+    notes: backendOrder.notes || '',
+    test_definition_id: backendOrder.test_definition_id || 0,
+    visit_id: backendOrder.visit_id || 0,
+    patient_id: backendOrder.patient_id || 0,
+    price: backendOrder.price || 0,
+    discount_type: backendOrder.discount_type || 'NONE',
+    discount_value: backendOrder.discount_value || 0,
+    net_price: backendOrder.net_price !== undefined ? backendOrder.net_price : (backendOrder.price || 0),
+  };
 };
 
 export const getOrders = async (filters?: OrderFilter): Promise<OrderListResponse> => {

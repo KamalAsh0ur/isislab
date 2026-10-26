@@ -29,18 +29,43 @@ const mapStatus = (backendStatus: string): Sample['status'] => {
  return statusMap[backendStatus] ||'REGISTERED';
 };
 
+// Safely parse timestamp from epoch seconds, milliseconds, or ISO strings
+const parseSampleTimestamp = (val: unknown): string => {
+  if (!val) return new Date().toISOString();
+  if (typeof val === 'number') {
+    const ms = val > 1e11 ? val : val * 1000;
+    const d = new Date(ms);
+    return isNaN(d.getTime()) ? new Date().toISOString() : d.toISOString();
+  }
+  if (typeof val === 'string') {
+    const num = Number(val);
+    if (!isNaN(num) && num > 0) {
+      const ms = num > 1e11 ? num : num * 1000;
+      const d = new Date(ms);
+      if (!isNaN(d.getTime())) return d.toISOString();
+    }
+    const d = new Date(val);
+    return isNaN(d.getTime()) ? new Date().toISOString() : d.toISOString();
+  }
+  return new Date().toISOString();
+};
+
 // Transform backend sample to frontend sample
 const transformSample = (backendSample: BackendSample): Sample => {
- return {
- id: backendSample.id,
- sample_id: backendSample.sample_id,
- patient_id: backendSample.patient_id,
- patient_name: backendSample.patient_name ||'',
- description: backendSample.description ||'',
- status: mapStatus(backendSample.status),
- created_at: new Date(backendSample.registration_date * 1000).toISOString(),
- updated_at: new Date(((backendSample.updated_at || backendSample.registration_date) * 1000)).toISOString(),
- };
+  const rawSample = backendSample as unknown as Record<string, unknown>;
+  const rawReg = backendSample.registration_date ?? rawSample.created_at ?? rawSample.collection_date;
+  const rawUpd = backendSample.updated_at ?? rawSample.updated_at ?? rawReg;
+
+  return {
+    id: backendSample.id,
+    sample_id: backendSample.sample_id || '',
+    patient_id: String(backendSample.patient_id ?? ''),
+    patient_name: backendSample.patient_name || '',
+    description: backendSample.description || (typeof rawSample.notes === 'string' ? rawSample.notes : ''),
+    status: mapStatus(backendSample.status),
+    created_at: parseSampleTimestamp(rawReg),
+    updated_at: parseSampleTimestamp(rawUpd),
+  };
 };
 
 export const getSamples = async (filters?: SampleFilter): Promise<SampleListResponse> => {
