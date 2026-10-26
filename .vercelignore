@@ -1,0 +1,41 @@
+# Heavy toolchains & dependencies
+mingw64/
+vcpkg/
+build/
+packaging/
+backups/
+**/node_modules/
+node_modules/
+dist/
+**/dist/
+
+# SQLite databases & temp files
+*.db
+*.db-shm
+*.db-wal
+test_*.db*
+*.lic
+*.pem
+
+# Binaries & Libraries
+*.exe
+*.dll
+*.o
+*.a
+*.lib
+
+# C++ Source Code & CMake (Vercel only hosts the frontend demo)
+src/
+include/
+test/
+tools/
+docs/
+CMakeLists.txt
+*.cmake
+
+# IDE & Config
+.git/
+.github/
+.gemini/
+.vscode/
+.continue/
