@@ -360,7 +360,7 @@ const LabReportTemplate = forwardRef<HTMLDivElement, LabReportTemplateProps>(
               </p>
             </div>
             <div className="text-right text-xs">
-              <p className="font-semibold text-black">ISIS Lab maintainers Healthcare</p>
+              <p className="font-semibold text-black">ISIS Lab</p>
               <p className="text-slate-500 text-[11px]">Tel: +20 (0) 100 000 0000</p>
             </div>
           </div>

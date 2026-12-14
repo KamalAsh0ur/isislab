@@ -41,9 +41,9 @@ Changes not staged for commit:
 
 no changes added to commit (use "git add" and/or "git commit -a")
 commit 34723293b4aab1184e2ec7f9df2fd3309d4fc52a
-Author:     Kamal Ashour <kamal@fabrix.com>
+Author:     ISIS Lab maintainers <kamal@fabrix.com>
 AuthorDate: Sat Oct 17 21:30:24 2026 +0300
-Commit:     Kamal Ashour <kamal@fabrix.com>
+Commit:     ISIS Lab maintainers <kamal@fabrix.com>
 CommitDate: Sat Oct 17 21:30:24 2026 +0300
 
     docs: refresh OQ execution report timestamp

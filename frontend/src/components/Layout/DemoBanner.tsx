@@ -63,7 +63,7 @@ export const DemoBanner: React.FC = () => {
         {/* Right / End: Actions */}
         <div className="flex items-center gap-2 shrink-0">
           <a
-            href="https://wa.me/2[removed]?text=Hello%20Kamal,%20I%20am%20interested%20in%20ISIS%20Lab%20LIMS"
+            href="https://wa.me/200000000000?text=Hello%20Kamal,%20I%20am%20interested%20in%20ISIS%20Lab%20LIMS"
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white font-medium rounded-lg shadow-sm shadow-emerald-950/30 hover:shadow-md hover:scale-[1.02] active:scale-[0.98] transition-all duration-150 text-xs"

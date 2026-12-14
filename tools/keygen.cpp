@@ -241,8 +241,8 @@ int main(int argc, char* argv[]) {
         std::string currentHwid = getMachineFingerprint();
         std::cout << "=========================================================\n";
         std::cout << "          ISIS Lab Activation Key Generator (@keygen)     \n";
-        std::cout << "        ISIS Lab maintainers — Developer: Kamal Ashour       \n";
-        std::cout << "           Support / WhatsApp: [removed]             \n";
+        std::cout << "        ISIS Lab maintainers — Developer: ISIS Lab maintainers       \n";
+        std::cout << "           Support / WhatsApp: +200000000000             \n";
         std::cout << "=========================================================\n";
         std::cout << "Current Workstation HWID: " << currentHwid << "\n\n";
 

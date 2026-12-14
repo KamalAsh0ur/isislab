@@ -3295,7 +3295,7 @@ ApiResponse ApiRouter::handleRequest(const ApiRequest &request) {
              {"vendor", "ISIS Lab maintainers"},
              {"website", "https://github.com/KamalAsh0ur/isislab"},
              {"version", "1.1.0"},
-             {"copyright", "Copyright (C) 2026 ISIS Lab maintainers. All rights reserved in ISIS Lab-owned original materials and modifications, subject to applicable third-party licenses."}}
+             {"copyright", "Copyright (C) 2026 ISIS Lab maintainers. MIT License."}}
             .dump(),
         "application/json"};
   }

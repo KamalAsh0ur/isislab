@@ -91,10 +91,10 @@ nlohmann::json LicenseInfo::toJson() const {
         {"perpetual", perpetual},
         {"plan", plan},
         {"developer", {
-            {"name", "Kamal Ashour"},
+            {"name", "ISIS Lab maintainers"},
             {"company", "ISIS Lab maintainers"},
-            {"phone", "[removed]"},
-            {"whatsapp", "[removed]"},
+            {"phone", "+200000000000"},
+            {"whatsapp", "+200000000000"},
             {"website", "https://github.com/KamalAsh0ur/isislab"}
         }}
     };

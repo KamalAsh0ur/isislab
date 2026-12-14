@@ -2,7 +2,7 @@
 """
 ISIS Lab — Automated ISO 15189:2022 Operational Qualification (OQ) Test Suite
 ISIS Lab maintainers (https://github.com/KamalAsh0ur/isislab)
-Author: Kamal Ashour ([removed])
+Author: ISIS Lab maintainers (+200000000000)
 
 This script automates the Operational Qualification (OQ) of ISIS Lab v1.1.0 in
 accordance with ISO 15189:2022 Clause 5.6 & 7.4 and GAMP 5 Category 4 standards.
@@ -386,7 +386,7 @@ class OQTestRunner:
             f"**Execution Timestamp:** {self.start_time.strftime('%Y-%m-%d %H:%M:%S')}  ",
             f"**Software Target:** ISIS Lab v1.1.0 (MinGW64 C++17 / SQLite WAL)  ",
             f"**Governing Standard:** ISO 15189:2022 §5.6 & §7.4, GAMP 5 Category 4  ",
-            f"**Developer / Owner:** ISIS Lab maintainers (https://github.com/KamalAsh0ur/isislab) — Kamal Ashour  ",
+            f"**Developer / Owner:** ISIS Lab maintainers (https://github.com/KamalAsh0ur/isislab) — ISIS Lab maintainers  ",
             "",
             "---",
             "",
@@ -420,7 +420,7 @@ class OQTestRunner:
             "",
             "| Role | Name | Signature | Date |",
             "|---|---|---|:---:|",
-            "| **Lead Validation Engineer** | Kamal Ashour (ISIS Lab maintainers) | `[DIGITALLY SIGNED]` | " + datetime.now().strftime("%Y-%m-%d") + " |",
+            "| **Lead Validation Engineer** | ISIS Lab maintainers | `[DIGITALLY SIGNED]` | " + datetime.now().strftime("%Y-%m-%d") + " |",
             "| **Laboratory Quality Manager** | Quality Assurance Officer | `[SIGNED]` | " + datetime.now().strftime("%Y-%m-%d") + " |",
             "| **Medical Laboratory Director** | Clinical Pathologist | `[APPROVED]` | " + datetime.now().strftime("%Y-%m-%d") + " |",
             "",

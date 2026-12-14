@@ -1,6 +1,6 @@
 sample_id,patient_id,patient_name,description,status
-S001,P12345,Max Mustermann,Blutprobe,Erfasst
-S002,P12346,Erika Musterfrau,Urinprobe,Erfasst
-S003,P12347,Hans Schmidt,Gewebeprobe,In Analyse
-S004,P12348,Anna Müller,Blutprobe,Erfasst
-S005,P12349,Peter Weber,Stuhlprobe,Analysiert
+S001,P12345,Demo Patient 001,Blutprobe,Erfasst
+S002,P12346,Demo Patient 002,Urinprobe,Erfasst
+S003,P12347,Demo Patient 003,Gewebeprobe,In Analyse
+S004,P12348,Demo Patient 004,Blutprobe,Erfasst
+S005,P12349,Demo Patient 005,Stuhlprobe,Analysiert

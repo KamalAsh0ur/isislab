@@ -33,7 +33,7 @@ The Installation Qualification (IQ) establishes documented evidence that the **I
 
 ### 3.1 Digital Certificate Inspection
 ISIS Lab distribution binaries and setup packages are signed with a dedicated SHA-256 Authenticode digital certificate:
-- **Contact:** `[removed]`
+- **Contact:** `+200000000000`
 - **Hash Algorithm:** `SHA-256`
 
 ### 3.2 Executable Checksums & Integrity

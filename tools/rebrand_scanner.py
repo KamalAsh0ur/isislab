@@ -68,7 +68,7 @@ ALLOWED_LEGACY_PATTERNS = [
     re.compile(r"OpenSylab project", re.IGNORECASE),
 ]
 
-COPYRIGHT_MANDATE = "Copyright © 2026 ISIS Lab maintainers. All rights reserved in ISIS Lab-owned original materials and modifications, subject to applicable third-party licenses."
+COPYRIGHT_MANDATE = "Copyright © 2026 ISIS Lab maintainers. MIT License."
 EGYPTIAN_LAW_MANDATE = "Law No. 82 of 2002"
 
 def is_allowed_line(line: str) -> bool:
@@ -187,7 +187,7 @@ def check_installer_configuration():
         ('LicenseFile=..\\LICENSE', "LicenseFile points to commercial LICENSE"),
     ]
     failed = []
-    if '#define MyAppPublisher "ISIS Lab maintainers"' not in content and '#define MyAppPublisher "Kamal Ashour from ISIS Lab maintainers"' not in content:
+    if '#define MyAppPublisher "ISIS Lab maintainers"' not in content and '#define MyAppPublisher "ISIS Lab maintainers"' not in content:
         failed.append('Failed check: Publisher contains ISIS Lab maintainers')
     for snippet, desc in checks:
         if snippet not in content:

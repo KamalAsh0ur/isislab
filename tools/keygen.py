@@ -2,7 +2,7 @@
 """
 ISIS Lab Activation Key Generator (@keygen)
 Developed for ISIS Lab maintainers
-Developer: Kamal Ashour ([removed])
+Developer: ISIS Lab maintainers (+200000000000)
 """
 
 import sys
@@ -131,8 +131,8 @@ def main():
     if args.interactive or len(sys.argv) == 1:
         print("=========================================================")
         print("          ISIS Lab Activation Key Generator (@keygen)     ")
-        print("        ISIS Lab maintainers — Developer: Kamal Ashour       ")
-        print("           Support / WhatsApp: [removed]             ")
+        print("        ISIS Lab maintainers — Developer: ISIS Lab maintainers       ")
+        print("           Support / WhatsApp: +200000000000             ")
         print("=========================================================\n")
         
         hwid = input("Enter Hardware Machine Code (HWID) [or press Enter for ANY]: ").strip()

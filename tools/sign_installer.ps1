@@ -26,7 +26,7 @@ Write-Host " Mode: $Mode" -ForegroundColor Cyan
 Write-Host " Target: $TargetFile" -ForegroundColor Cyan
 Write-Host "===============================================================" -ForegroundColor Cyan
 
-$ExpectedPublisher = "Kamal Ashour from ISIS Lab maintainers"
+$ExpectedPublisher = "ISIS Lab maintainers"
 $CertSubject = "CN=$ExpectedPublisher, O=ISIS Lab maintainers, C=EG"
 
 $cert = $null
@@ -121,7 +121,7 @@ if ($Mode -eq "Release") {
 # ---------------------------------------------------------------------------
 $packagingDir = "D:\isislab\packaging"
 if (Test-Path $packagingDir) {
-    $cerPath = Join-Path $packagingDir "ISISLab.cer"
+    $cerPath = Join-Path $packagingDir "ISISLab_Publisher.cer"
     Export-Certificate -Cert $cert -FilePath $cerPath -Force | Out-Null
     Write-Host "[OK] Exported public certificate reference: $cerPath" -ForegroundColor Green
 }

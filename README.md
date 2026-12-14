@@ -7,13 +7,15 @@
 
 An information system for medical analysis laboratory workflows. This project is not affiliated with ISISLab at the University of Salerno or any other similarly named project.
 
+Isislab was open-sourced after completing a 90-day pilot at Etqan Lab in Egypt (1 September–30 November 2026). It is free and open source, in particular for newly established Egyptian medical labs that need a laboratory system without licensing costs. There is no prebuilt Windows binary release: build your own copy from source using the instructions below.
+
 </div>
 
 ---
 
 ## 🔬 System Overview
 
-**Isislab** is a laboratory information management system for medical analysis laboratories. The application includes workflows for specimen accessioning, orders, results, patient histories, consent records, referrals, billing, and barcode printing. It is not a certified medical device or an accreditation claim.
+**Isislab** is a laboratory information management system for medical analysis laboratories, designed in line with ISO 15189:2022 requirements. The application includes workflows for specimen accessioning, orders, results, patient histories, consent records, referrals, billing, and barcode printing. It is not a certified medical device, and using it does not by itself confer ISO 15189 accreditation.
 
 The backend implements an HMAC-SHA256 audit chain for audit records. Operators remain responsible for key management, validation, and protection of patient data.
 

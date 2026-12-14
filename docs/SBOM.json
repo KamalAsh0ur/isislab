@@ -24,11 +24,11 @@
       "name": "ISIS Lab",
       "version": "1.1.0",
       "description": "ISO 15189 Clinical Laboratory Information Management System",
-      "purl": "pkg:generic/ISIS Lab/isislab@1.1.0",
+      "purl": "pkg:generic/isislab/isislab@1.1.0",
       "licenses": [
         {
           "license": {
-            "name": "Proprietary Commercial License (ISIS Lab maintainers) with Upstream Open-Source Exceptions (MIT/Apache-2.0/Public Domain)"
+            "name": "MIT License with upstream open-source components"
           }
         }
       ]

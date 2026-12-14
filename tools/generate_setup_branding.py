@@ -50,7 +50,7 @@ def generate_branding():
     # Developer branding
     draw.line([(25, 250), (large_w - 25, 250)], fill=(51, 65, 85))
     draw.text((large_w // 2, 268), "ISIS Lab maintainers", fill=(226, 232, 240), anchor="mm", font=font_sub)
-    draw.text((large_w // 2, 283), "[removed]", fill=(148, 163, 184), anchor="mm", font=font_dev)
+    draw.text((large_w // 2, 283), "+200000000000", fill=(148, 163, 184), anchor="mm", font=font_dev)
 
     large_path = os.path.join(packaging_dir, 'wizard_large.bmp')
     large_img.save(large_path, 'BMP')

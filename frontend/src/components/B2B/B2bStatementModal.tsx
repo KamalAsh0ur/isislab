@@ -145,7 +145,7 @@ export const B2bStatementModal: React.FC<B2bStatementModalProps> = ({
                 <span className="text-xs uppercase font-bold tracking-widest text-slate-500">Clinical Laboratory & Diagnostic Services</span>
               </div>
               <p className="text-xs text-slate-500 mt-1">ISO 15189:2022 Accredited Facility · Local Institutional Billing Hub</p>
-              <p className="text-[11px] text-slate-400">ISIS Lab maintainers · Support: [removed]</p>
+              <p className="text-[11px] text-slate-400">ISIS Lab · Open source (MIT)</p>
             </div>
             <div className="text-right">
               <span className="inline-block px-3 py-1 rounded-lg bg-teal-50 text-teal-700 text-xs font-bold border border-teal-200 uppercase">

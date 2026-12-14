@@ -23,7 +23,7 @@ BEGIN
             VALUE "FileDescription",  "ISIS Lab Clinical LIMS Engine"
             VALUE "FileVersion",      "1.1.0"
             VALUE "InternalName",     "isislab"
-            VALUE "LegalCopyright",   "Copyright (C) 2026 ISIS Lab maintainers. All rights reserved in ISIS Lab-owned original materials and modifications, subject to applicable third-party licenses."
+            VALUE "LegalCopyright",   "Copyright (C) 2026 ISIS Lab maintainers. MIT License."
             VALUE "LegalTrademarks",  "ISIS Lab is a trademark of ISIS Lab maintainers."
             VALUE "OriginalFilename", "isislab.exe"
             VALUE "ProductName",      "ISIS Lab"

@@ -949,7 +949,7 @@ const HistoryReportTemplate = forwardRef<HTMLDivElement, HistoryReportTemplatePr
                     : 'Historical reference intervals displayed are immutable cryptographically-locked snapshots recorded at result finalization time, reflecting verified demographic and physiological limits applicable at specimen collection.'}
                 </p>
                 <p className="text-[9px] text-slate-400">
-                  ISIS Lab LIMS v1.1.0 • Owner &amp; Developer: ISIS Lab maintainers (
+                  ISIS Lab LIMS v1.1.0 • ISIS Lab maintainers (
                   <span className="font-mono text-indigo-600">github.com/KamalAsh0ur/isislab</span>) — &quot;Simplifying Labs. Empowering Care.&quot;.
                 </p>
               </div>

@@ -14,7 +14,7 @@ BEGIN
             VALUE "FileDescription", "ISIS Lab Clinical LIMS Desktop Application"
             VALUE "FileVersion", "1.1.0"
             VALUE "InternalName", "isislab_app"
-            VALUE "LegalCopyright", "Copyright (C) 2026 Kamal Ashour from ISIS Lab maintainers. All rights reserved."
+            VALUE "LegalCopyright", "Copyright (C) 2026 ISIS Lab maintainers. MIT License."
             VALUE "OriginalFilename", "ISIS Lab.exe"
             VALUE "ProductName", "ISIS Lab"
             VALUE "ProductVersion", "1.1.0"

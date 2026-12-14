@@ -72,10 +72,10 @@ describe('ActivationGate Component', () => {
       perpetual: true,
       hwid: 'ISIS-HWID-998877665544',
       developer: {
-        name: 'Kamal Ashour',
+        name: 'ISIS Lab maintainers',
         company: 'ISIS Lab maintainers',
-        phone: '[removed]',
-        whatsapp: '[removed]',
+        phone: '+200000000000',
+        whatsapp: '+200000000000',
         website: 'https://github.com/KamalAsh0ur/isislab'
       }
     });
@@ -90,12 +90,12 @@ describe('ActivationGate Component', () => {
       expect(screen.queryByTestId('protected-content')).not.toBeInTheDocument();
       expect(screen.getByText('ISIS-HWID-998877665544')).toBeInTheDocument();
       expect(screen.getAllByText(/ISIS Lab maintainers/i).length).toBeGreaterThan(0);
-      expect(screen.getAllByText(/Kamal Ashour/i).length).toBeGreaterThan(0);
+      expect(screen.getAllByText(/ISIS Lab maintainers/i).length).toBeGreaterThan(0);
     });
 
     // Check presence of WhatsApp link and developer phone
     const links = screen.getAllByRole('link');
-    const waLink = links.find((l) => l.getAttribute('href')?.includes('wa.me/2[removed]'));
+    const waLink = links.find((l) => l.getAttribute('href')?.includes('wa.me/200000000000'));
     expect(waLink).toBeDefined();
 
     // Check copy code button exists

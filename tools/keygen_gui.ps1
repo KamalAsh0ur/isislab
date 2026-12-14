@@ -64,7 +64,7 @@ $SubTitleLabel.Size = New-Object System.Drawing.Size(500, 22)
 $HeaderPanel.Controls.Add($SubTitleLabel)
 
 $DevLabel = New-Object System.Windows.Forms.Label
-$DevLabel.Text = "Developer: Eng. Kamal Ashour ([removed])"
+$DevLabel.Text = "Developer: ISIS Lab maintainers (+200000000000)"
 $DevLabel.Font = New-Object System.Drawing.Font("Segoe UI", 9, [System.Drawing.FontStyle]::Italic)
 $DevLabel.ForeColor = [System.Drawing.Color]::FromArgb(56, 189, 248) # Sky 400
 $DevLabel.TextAlign = "TopRight"
@@ -378,7 +378,7 @@ $BtnWhatsApp.Add_Click({
     if (-not [string]::IsNullOrWhiteSpace($TxtOutput.Text)) {
         $key = $TxtOutput.Text.Trim()
         $cust = $TxtCust.Text.Trim()
-        $msg = "مرحباً $cust`nمفتاح تفعيل نظام ISIS Lab المعتمد الخاص بكم:`n`n$key`n`nISIS Lab maintainers (Eng. Kamal Ashour: [removed])"
+        $msg = "مرحباً $cust`nمفتاح تفعيل نظام ISIS Lab المعتمد الخاص بكم:`n`n$key`n`nISIS Lab maintainers (ISIS Lab maintainers: +200000000000)"
         $encodedMsg = [System.Uri]::EscapeDataString($msg)
         $url = "https://wa.me/?text=$encodedMsg"
         [System.Diagnostics.Process]::Start($url) | Out-Null

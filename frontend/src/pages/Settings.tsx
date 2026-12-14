@@ -1125,7 +1125,7 @@ export const Settings: React.FC = () => {
                   <div className="flex items-center justify-between mt-2 pt-2 border-t border-slate-200/70">
                     <span className="text-[10px] text-slate-400">{isRTL ? 'مربوط بالعتاد الفيزيائي' : 'Hardware Bound'}</span>
                     <a
-                      href={`https://wa.me/2[removed]?text=${encodeURIComponent(
+                      href={`https://wa.me/200000000000?text=${encodeURIComponent(
                         `طلب ترخيص/تفعيل لنظام ISIS Lab.\nكود الجهاز التعريفي:\n${licenseData?.hwid || licenseData?.device_id || (licenseData as any)?.workstation_id || 'DEMO-HWID-VERCEL-2026'}`
                       )}`}
                       target="_blank"
@@ -1232,7 +1232,7 @@ export const Settings: React.FC = () => {
                         <span className="text-slate-400 font-serif text-base">”</span>
                         <span className="text-slate-300 hidden sm:inline">•</span>
                         <span className="text-xs text-slate-500 font-normal">
-                          {isRTL ? 'تمكين المشاريع الصغيرة بنمو واعد وكبير' : 'ISIS Lab maintainers Technology'}
+                          {isRTL ? 'تمكين المشاريع الصغيرة بنمو واعد وكبير' : 'ISIS Lab'}
                         </span>
                       </div>
                     </div>
@@ -1240,7 +1240,7 @@ export const Settings: React.FC = () => {
 
                   <div className="flex flex-wrap items-center gap-3">
                     <a
-                      href="https://wa.me/2[removed]"
+                      href="https://wa.me/200000000000"
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-600 text-emerald-800 hover:text-white border border-emerald-200 hover:border-emerald-600 text-xs font-bold shadow-2xs transition-all group cursor-pointer"
@@ -1368,9 +1368,9 @@ export const Settings: React.FC = () => {
                   </div>
 
                   <div className="space-y-3">
-                    <h4 className="font-bold text-slate-900 text-base">1. حقوق الملكية الفكرية والتطوير</h4>
+                    <h4 className="font-bold text-slate-900 text-base">1. رخصة مفتوحة المصدر</h4>
                     <p className="text-xs text-slate-600">
-                      تحتفظ شركة <strong>ISIS Lab maintainers</strong> بكافة حقوق الملكية الفكرية وحقوق الاستئثار التجاري في كافة المعماريات الهندسية الأصلية، ومحرك طبقة البيانات المستقلة، وقوالب التقارير الطبية الطولية، ومحرك الباركود الحراري.
+                      ISIS Lab برنامج مفتوح المصدر برخصة MIT. يمكنك استخدامه ونسخه وتعديله وتوزيعه وفق شروط الرخصة.
                     </p>
 
                     <h4 className="font-bold text-slate-900 text-base">2. سيادة وسرية بيانات المعمل الطبية (Data Sovereignty)</h4>
@@ -1392,9 +1392,9 @@ export const Settings: React.FC = () => {
                   </div>
 
                   <div className="space-y-3">
-                    <h4 className="font-bold text-slate-900 text-base">1. Proprietary Ownership &amp; Copyright</h4>
+                    <h4 className="font-bold text-slate-900 text-base">1. Open-Source License</h4>
                     <p className="text-xs text-slate-600">
-                      ISIS Lab maintainers retains all right, title, interest, and intellectual property rights in and to all original software architectures, clinical features, ISO 15189 compliance modules, thermal barcode engines, report templates, and proprietary desktop components.
+                      ISIS Lab is open-source software released under the MIT License. You may use, copy, modify, and distribute it under the terms of that license.
                     </p>
 
                     <h4 className="font-bold text-slate-900 text-base">2. Data Sovereignty &amp; Zero Cloud Telemetry</h4>
@@ -1412,7 +1412,7 @@ export const Settings: React.FC = () => {
             </div>
 
             <div className="px-6 py-4 border-t border-slate-200 bg-slate-50 flex items-center justify-between shrink-0 text-xs text-slate-500">
-              <span>Copyright &copy; 2026 ISIS Lab maintainers. All rights reserved.</span>
+              <span>Copyright &copy; 2026 ISIS Lab maintainers. MIT License.</span>
               <Button
                 onClick={() => setShowEulaModal(false)}
                 className="bg-slate-900 hover:bg-slate-800 text-white font-semibold px-5 py-2 rounded-xl text-xs"
@@ -1472,7 +1472,7 @@ export const Settings: React.FC = () => {
                       {copiedHwid ? (isRTL ? '✓ تم النسخ' : 'Copied!') : (isRTL ? 'نسخ' : 'Copy')}
                     </button>
                     <a
-                      href={`https://wa.me/2[removed]?text=${encodeURIComponent(
+                      href={`https://wa.me/200000000000?text=${encodeURIComponent(
                         `طلب تفعيل نظام ISIS Lab.\nكود الجهاز التعريفي:\n${licenseData?.hwid || licenseData?.device_id || (licenseData as any)?.workstation_id || 'DEMO-HWID-VERCEL-2026'}`
                       )}`}
                       target="_blank"
@@ -1485,8 +1485,8 @@ export const Settings: React.FC = () => {
                 </div>
                 <p className="text-[11px] text-slate-500 mt-2">
                   {isRTL
-                    ? 'يرجى تزويد المطور كمال عاشور (ISIS Lab maintainers: [removed]) بمعرّف المحطة أعلاه لإصدار كود التفعيل المعتمد.'
-                    : 'Provide this Workstation ID to Kamal Ashour (ISIS Lab maintainers: [removed]) to generate an authorized license.'}
+                    ? 'يرجى تزويد مسؤول النظام بمعرّف المحطة أعلاه لإصدار كود التفعيل.'
+                    : 'Provide this Workstation ID to your system administrator to generate a license.'}
                 </p>
               </div>
 

@@ -132,8 +132,8 @@ int main() {
 
     // 14. Developer contact details in toJson()
     nlohmann::json licJsonOut = validLic.toJson();
-    runTest("toJson() contains developer info for Kamal Ashour", licJsonOut.contains("developer") && licJsonOut["developer"]["name"] == "Kamal Ashour");
-    runTest("toJson() contains developer phone [removed]", licJsonOut["developer"]["phone"] == "[removed]");
+    runTest("toJson() contains developer info for ISIS Lab maintainers", licJsonOut.contains("developer") && licJsonOut["developer"]["name"] == "ISIS Lab maintainers");
+    runTest("toJson() contains developer phone +200000000000", licJsonOut["developer"]["phone"] == "+200000000000");
 
     // 15. Activate via armored key directly
     bool actArmored = LicenseManager::instance().activateLicense(armoredKey, actErr);

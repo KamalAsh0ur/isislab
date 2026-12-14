@@ -69,10 +69,10 @@ export const ActivationGate: React.FC<ActivationGateProps> = ({ children }) => {
         perpetual: true,
         hwid: 'ISIS-HWID-STANDALONE',
         developer: {
-          name: 'Kamal Ashour',
+          name: 'ISIS Lab maintainers',
           company: 'ISIS Lab maintainers',
-          phone: '[removed]',
-          whatsapp: '[removed]',
+          phone: '+200000000000',
+          whatsapp: '+200000000000',
           website: 'https://github.com/KamalAsh0ur/isislab'
         }
       });
@@ -166,10 +166,10 @@ export const ActivationGate: React.FC<ActivationGateProps> = ({ children }) => {
   const hwid = license?.hwid || 'ISIS-HWID-STANDALONE';
   const whatsappText = encodeURIComponent(
     isAr
-      ? `السلام عليكم م/ كمال عاشور (ISIS Lab maintainers)،\nأرغب في الحصول على كود تفعيل نظام ISIS Lab LIMS.\nكود الجهاز التعريفي (Machine Code):\n${hwid}`
-      : `Hello Eng. Kamal Ashour (ISIS Lab maintainers),\nI would like to request an activation key for ISIS Lab LIMS.\nMachine Code:\n${hwid}`
+      ? `مرحبًا،\nأرغب في الحصول على كود تفعيل نظام ISIS Lab LIMS.\nكود الجهاز التعريفي (Machine Code):\n${hwid}`
+      : `Hello,\nI would like to request an activation key for ISIS Lab LIMS.\nMachine Code:\n${hwid}`
   );
-  const whatsappUrl = `https://wa.me/2[removed]?text=${whatsappText}`;
+  const whatsappUrl = `https://wa.me/200000000000?text=${whatsappText}`;
 
   return (
     <div
@@ -350,12 +350,12 @@ export const ActivationGate: React.FC<ActivationGateProps> = ({ children }) => {
             <div className="text-xs text-slate-600 dark:text-slate-300 space-y-2">
               <div className="flex justify-between items-center py-1">
                 <span className="text-slate-400">Owner & Developer:</span>
-                <span className="font-bold text-slate-900 dark:text-white">Eng. Kamal Ashour</span>
+                <span className="font-bold text-slate-900 dark:text-white">ISIS Lab maintainers</span>
               </div>
               <div className="flex justify-between items-center py-1">
                 <span className="text-slate-400">Direct Support:</span>
                 <a
-                  href="tel:[removed]"
+                  href="tel:+200000000000"
                   className="font-mono font-semibold text-blue-600 dark:text-cyan-400 hover:underline"
                 >
                   +20 155 224 0893
@@ -375,7 +375,7 @@ export const ActivationGate: React.FC<ActivationGateProps> = ({ children }) => {
                 <span>WhatsApp</span>
               </a>
               <a
-                href="tel:[removed]"
+                href="tel:+200000000000"
                 className="flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-white font-medium text-xs transition-colors border border-slate-200 dark:border-slate-700"
               >
                 <Phone className="w-3.5 h-3.5 text-blue-600 dark:text-cyan-400" />
@@ -449,8 +449,8 @@ export const ActivationGate: React.FC<ActivationGateProps> = ({ children }) => {
               <ol className="list-decimal list-inside space-y-1 text-[11px] leading-relaxed">
                 <li>
                   {isAr
-                    ? 'انسخ كود الجهاز التعريفي وأرسله إلى م/ كمال عاشور عبر واتساب أو الاتصال.'
-                    : 'Copy the Machine Code above and send it to ISIS Lab maintainers via WhatsApp.'}
+                    ? 'انسخ كود الجهاز التعريفي وأرسله إلى م/ مسؤول النظام عبر واتساب أو الاتصال.'
+                    : 'Copy the Machine Code above and share it with your system administrator.'}
                 </li>
                 <li>
                   {isAr

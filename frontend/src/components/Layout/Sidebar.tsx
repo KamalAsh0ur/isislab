@@ -404,7 +404,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
           target="_blank"
           rel="noopener noreferrer"
           className="flex items-center justify-center text-xs text-slate-500 hover:text-blue-600 transition-colors"
-          title="ISIS Lab maintainers — Simplifying Labs. Empowering Care."
+          title="ISIS Lab maintainers"
         >
           <img
             src="/assets/logo.png"

@@ -1,7 +1,7 @@
 /**
  * ISIS Lab — Interactive Web Demo Client-Side Mock Adapter (Comprehensive Showcase)
  * ISIS Lab maintainers (https://github.com/KamalAsh0ur/isislab)
- * Developer: Kamal Ashour ([removed])
+ * Developer: ISIS Lab maintainers (+200000000000)
  *
  * Provides a zero-cloud, 100% in-browser mock engine for Vercel demo deployments.
  * Enables prospective clients to explore all ISIS Lab features with realistic clinical data.
@@ -117,7 +117,7 @@ const getInitialDB = (): DemoDB => ({
       name_ar: 'نور الدين طارق شلبي',
       gender: 'MALE',
       date_of_birth: '2021-03-15',
-      phone: '[removed]',
+      phone: '00000000000',
       email: 'nour.parents@example.com',
       national_id: '32103150104567',
       address: 'Mansoura, Egypt',
@@ -253,7 +253,7 @@ const getInitialDB = (): DemoDB => ({
       name_ar: 'آدم طارق رضوان',
       gender: 'MALE',
       date_of_birth: '2026-02-10',
-      phone: '[removed]',
+      phone: '00000000000',
       email: 'adam.parents@example.com',
       national_id: '32602100103456',
       address: 'Cairo, Egypt',
@@ -792,7 +792,7 @@ const getInitialDB = (): DemoDB => ({
       latest_version: {
         version_number: 1,
         author_id: 1,
-        author_name: 'Dr. Kamal Ashour',
+        author_name: 'Demo Administrator',
         clinical_title: 'Consultant Clinical Pathologist',
         summary_text_en: 'Complete Blood Count within normal physiological limits for age and gender. Normal red cell indices with no microcytic or macrocytic signs. Platelet count and differential leukocyte distribution are adequate.',
         summary_text_ar: 'صورة الدم الكاملة ضمن الحدود الفسيولوجية الطبيعية للعمر والجنس. لا توجد مؤشرات لفقر دم أو اضطرابات دموية.',
@@ -805,7 +805,7 @@ const getInitialDB = (): DemoDB => ({
       latest_version: {
         version_number: 1,
         author_id: 1,
-        author_name: 'Dr. Kamal Ashour',
+        author_name: 'Demo Administrator',
         clinical_title: 'Consultant Clinical Pathologist',
         summary_text_en: 'Laboratory evidence of inadequately controlled Type 2 Diabetes Mellitus with elevated Fasting Glucose (188 mg/dL) and elevated HbA1c (8.6%). Recommend clinical endocrinology review and microalbuminuria screening.',
         summary_text_ar: 'النتائج تشير إلى عدم انتظام السكري مع ارتفاع ملحوظ في السكر الصائم والسكر التراكمي. يوصى بمراجعة الطبيب المعالج لتعديل الجرعات العلاجية.',
@@ -818,7 +818,7 @@ const getInitialDB = (): DemoDB => ({
       latest_version: {
         version_number: 1,
         author_id: 1,
-        author_name: 'Dr. Kamal Ashour',
+        author_name: 'Demo Administrator',
         clinical_title: 'Consultant Clinical Pathologist',
         summary_text_en: 'CRITICAL HIGH POTASSIUM (6.8 mmol/L): Critical value communication protocol initiated immediately to attending physician. Emergent clinical correlation and repeat measurement recommended.',
         summary_text_ar: 'تنبيه قيمة حرجة: ارتفاع خطير في نسبة البوتاسيوم. تم إخطار الطبيب المعالج فوراً لاتخاذ التدابير الطارئة.',
@@ -1001,10 +1001,10 @@ const getInitialDB = (): DemoDB => ({
     { id: 3, control_name: 'Stago Coag Control Level 1 (Normal PT/INR)', lot_number: 'QC-COAG-NORM-2026', mean_value: 12.0, standard_deviation: 0.6, expiration_date: '2026-12-31' },
   ],
   auditLogs: [
-    { id: 1, user_id: 1, username: 'admin', user_full_name: 'Dr. Kamal Ashour', action: 'USER_LOGIN', entity_type: 'AUTHENTICATION', entity_id: 'admin', details: 'Successful administrative login from local workstation WS-01', ip_address: '127.0.0.1', created_at: '2026-10-17T07:00:00Z' },
-    { id: 2, user_id: 1, username: 'admin', user_full_name: 'Dr. Kamal Ashour', action: 'SAMPLE_STATUS_UPDATE', entity_type: 'SAMPLE', entity_id: 'SMP-20261017-0001', details: 'Sample status updated from REGISTERED to COMPLETED', ip_address: '127.0.0.1', created_at: '2026-10-17T08:15:00Z' },
-    { id: 3, user_id: 1, username: 'admin', user_full_name: 'Dr. Kamal Ashour', action: 'CRITICAL_VALUE_FLAGGED', entity_type: 'RESULT', entity_id: 'SMP-20261017-0011', details: 'Serum Potassium 6.8 mmol/L flagged as CRITICAL HIGH. Urgent notification sent to ICU.', ip_address: '127.0.0.1', created_at: '2026-10-17T10:25:00Z' },
-    { id: 4, user_id: 1, username: 'admin', user_full_name: 'Dr. Kamal Ashour', action: 'CLINICAL_VERIFICATION', entity_type: 'ORDER', entity_id: 'ORD-20261017-0001', details: 'Clinical report verified and digitally signed under ISO 15189 rules.', ip_address: '127.0.0.1', created_at: '2026-10-17T09:00:00Z' },
+    { id: 1, user_id: 1, username: 'admin', user_full_name: 'Demo Administrator', action: 'USER_LOGIN', entity_type: 'AUTHENTICATION', entity_id: 'admin', details: 'Successful administrative login from local workstation WS-01', ip_address: '127.0.0.1', created_at: '2026-10-17T07:00:00Z' },
+    { id: 2, user_id: 1, username: 'admin', user_full_name: 'Demo Administrator', action: 'SAMPLE_STATUS_UPDATE', entity_type: 'SAMPLE', entity_id: 'SMP-20261017-0001', details: 'Sample status updated from REGISTERED to COMPLETED', ip_address: '127.0.0.1', created_at: '2026-10-17T08:15:00Z' },
+    { id: 3, user_id: 1, username: 'admin', user_full_name: 'Demo Administrator', action: 'CRITICAL_VALUE_FLAGGED', entity_type: 'RESULT', entity_id: 'SMP-20261017-0011', details: 'Serum Potassium 6.8 mmol/L flagged as CRITICAL HIGH. Urgent notification sent to ICU.', ip_address: '127.0.0.1', created_at: '2026-10-17T10:25:00Z' },
+    { id: 4, user_id: 1, username: 'admin', user_full_name: 'Demo Administrator', action: 'CLINICAL_VERIFICATION', entity_type: 'ORDER', entity_id: 'ORD-20261017-0001', details: 'Clinical report verified and digitally signed under ISO 15189 rules.', ip_address: '127.0.0.1', created_at: '2026-10-17T09:00:00Z' },
   ],
 });
 
@@ -1097,10 +1097,10 @@ export const handleDemoRequest = async (config: InternalAxiosRequestConfig): Pro
       plan: 'lifetime',
       hwid: 'DEMO-HWID-VERCEL-2026',
       developer: {
-        name: 'Kamal Ashour',
+        name: 'ISIS Lab maintainers',
         company: 'ISIS Lab maintainers',
-        phone: '[removed]',
-        whatsapp: '[removed]',
+        phone: '+200000000000',
+        whatsapp: '+200000000000',
         website: 'https://github.com/KamalAsh0ur/isislab',
       },
     });
@@ -1127,13 +1127,13 @@ export const handleDemoRequest = async (config: InternalAxiosRequestConfig): Pro
   // --- 2. Authentication ---
   if (url.includes('/auth/login') && method === 'post') {
     return res({
-      token: 'demo-signed-jwt-token-isislab-v1.1.0-ISIS Lab maintainers',
+      token: 'demo-signed-jwt-token-isislab-v1.1.0-isislab-insights',
       expiresIn: 86400,
       user: {
         id: 1,
         username: 'admin',
         role: 'Administrator',
-        full_name: 'Dr. Kamal Ashour',
+        full_name: 'Demo Administrator',
         clinical_title: 'Consultant Clinical Pathologist',
         can_sign_clinical_reports: true,
         must_change_password: false,
@@ -1148,7 +1148,7 @@ export const handleDemoRequest = async (config: InternalAxiosRequestConfig): Pro
         id: 1,
         username: 'admin',
         role: 'Administrator',
-        full_name: 'Dr. Kamal Ashour',
+        full_name: 'Demo Administrator',
         clinical_title: 'Consultant Clinical Pathologist',
         can_sign_clinical_reports: true,
         active: true,
@@ -1482,7 +1482,7 @@ export const handleDemoRequest = async (config: InternalAxiosRequestConfig): Pro
       latest_version: {
         version_number: 1,
         author_id: 1,
-        author_name: 'Dr. Kamal Ashour',
+        author_name: 'Demo Administrator',
         clinical_title: 'Consultant Clinical Pathologist',
         summary_text_en: 'Clinical analysis verified under ISO 15189 rules. Normal biological parameters observed.',
         summary_text_ar: 'تم فحص وتدقيق النتائج المخبرية وفق المعايير الطبية المعتمدة.',
