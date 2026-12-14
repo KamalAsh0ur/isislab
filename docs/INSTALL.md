@@ -1,4 +1,4 @@
-# OpenSylab v1.1.0 - Installation and Deployment
+# Isislab - Installation and Deployment
 
 ## Overview
 
@@ -27,7 +27,7 @@ OpenSylab can be installed in several ways:
 
 ## 🐳 Installation with Docker (Recommended)
 
-Docker is the **recommended installation method** for OpenSylab v1.1.0. It offers:
+Docker is one supported installation method for Isislab. It offers:
 
 - ✅ No manual dependency installation
 - ✅ Consistent environment across all operating systems
@@ -63,8 +63,8 @@ sudo apt install docker-compose-plugin
 
 ```bash
 # Clone the repository
-git clone https://github.com/AurevionSec/openSylab.git
-cd openSylab
+git clone https://github.com/KamalAsh0ur/isislab.git
+cd isislab
 
 # Start the Docker containers
 docker compose up -d
@@ -73,10 +73,11 @@ docker compose up -d
 docker compose ps
 ```
 
-**That's it!** OpenSylab is now running (Docker maps to the host ports 9090/9080):
-- **Frontend**: http://localhost:9090
-- **Backend API**: http://localhost:9080
-- **Default Login**: admin / admin ⚠️ **MUST be changed!**
+The Compose file maps the frontend to host port 80 and the backend API to
+host port 8080:
+- **Frontend**: http://localhost
+- **Backend API**: http://localhost:8080
+- **Administrator credentials:** Configure unique credentials before deployment; never rely on defaults.
 
 ### Docker Compose Configuration
 
@@ -308,7 +309,7 @@ npm run dev
 **Access:**
 - Frontend: http://localhost:5173
 - API: http://localhost:8080/api/v1
-- Default Login: admin / admin
+- **Administrator credentials:** Configure unique credentials before deployment; never rely on defaults.
 
 ### Development with HTTPS/TLS
 
@@ -385,14 +386,7 @@ ctest --output-on-failure
 ./bin/opensylab_tests
 ```
 
-**Expected result:**
-```
-✓ Passed: 235
-✗ Failed: 0
-Total:   235
-```
-
-### Frontend Tests (v0.8.0+)
+### Frontend Tests
 
 ```bash
 cd frontend
@@ -410,7 +404,7 @@ npm run test:coverage
 
 ### Checklist Before Production Deployment
 
-- [ ] **Change default credentials** (admin/admin)
+- **Administrator credentials:** Configure unique credentials before deployment; never rely on defaults.
 - [ ] **Externalize JWT secret** (not hardcoded!)
 - [ ] **Enable HTTPS/TLS** (no HTTP in production)
 - [ ] **Configure the firewall** (only port 443 public)
@@ -419,7 +413,7 @@ npm run test:coverage
 - [ ] **Perform security hardening**
 - [ ] **Plan updates** (security patches)
 
-✅ **Password Security**: OpenSylab v0.7.0+ uses PBKDF2-HMAC-SHA256 (210,000 iterations) — production-ready.
+Password hashing is implemented in the backend. Review the current source and deployment security requirements before using the system with real patient data.
 
 ### Systemd Service (Linux)
 
@@ -565,7 +559,7 @@ curl http://localhost:8080/api/v1/stats
 ```
 
 **"Invalid credentials":**
-- Default: admin / admin
+- **Administrator credentials:** Configure unique credentials before deployment; never rely on defaults.
 - Check the database: `sqlite3 opensylab.db "SELECT username, password_hash FROM users;"`
 - Check the database contents: `sqlite3 opensylab.db "SELECT * FROM users;"`
 
@@ -588,7 +582,7 @@ If you run into problems:
 2. **Read the documentation** (README, INSTALL, troubleshooting guides)
 3. **Search the GitHub Issues**: https://github.com/AurevionSec/openSylab/issues
 4. **Create a new issue** with:
-   - OpenSylab version
+   - Isislab version
    - Operating system + version
    - Installation method (Docker/Native)
    - Error message (complete)

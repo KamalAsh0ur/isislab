@@ -1,17 +1,14 @@
-# ISIS Lab — Master Coding Agent Instruction & Policy (Commercial Rebrand)
+# Isislab — Coding Agent Guidelines
 
 **Document Role:** System Prompt Specification for AI & Human Software Engineers  
 **Target System:** ISIS Lab Clinical LIMS Desktop  
-**Owner:** ISIS Lab maintainers ([github.com/KamalAsh0ur/isislab](https://github.com/KamalAsh0ur/isislab))  
-**Copyright:** Copyright © 2026 ISIS Lab maintainers. All rights reserved in ISIS Lab-owned original materials and modifications, subject to applicable third-party licenses.
 
 ---
 
 ## 1. Core Operating Directive
 
-You are pair-programming on **ISIS Lab**, an enterprise-grade, ISO 15189:2022 compliant Clinical Laboratory Information Management System (LIMS) owned and published by **ISIS Lab maintainers**.
 
-You must enforce the **Commercial Rebrand & Licensing Pack** across every code modification, test case, script, and documentation update.
+Follow the current Isislab project identity and the repository's MIT License in code, tests, scripts, and documentation.
 
 ---
 
@@ -21,18 +18,14 @@ You must enforce the **Commercial Rebrand & Licensing Pack** across every code m
 - Replace all legacy product names ("OpenSylab", "opensylab") in all customer-facing surfaces:
   - User interface components, modals, headers, footers, tooltips, document titles (`useDocumentTitle.ts`).
   - Windows installer title, dialogs, desktop shortcuts, Start menu items, and uninstaller notices.
-  - Windows executable metadata (`CompanyName`: "ISIS Lab maintainers", `ProductName`: "ISIS Lab", `FileDescription`: "ISIS Lab Clinical LIMS Engine", `LegalCopyright`: "Copyright © 2026 ISIS Lab maintainers...").
   - Printable diagnostic lab reports, thermal barcode label templates, and patient notifications.
   - REST API root greeting (`/`), `/api/v1/health`, OpenAPI documentation, and HTTP response headers.
 
-### Rule 2: ISIS Lab maintainers Legal Ownership Notice
-- ISIS Lab maintainers owns all original materials, architectures, and enhancements it creates.
 - Standard mandatory copyright declaration:
-  `Copyright © 2026 ISIS Lab maintainers. All rights reserved in ISIS Lab-owned original materials and modifications, subject to applicable third-party licenses.`
 - Must appear on startup, login screens, system settings, executable metadata, documentation headers, and the installer.
 
-### Rule 3: Proprietary Commercial Core with Third-Party License Preservation
-- The product is distributed under a commercial proprietary EULA ([`docs/COMMERCIAL_EULA_EN.md`](file:///D:/isislab/docs/COMMERCIAL_EULA_EN.md) / [`docs/COMMERCIAL_EULA_AR.md`](file:///D:/isislab/docs/COMMERCIAL_EULA_AR.md)).
+### Rule 3: Open-Source License Compliance with Third-Party License Preservation
+- The project is distributed under the MIT License in [`LICENSE`](../LICENSE); retired commercial EULA documents are not applicable.
 - **Mandatory Attribution:** The upstream OpenSylab MIT license notice and all third-party licenses (SQLite, OpenSSL, jwt-cpp, nlohmann/json, spdlog) must remain strictly preserved in [`THIRD_PARTY_LICENSES.md`](file:///D:/isislab/THIRD_PARTY_LICENSES.md) and distributed with the binary release.
 
 ### Rule 4: Absolute Zero Data Loss Guarantee

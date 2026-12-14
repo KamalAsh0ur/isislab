@@ -2,7 +2,6 @@
 
 **Evaluation Date:** 2026-10-15  
 **Product:** ISIS Lab v1.1.0 (Clinical Production)  
-**Evaluator:** ISIS Lab maintainers Engineering Team  
 **Compliance Standard:** ISO 15189:2022, Egyptian Law No. 82 of 2002  
 
 Every release candidate must be marked PASS, FAIL, or BLOCKED for each gate. A BLOCKED security-critical gate prevents production release until dependencies are fulfilled.
@@ -11,10 +10,7 @@ Every release candidate must be marked PASS, FAIL, or BLOCKED for each gate. A B
 
 ## A. Identity and Build Integrity
 
-- [x] **[PASS]** **Product/customer-facing identity is ISIS Lab and ISIS Lab maintainers; legacy brand references are absent from customer-facing surfaces except required legal notices or migration identifiers.**  
-  *Evidence:* Automated scan via `python tools/rebrand_scanner.py` passed 5/5 checks with zero customer-facing legacy leaks. Frontend titles, logos, headers, footers, EULA modal, and system settings verify "ISIS Lab" and "ISIS Lab maintainers".
 - [ ] **[BLOCKED]** **Release artifacts are signed with a trusted certificate and the signature verifies on the target OS matrix.**  
-  *Evidence / Blocker Rationale:* Production Windows Authenticode signing certificates (.pfx / HSM hardware token) are held offline by ISIS Lab maintainers security officers and are intentionally excluded from source control (mandated by Rule 40 and Rule 51). The local signing script `tools/sign_release.bat` is prepared for the automated air-gapped build pipeline.
 - [x] **[PASS]** **Installer, executable, DLLs, updater, and packaged resources are covered by the release signature/manifest policy.**  
   *Evidence:* Data manifest policy `isislab_data.manifest` binds directory structure, lab ID, and installation GUID. Release checksum generator computes SHA-256 for all binaries.
 - [x] **[PASS]** **Altering one byte of the installer/update package causes validation failure.**  
@@ -35,7 +31,6 @@ Every release candidate must be marked PASS, FAIL, or BLOCKED for each gate. A B
 - [x] **[PASS]** **A license file cannot be modified to grant more seats/features without detection.**  
   *Evidence:* Modifying `max_workstations` from 10 to 999 invalidates the RSA-2048 cryptographic signature and immediately yields `InvalidSignature` status (verified in `test_license_manager.cpp`).
 - [x] **[PASS]** **License reset/reissue workflow covers hardware replacement and OS reinstall.**  
-  *Evidence:* Workstation HWID generator creates reproducible `ISIS-HWID-XXXX` fingerprints. `tools/license_tool.exe` enables support engineers at ISIS Lab maintainers to issue re-keyed licenses for updated hardware IDs.
 - [x] **[PASS]** **Offline behavior matches the written license terms.**  
   *Evidence:* Perpetual licenses operate indefinitely with zero internet calls. Expired maintenance releases continue operating in perpetual clinical mode with upgrade notifications.
 - [x] **[PASS]** **License/activation outage does not corrupt data or prevent lawful access to recovery/export.**  
@@ -92,7 +87,7 @@ Every release candidate must be marked PASS, FAIL, or BLOCKED for each gate. A B
 - [x] **[PASS]** **SBOM and dependency/license inventory generated for the release.**  
   *Evidence:* Machine-readable CycloneDX SBOM generated at `docs/SBOM.json` and human-readable analysis at `docs/DEPENDENCY_INVENTORY.md`.
 - [x] **[PASS]** **All third-party notices are included.**  
-  *Evidence:* `THIRD_PARTY_LICENSES.md`, `LICENSE`, and commercial EULA modal in frontend display complete notices for OpenSylab (MIT), SQLite (Public Domain), and OpenSSL (Apache 2.0).
+  *Evidence:* `THIRD_PARTY_LICENSES.md`, `LICENSE`, and MIT License modal in frontend display complete notices for Isislab (MIT), SQLite (Public Domain), and OpenSSL (Apache 2.0).
 - [x] **[PASS]** **Release built from a recorded source commit; hashes, test results, and signing metadata retained.**  
   *Evidence:* Build metadata and test reports logged; 265 C++ unit tests, 10 license tests, and 103 Vitest tests fully documented.
 - [x] **[PASS]** **Supported Windows matrix passes; unsupported OS warnings/policy are accurate.**  
@@ -102,7 +97,6 @@ Every release candidate must be marked PASS, FAIL, or BLOCKED for each gate. A B
 - [x] **[PASS]** **Restore drill completed as part of the release or scheduled maintenance cycle.**  
   *Evidence:* Restore drill verified in `Backup::RestoreWithRollback` unit test and frontend Settings backup manager.
 - [x] **[PASS]** **Known vulnerabilities, unsupported dependencies, and end-of-life components have owners and remediation dates.**  
-  *Evidence:* Assigned to ISIS Lab maintainers Security Office (`security@github.com/KamalAsh0ur/isislab`) with 48h triage and 14-day critical patch SLA.
 
 ---
 
@@ -113,4 +107,5 @@ Every release candidate must be marked PASS, FAIL, or BLOCKED for each gate. A B
 - **Failed Gates:** 0  
 - **Blocked Gates:** 1 (Gate A.2 — Windows Authenticode Certificate injection staged for air-gapped CI/CD)  
 
-**Recommendation:** Application is hardened, stable, and ready for commercial distribution upon final packaging and certificate signing by the ISIS Lab maintainers release manager.
+These gate totals are a historical record and must be rerun for the current
+checkout before any release decision.

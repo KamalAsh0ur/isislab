@@ -6,7 +6,7 @@ You are modifying the actual ISIS Lab Desktop repository. Your task is to implem
 1. Inspect the full repository and identify the real application architecture, installer/updater, database engine, API/listeners, activation flow, update flow, dependency files, CI, tests, and all release scripts.
 2. Produce a baseline inventory: file tree, current license/attribution notices, dependencies and licenses, data paths, secrets/configuration paths, supported Windows versions, and existing tests.
 3. Do not assume paths, filenames, framework versions, build commands, or current protection features. Report actual evidence.
-4. Preserve upstream copyright/license notices and build a component attribution map before applying a commercial EULA.
+4. Preserve upstream copyright/license notices and build a component attribution map before applying a MIT License.
 5. Do not modify or overwrite patient database data during testing. Use disposable test fixtures and cloned databases.
 
 ## Mandatory implementation work

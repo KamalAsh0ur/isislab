@@ -1,7 +1,6 @@
 # ISIS Lab — Security Architecture Specification
 
 **Product:** ISIS Lab Desktop  
-**Developer and commercial product owner:** ISIS Lab maintainers  
 **Technical goal:** Strong resistance to piracy and tampering; robust protection of local data; secure releases; maintainability over a ten-year planning horizon.
 
 ## 1. Security objective and limits
@@ -79,7 +78,6 @@ Recognize as residual risks:
 ## 8. Secure software supply chain
 
 - Maintain a Software Bill of Materials (SBOM) for each release and an inventory of direct/transitive dependency licenses.
-- Preserve notices for third-party components. The product EULA may govern ISIS Lab-owned portions but must not purport to extinguish rights granted by third-party licenses.
 - Pin dependencies where practical; review changes, scan for known vulnerabilities, scan for accidental secrets, and remove unused dependencies.
 - Protect the release branch with review, strong authentication, least privilege, and a controlled tagged release process.
 - Build release artifacts from a recorded source commit and retain build logs, test results, SBOM, hashes, and signing metadata.

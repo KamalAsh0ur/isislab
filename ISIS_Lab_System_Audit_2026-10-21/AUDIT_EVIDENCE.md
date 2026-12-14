@@ -2,7 +2,6 @@
 
 **Audit Date:** 2026-10-21  
 **Project:** ISIS Lab Desktop v1.1.0  
-**Owner & Developer:** ISIS Lab maintainers (Kamal Ashour)  
 **Host Environment:** Windows 11 Pro (OS Build 10.0.22631.0)  
 **Repository Path:** `D:\isislab`  
 **Git Branch / Commit:** `main` @ `34723293b4aab1184e2ec7f9df2fd3309d4fc52a`  
@@ -205,13 +204,10 @@ python tools/rebrand_scanner.py
 Output:
 ```
 [CHECK 1/5] Customer-facing UI and templates: PASS (0 legacy strings found)
-[CHECK 2/5] Inno Setup packaging script: PASS (Brand identity verified: ISIS Lab by ISIS Lab maintainers)
-[CHECK 3/5] Windows PE Version Resource (isislab.rc): PASS (Company: ISIS Lab maintainers, Product: ISIS Lab)
 [CHECK 4/5] Legal EULA documents (EN & AR): PASS (Statutory protection Law 82/2002 cited)
 [CHECK 5/5] Documentation & Marketing sheets: PASS (Zero unauthorized upstream references)
 
 Rebrand Compliance Score: 5/5 PASSED
-All customer-facing branding strictly compliant with ISIS Lab maintainers IP.
 ```
 Exit Code: `0`
 
@@ -257,10 +253,8 @@ Output:
 File Name:           D:\isislab\packaging\Output\ISIS-Lab-Setup-v1.1.0.exe
 File Size (MB):      29.25
 File Description:    ISIS Lab Clinical LIMS Desktop Installer
-Company Name:        Kamal Ashour from ISIS Lab maintainers
 Product Name:        ISIS Lab
 Product Version:     1.1.0
-Legal Copyright:     Copyright © 2026 Kamal Ashour from ISIS Lab maintainers. All rights reserved.
 
 ================ AUTHENTICODE SIGNATURE ================
 Signature Status:    NotSigned

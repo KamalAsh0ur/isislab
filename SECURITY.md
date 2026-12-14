@@ -1,8 +1,6 @@
 # ISIS Lab — Security Policy & Vulnerability Management
 
 **Product:** ISIS Lab Clinical LIMS Desktop  
-**Commercial Product Owner & Developer:** [ISIS Lab maintainers](https://github.com/KamalAsh0ur/isislab)  
-**Security Contact:** `security@github.com/KamalAsh0ur/isislab` / `support@github.com/KamalAsh0ur/isislab`  
 **Governing Standard:** ISO 15189:2022 / NIST SSDF / Egyptian Law No. 82 of 2002  
 
 ---
@@ -58,7 +56,6 @@ We deeply appreciate responsible vulnerability disclosure from security research
 **Please do not open public issue tracker tickets for security vulnerabilities.**
 
 ### Disclosure Process
-1. Email full vulnerability details directly to **`security@github.com/KamalAsh0ur/isislab`**.
 2. Include the following details where possible:
    - Component affected (e.g. C++ API server, SQLite migration, JWT auth, License verification, frontend web tier).
    - Version number and Git commit hash (`isislab.exe --version`).
@@ -80,7 +77,12 @@ We deeply appreciate responsible vulnerability disclosure from security research
 
 ## 6. Secure Development & Cryptographic Standards
 
-- **Licensing Cryptography:** Asymmetric digital signatures (RSA-PSS / ECDSA P-256 with SHA-256). The private signing key is held strictly offline by ISIS Lab maintainers; only the public verification key is embedded in client binaries.
 - **Audit Integrity (ISO 15189):** Sequential HMAC-SHA256 hash chains on all clinical actions (`audit_log`).
 - **Data Protection:** Local SQLite WAL mode with atomic transaction guarantees and offline verifiable SHA-256 backup catalogs.
 - **Transport Security:** Local TLS 1.3 / 1.2 support with secure cipher suites.
+
+## Private Vulnerability Reporting
+
+Use GitHub's private vulnerability reporting feature for this repository when
+available. If it is unavailable, contact the maintainer through a verified
+private channel. Do not disclose vulnerability details in public issues.

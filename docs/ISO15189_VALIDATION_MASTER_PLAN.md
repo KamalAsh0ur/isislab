@@ -6,7 +6,6 @@
 **System:** ISIS Lab Clinical Laboratory Information Management System (LIMS) v1.1.0  
 **Governing Standard:** ISO 15189:2022 §5.6 (Information Management) & §7.4 (Information Systems)  
 **Methodology:** GAMP 5 (Good Automated Manufacturing Practice) Category 4 (Configurable Software)  
-**Developer & Owner:** [ISIS Lab maintainers](https://github.com/KamalAsh0ur/isislab) — Kamal Ashour ([removed])  
 
 ---
 
@@ -67,7 +66,6 @@ Layer 0: Core Entities (Patient, Sample, Order, TestResult, AuditEntry, QualityC
 |---|---|---|
 | **Laboratory Director (Medical Pathologist)** | Approves VMP, authorizes clinical reference intervals, signs final Validation Report. | Final Release Authority |
 | **Quality Assurance Manager** | Audits IQ/OQ/PQ protocols, verifies CAPA traceability, confirms ISO 15189 compliance. | Quality Gatekeeper |
-| **Lead Software Engineer (ISIS Lab maintainers)** | Executes automated OQ scripts, verifies Authenticode signatures, documents technical anomalies. | Technical Validator |
 | **Supervising Medical Technologist** | Conducts PQ day-in-the-life testing, validates analyzer packet ingestion and print accuracy. | Operational Validator |
 
 ---

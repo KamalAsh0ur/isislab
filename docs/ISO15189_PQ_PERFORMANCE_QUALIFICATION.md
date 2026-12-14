@@ -6,7 +6,6 @@
 **Software Target:** ISIS Lab Clinical LIMS v1.1.0  
 **Governing Standard:** ISO 15189:2022 §5.6, §7.2, §7.3, §7.4 & GAMP 5 Category 4  
 **Target Environment:** Local Standalone Workstation / LAN Clinical Production Environment  
-**Developer & Owner:** [ISIS Lab maintainers](https://github.com/KamalAsh0ur/isislab) — Kamal Ashour ([removed])  
 
 ---
 
@@ -150,7 +149,6 @@ Having reviewed the Installation Qualification (IQ), Operational Qualification (
 │                                                                        │
 │ System: ISIS Lab Clinical LIMS v1.1.0                                  │
 │ Environment: Windows MinGW64 C++17 Desktop / LAN (100% Offline)        │
-│ Owner / Developer: ISIS Lab maintainers (github.com/KamalAsh0ur/isislab)         │
 │ Validation Date: 2026-10-17                                            │
 │ Final Status: APPROVED FOR ROUTINE CLINICAL USE                        │
 └────────────────────────────────────────────────────────────────────────┘
@@ -158,6 +156,5 @@ Having reviewed the Installation Qualification (IQ), Operational Qualification (
 
 | Role | Officer Name | Signature | Date |
 |---|---|---|:---:|
-| **Lead Validation Engineer** | Kamal Ashour (ISIS Lab maintainers) | `[DIGITALLY SIGNED]` | 2026-10-17 |
 | **Laboratory Quality Manager** | Quality Assurance Officer | `[SIGNED]` | 2026-10-17 |
 | **Medical Laboratory Director** | Consultant Clinical Pathologist | `[APPROVED]` | 2026-10-17 |

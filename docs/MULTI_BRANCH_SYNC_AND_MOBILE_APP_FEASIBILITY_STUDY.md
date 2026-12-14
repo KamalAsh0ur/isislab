@@ -243,6 +243,4 @@ CREATE INDEX IF NOT EXISTS idx_sync_journal_pending ON sync_journal(synced_to_hu
 > الجمع بين **المتانة الطبية المستقلة (100% Offline Resilience)** وسهولة **متابعة الفروع والموبايل بدون أي اشتراكات سحابية إجبارية ($0/Month)** سيجعل النظام الخيار رقم #1 في السوق المصري والعربي للمعامل الفردية وسلاسل الفروع الصغيرة والمتوسطة التي تبحث عن القوة السريرية والوفر المالي.
 
 **المطور والمسؤول المعماري:**
-**م. كمال عاشور — ISIS Lab maintainers**
 *هاتف / واتساب:* **[removed]**
-*الموقع:* [github.com/KamalAsh0ur/isislab](https://github.com/KamalAsh0ur/isislab)

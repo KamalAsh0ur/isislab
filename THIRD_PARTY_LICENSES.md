@@ -1,12 +1,9 @@
 # ISIS Lab — Third-Party Notices and Open-Source Attributions
 
 **Product:** ISIS Lab Clinical LIMS Desktop  
-**Publisher:** ISIS Lab maintainers ([github.com/KamalAsh0ur/isislab](https://github.com/KamalAsh0ur/isislab))  
-**Commercial Rights Notice:** Copyright © 2026 ISIS Lab maintainers. All rights reserved in ISIS Lab-owned original materials and modifications, subject to applicable third-party licenses.
 
 ---
 
-ISIS Lab incorporates open-source and third-party software components under various permissive licenses. In accordance with the license conditions, the applicable notices and license texts are reproduced below. The commercial license granted by ISIS Lab maintainers applies solely to ISIS Lab's proprietary creations, extensions, architectures, and modifications, and does not restrict your rights under the corresponding third-party licenses.
 
 ---
 

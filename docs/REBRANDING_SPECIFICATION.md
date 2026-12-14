@@ -2,14 +2,11 @@
 
 **Document Version:** 1.0.0  
 **Effective Date:** 2026-10-15  
-**Owner & Publisher:** ISIS Lab maintainers ([github.com/KamalAsh0ur/isislab](https://github.com/KamalAsh0ur/isislab))  
-**Copyright:** Copyright © 2026 ISIS Lab maintainers. All rights reserved in ISIS Lab-owned original materials and modifications, subject to applicable third-party licenses.
 
 ---
 
 ## 1. Executive Summary & Purpose
 
-This specification defines the commercial brand identity, software architecture, and standards for **ISIS Lab**, developed and published by **ISIS Lab maintainers**.
 
 Under Egyptian Law No. 82 of 2002 on the Protection of Intellectual Property Rights (Book Three: Copyright and Neighboring Rights) and international copyright treaties (Berne Convention, TRIPS), computer software and clinical databases are recognized as protected works. This document establishes strict rules for:
 1. Unified brand presentation across all visual and communicative interfaces.
@@ -26,7 +23,6 @@ The product must be identified as **ISIS Lab** (or **ISISlab Desktop**) everywhe
 | Surface | Legacy String / Identifier | Required Commercial Replacement | Scope & Policy |
 |---|---|---|---|
 | **Product Name** | OpenSylab / opensylab | **ISIS Lab** (or **ISISlab Desktop**) | All customer-facing titles, dialogs, screens, and menus. |
-| **System Owner / Vendor** | (Generic / Upstream Community) | **ISIS Lab maintainers** ([github.com/KamalAsh0ur/isislab](https://github.com/KamalAsh0ur/isislab)) | Mandatory company accreditation on login, sidebar, settings, reports, and installer. |
 | **Windows Installer** | OpenSylab-Setup / opensylab.iss | **ISIS-Lab-Setup-v1.1.0.exe** (`packaging/opensylab.iss`) | Installer title, publisher info, wizard headers, EULA presentation. |
 | **Windows Executable** | OpenSylab.exe | **isislab.exe** (with `OpenSylab.exe` symlink/binary alias for backwards compatibility) | Executable metadata, file description, copyright, product name. |
 | **Start Menu & Shortcuts** | OpenSylab / Start OpenSylab | **ISIS Lab** / **Stop ISIS Lab** | Windows Start Menu and Desktop shortcuts. |
@@ -35,7 +31,6 @@ The product must be identified as **ISIS Lab** (or **ISISlab Desktop**) everywhe
 | **Diagnostic PDF Reports** | OpenSylab Laboratory Report | **ISIS Lab Advanced Clinical Laboratory** (or blank for pre-printed letterhead) | ISO 15189:2022 compliant reports. |
 | **Thermal Barcode Labels** | OpenSylab Barcode | **ISIS Lab Barcode Engine** | Hardware thermal rolls (ZPL II / browser print). |
 | **WhatsApp Messages** | OpenSylab LIMS Notification | **معامل إيزيس للتحاليل الطبية (ISIS Lab)** | Automated E.164 patient notifications. |
-| **REST API Greeting** | `{"name":"OpenSylab"}` | `{"name":"ISIS Lab Diagnostic LIMS Engine","vendor":"ISIS Lab maintainers"}` | Root API endpoint (`GET /`). |
 | **System Settings** | OpenSylab System Info | **ISIS Lab System Settings & Data Architecture** | Settings page corporate branding and disk gauges. |
 
 ---
@@ -79,8 +74,7 @@ Rebranding must **NEVER** silently overwrite, relocate, or delete customer data:
 
 A release build is **BLOCKED** from deployment if any of the following occur:
 - [ ] Any user-facing screen, modal, button, report, or window displays "OpenSylab".
-- [ ] Windows file properties of `isislab.exe` do not display ISIS Lab maintainers copyright and ISIS Lab product metadata.
-- [ ] Windows installer fails to present the Commercial EULA during setup.
+- [ ] Windows installer fails to present the MIT License during setup.
 - [ ] Upstream MIT attribution is missing from the distribution package.
 - [ ] An upgrade or reinstall over existing laboratory data modifies or truncates active patient records.
 - [ ] `tools/rebrand_scanner.py` returns any exit code other than 0.

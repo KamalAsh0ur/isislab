@@ -1,6 +1,6 @@
-# Contributing to OpenSylab
+# Contributing to Isislab
 
-Thank you for your interest in contributing. OpenSylab is a medical LIMS —
+Thank you for your interest in contributing. Isislab is a medical LIMS —
 correctness, security, and ISO 15189 audit-trail integrity take precedence over
 speed. Please read this guide before opening a pull request.
 
@@ -38,8 +38,8 @@ ctest --test-dir build --output-on-failure
 Tests require these environment variables (also set in CI):
 
 ```bash
-export OPENSYLAB_JWT_SECRET=ci-test-jwt-secret-key-at-least-32-characters-long
-export OPENSYLAB_AUDIT_HMAC_KEY=ci-test-audit-hmac-key-at-least-32-characters-long
+export OPENSYLAB_JWT_SECRET="$(openssl rand -hex 32)"
+export OPENSYLAB_AUDIT_HMAC_KEY="$(openssl rand -hex 32)"
 ```
 
 **Frontend (React 19 + TypeScript strict, Vite):**

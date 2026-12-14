@@ -2,7 +2,6 @@
 
 **Audit Date:** 2026-10-21 (Revised with Commercial Code Signing & Reproducible Build Mandates)  
 **Project:** ISIS Lab Desktop v1.1.0  
-**Owner & Developer:** ISIS Lab maintainers (Kamal Ashour)  
 **Status:** Read-only audit deliverable  
 
 ---
@@ -31,7 +30,6 @@
   3. **Timestamping:** Update `tools/sign_installer.ps1` to use an RFC 3161 compliant timestamp server (e.g., `http://timestamp.digicert.com` or `http://timestamp.sectigo.com`) so signatures remain valid indefinitely after certificate expiration.
   4. **Multi-Binary Signing:** Sign both internal native executables (`build/bin/isislab.exe`, `build/bin/OpenSylab.exe`) and the final installer package (`packaging/Output/ISIS-Lab-Setup-v1.1.0.exe`).
   5. **SmartScreen Reputation Management:** Document that SmartScreen warnings may still appear on freshly released software until sufficient download reputation accumulates, even with a valid public certificate.
-- **Dependencies:** Organization validation (ISIS Lab maintainers) with Certificate Authority.
 - **Files Affected:**
   - `tools/sign_installer.ps1`
   - `packaging/isislab.iss`

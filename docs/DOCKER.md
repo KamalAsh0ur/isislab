@@ -22,7 +22,7 @@
 
 ## Overview
 
-OpenSylab v1.0+ provides full Docker support for easy deployment and scalability. The Docker setup includes:
+Isislab v1.1.0 includes Dockerfiles and a Docker Compose configuration. The setup includes:
 
 - **Backend Container**: C++17 REST API server with SQLite
 - **Frontend Container**: React SPA served by nginx
@@ -563,9 +563,11 @@ curl http://localhost/
 
 ## Advanced Topics
 
-### PostgreSQL Integration (Future)
+### PostgreSQL Integration (Not Currently Supported)
 
-For PostgreSQL support (planned for v0.9+):
+The application startup currently rejects the PostgreSQL backend because audit
+HMAC support is not implemented for that backend. The following configuration
+is a future-oriented example only and is not a supported deployment setup:
 
 ```yaml
 services:
@@ -600,5 +602,5 @@ See `docs/KUBERNETES.md` (planned for v1.0+).
 ---
 
 **Last Updated:** 2026-07-06
-**OpenSylab Version:** v1.0.0
+**Isislab Version:** v1.1.0
 **Document Version:** 1.2

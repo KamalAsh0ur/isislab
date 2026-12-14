@@ -8,7 +8,6 @@ Define public support commitments by product version and supported Windows editi
 
 ## 2. Operating-system policy
 
-- **Primary target:** currently supported Windows 11 releases selected and tested by ISIS Lab maintainers.
 - **Windows 10:** standard Home/Pro support ended October 14, 2025. Only support specific editions/builds if they are still serviced under a documented Microsoft lifecycle (for example, an eligible LTSC/ESU scenario) and they pass ISIS Lab tests.
 - **Windows 7:** mainstream/extended support has ended; do not promise modern security for production clinical use on this platform. If legacy compatibility is retained, classify it as best-effort, isolated, and outside the normal security guarantee.
 - **Future Windows:** qualify every target through automated and physical-device testing before labeling it supported.

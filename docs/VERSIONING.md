@@ -1,6 +1,6 @@
 # Version Management — Single Source of Truth
 
-OpenSylab uses two canonical sources for the version number, both of which are changed
+Isislab uses two canonical sources for the version number, both of which are changed
 in sync during a release bump. All other files reference these sources
 automatically — no manual adjustments needed.
 
@@ -10,7 +10,7 @@ automatically — no manual adjustments needed.
 
 ```
 CMakeLists.txt                     frontend/package.json
-  project(OpenSylab VERSION 1.1.0)   "version": "1.1.0"
+  project(isislab VERSION 1.1.0)       "version": "1.1.0"
          │                                    │
          ▼ cmake configure_file              ▼ vite define (vite.config.ts)
    include/version.h               import.meta.env.VITE_APP_VERSION
@@ -23,7 +23,7 @@ CMakeLists.txt                     frontend/package.json
 ### C++ — `CMakeLists.txt`
 
 ```cmake
-project(OpenSylab
+project(isislab
     VERSION 1.1.0          # ← change HERE for a new release
     DESCRIPTION "..."
     LANGUAGES CXX
@@ -36,15 +36,15 @@ configure_file(
 )
 ```
 
-During configuration, CMake generates `include/version.h` from the template
-`include/version.h.in`. The header defines:
+During configuration, CMake generates `build/include/version.h` from the
+template `include/version.h.in`. The header defines:
 
 | Macro | Example value |
 |-------|-------------|
 | `OPENSYLAB_VERSION` | `"1.1.0"` |
-| `OPENSYLAB_VERSION_STRING` | `"OpenSylab v1.1.0"` |
-| `OPENSYLAB_VERSION_MAJOR` | `0` |
-| `OPENSYLAB_VERSION_MINOR` | `7` |
+| `OPENSYLAB_VERSION_STRING` | `"ISIS Lab v1.1.0"` |
+| `OPENSYLAB_VERSION_MAJOR` | `1` |
+| `OPENSYLAB_VERSION_MINOR` | `1` |
 | `OPENSYLAB_VERSION_PATCH` | `0` |
 
 Usage in C++:
@@ -52,7 +52,7 @@ Usage in C++:
 ```cpp
 #include "version.h"
 
-std::cout << OPENSYLAB_VERSION_STRING << "\n";  // "OpenSylab v1.1.0"
+std::cout << OPENSYLAB_VERSION_STRING << "\n";  // "ISIS Lab v1.1.0"
 ```
 
 ### Frontend — `package.json`
@@ -91,8 +91,8 @@ Usage in the frontend:
 
 ```bash
 # 1. Update both SSoTs
-#    CMakeLists.txt: VERSION 1.0.0 → 1.1.0
-#    frontend/package.json: "version": "0.8.0"
+#    CMakeLists.txt: project version
+#    frontend/package.json: matching version
 
 # 2. Rebuild C++ (generates version.h)
 cmake -B build -DCMAKE_BUILD_TYPE=Release
@@ -103,7 +103,7 @@ cd frontend && npm run build
 
 # 4. Verify
 ./build/bin/OpenSylab --api --api-port 9080 --db /tmp/test.db &
-grep "0.8.0" frontend/dist/assets/*.js
+grep "1.1.0" frontend/dist/assets/*.js
 ```
 
 ---
@@ -122,7 +122,7 @@ grep "0.8.0" frontend/dist/assets/*.js
 
 ## Semantic Versioning
 
-OpenSylab follows [Semantic Versioning 2.0.0](https://semver.org):
+Isislab follows [Semantic Versioning 2.0.0](https://semver.org):
 
 | Change | Version |
 |----------|---------|

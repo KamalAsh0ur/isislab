@@ -1,6 +1,5 @@
 # ISIS Lab — Supply Chain & Dependency Inventory
 
-**Owner & Developer:** ISIS Lab maintainers ([github.com/KamalAsh0ur/isislab](https://github.com/KamalAsh0ur/isislab))  
 **Product:** ISIS Lab — ISO 15189 Clinical Laboratory Information Management System (LIMS)  
 **Standard Compliance:** ISO 15189:2022, Egyptian Law No. 82 of 2002  
 **Target Architecture:** Offline Standalone Windows Desktop (C++17 Core + SQLite3 + Embedded Frontend)  
@@ -15,7 +14,6 @@ ISIS Lab is engineered with a **zero-trust, zero-cloud offline desktop architect
 This architecture fundamentally reduces supply chain risk:
 1. **Zero Runtime Network Dependencies:** No remote JavaScript, stylesheets, or external API endpoints are invoked during clinical operation.
 2. **Deterministic Static Toolchain:** Backend binaries are compiled statically with MinGW-w64 (GCC 14 / C++17) linking static OpenSSL, static SQLite, and static core libraries.
-3. **Upstream Open-Source Preservation:** All upstream licenses (MIT, Apache 2.0, Public Domain) are strictly preserved, mapped, and attributed. Commercial proprietary claims are restricted to ISIS Lab maintainers original architectures and modifications.
 
 ---
 
@@ -66,9 +64,7 @@ The frontend is packaged as static HTML, CSS, and JS files bundled directly with
 ## 5. Security & Vulnerability Policy (10-Year Horizon)
 
 1. **Vulnerability Disclosure:**  
-   Vulnerabilities are reported to `security@github.com/KamalAsh0ur/isislab`. ISIS Lab maintainers commits to triaging reports within 48 hours and providing hotfix patches within 14 calendar days for critical issues affecting active supported releases.
 2. **Third-Party Patch SLA:**  
-   If an underlying library (e.g., SQLite, OpenSSL) publishes a critical security patch, ISIS Lab maintainers will recompile and release a point-release update (`v1.1.x`) within 21 calendar days.
 3. **No Dynamic Code Evaluation:**  
    No `eval()`, `Function()`, dynamic script injection, or remote script loading is utilized anywhere in the codebase.
 4. **Air-Gap Compatibility:**  

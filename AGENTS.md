@@ -4,7 +4,6 @@
 
 ## 🏛️ ISIS Lab Core Philosophy & Branding
 **ISIS Lab** is a high-reliability, ISO 15189–compliant Laboratory Information Management System (LIMS).
-Owner Company & Developer: **ISIS Lab maintainers** ([github.com/KamalAsh0ur/isislab](https://github.com/KamalAsh0ur/isislab)) — *"Simplifying Labs. Empowering Care."*.
 Every feature, database change, and user interface must embody precision, clinical accountability, audit integrity, and data security.
 
 ---
@@ -156,5 +155,3 @@ Layer 0: src/core/       — Domain Entities (Sample, Order, TestResult, AuditEn
 | Test Registration | `test/CMakeLists.txt` |
 | Product Roadmap & Features | `new features.md`, `TODO.md` |
 | ISIS Lab Branding Assets | `logo.png`, `brand identity sheetboard.png` |
-| ISIS Lab maintainers Brand Assets | `logo.png`, `frontend/public/assets/logo.png` |
-| Developer & Owner Portal | [ISIS Lab maintainers](https://github.com/KamalAsh0ur/isislab) |

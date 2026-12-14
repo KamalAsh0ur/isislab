@@ -1,9 +1,12 @@
 # ISIS Lab — Security Hardening & Implementation Report
 
 **Release Candidate:** v1.1.0 Clinical Production  
-**Developer & Owner:** ISIS Lab maintainers ([github.com/KamalAsh0ur/isislab](https://github.com/KamalAsh0ur/isislab))  
 **Date of Audit & Implementation:** 2026-10-15  
 **Compliance Standards:** ISO 15189:2022 (Medical Laboratories), Egyptian Law No. 82 of 2002  
+
+> Historical report snapshot. Test totals below describe the recorded run at the
+> time of this report and are not current suite totals; run the commands in
+> [TESTING.md](TESTING.md) to verify the current checkout.
 
 ---
 
@@ -13,7 +16,6 @@ This Security Hardening & Implementation Report documents the design, cryptograp
 
 In strict compliance with the **Coding Agent Prompt (`02_CODING_AGENT_PROMPT.md`)** and **Security Architecture (`01_SECURITY_ARCHITECTURE.md`)**, this implementation enforces:
 - **Zero Cloud / CDN Dependencies:** 100% offline standalone operation with no unroutable localhost leaks or remote code evaluation.
-- **Asymmetric Cryptographic Licensing:** RSA-2048 signing with SHA-256 verification via OpenSSL EVP API. Public verification key is compiled into the binary; private signing key remains strictly in ISIS Lab maintainers offline infrastructure.
 - **Mandatory Clinical Continuity (ISO 15189):** License failure, expiration, or tamper detection never locks, truncates, or deletes the patient database or blocks lawful clinical data exports.
 - **Independent Lab Data Architecture (Rule 7):** Separation of application binaries from laboratory data, with safe auto-discovery and startup halt guards preventing silent blank database recreation if an existing manifest is detected without its database.
 - **Realistic Security Posture:** No claims of "100% uncrackable" or "unhackable" software. Transparent documentation of threat models, trust boundaries, and residual risks.
@@ -28,11 +30,9 @@ In strict compliance with the **Coding Agent Prompt (`02_CODING_AGENT_PROMPT.md`
   Licenses are structured JSON documents containing licensee metadata, entitlements, workstation hardware ID binding, perpetual flag, maintenance end date, and an RSA-2048 digital signature.
 - **Verification Flow:**  
   1. The payload JSON is canonicalized by removing `signature_base64`.
-  2. The SHA-256 digest is verified against the embedded ISIS Lab RSA-2048 public key using `EVP_DigestVerifyInit` / `EVP_DigestVerifyFinal`.
   3. Workstation HWID (`ISIS-HWID-XXXX`) is derived from hardware characteristics and validated.
   4. Maintenance end date is checked for updates while preserving perpetual operational rights.
 - **CLI Utility:**  
-  `tools/license_tool.cpp` provides a standalone OpenSSL CLI for ISIS Lab maintainers to generate keypairs and issue verified `.lic` license packages.
 
 ### 2.2 Independent Data Architecture & Safety Discovery Guard
 - **Files:** `include/core/DataDirectoryManager.h`, `src/core/DataDirectoryManager.cpp`, `src/main.cpp`
@@ -69,7 +69,7 @@ In strict compliance with the **Coding Agent Prompt (`02_CODING_AGENT_PROMPT.md`
 - **Features:**  
   - Commercial License Card displaying Workstation HWID with copy button, active licensee, perpetual status, and RSA-2048 cryptographic signature status.
   - Interactive License Activation Modal supporting direct JSON payload entry and `.lic` file browsing.
-  - Statutory Legal Modal displaying the Commercial EULA in Arabic (under Egyptian Law No. 82 of 2002) and English.
+  - Statutory Legal Modal displaying the MIT License in Arabic (under Egyptian Law No. 82 of 2002) and English.
 
 ---
 
@@ -131,7 +131,6 @@ In strict compliance with the **Coding Agent Prompt (`02_CODING_AGENT_PROMPT.md`
 - **Command:** `python tools/rebrand_scanner.py`
 - **Result:** **5/5 Checks Passed (100%)**
   - Zero customer-facing legacy branding leaks
-  - ISIS Lab maintainers copyright verified
   - Egyptian Law No. 82 of 2002 references verified
   - OpenSylab MIT upstream attribution preserved
 

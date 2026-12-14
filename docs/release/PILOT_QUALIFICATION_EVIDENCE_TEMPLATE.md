@@ -3,7 +3,6 @@
 **Version:** 1.1.0  
 **Effective Date:** 2026-10-21  
 **Product:** ISIS Lab Desktop LIMS  
-**Owner & Developer:** ISIS Lab maintainers ([github.com/KamalAsh0ur/isislab](https://github.com/KamalAsh0ur/isislab))  
 **Associated Checklist:** [`PILOT_QUALIFICATION_CHECKLIST.md`](PILOT_QUALIFICATION_CHECKLIST.md)
 
 ---
@@ -133,4 +132,3 @@ The undersigned confirm that the evidence recorded above accurately reflects the
 
 - **Lead Testing Operator:** ____________________________________ &nbsp;&nbsp;&nbsp;&nbsp; **Date:** ____________
 - **Clinical Pathologist / Laboratory Director:** ____________________________________ &nbsp;&nbsp;&nbsp;&nbsp; **Date:** ____________
-- **Release Qualification Authority (ISIS Lab maintainers):** ____________________________________ &nbsp;&nbsp;&nbsp;&nbsp; **Date:** ____________

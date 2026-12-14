@@ -6,7 +6,6 @@
 **Software:** ISIS Lab Clinical LIMS v1.1.0  
 **Governing Standard:** ISO 15189:2022 §5.6 & GAMP 5 Category 4  
 **Auditor / Inspector:** Laboratory Quality Assurance & Lead Clinical Technologist  
-**Developer:** [ISIS Lab maintainers](https://github.com/KamalAsh0ur/isislab) — Kamal Ashour ([removed])  
 
 ---
 
@@ -34,11 +33,8 @@ The Installation Qualification (IQ) establishes documented evidence that the **I
 
 ### 3.1 Digital Certificate Inspection
 ISIS Lab distribution binaries and setup packages are signed with a dedicated SHA-256 Authenticode digital certificate:
-- **Signer Identity (CN):** `Kamal Ashour from ISIS Lab maintainers`
-- **Developer / Publisher:** `ISIS Lab maintainers` ([github.com/KamalAsh0ur/isislab](https://github.com/KamalAsh0ur/isislab))
 - **Contact:** `[removed]`
 - **Hash Algorithm:** `SHA-256`
-- **Certificate Authority:** Local Trusted Laboratory Publisher Certificate (`packaging/ISISLab.cer`)
 
 ### 3.2 Executable Checksums & Integrity
 | File Name | Target Location | Verification Command | Expected Status |

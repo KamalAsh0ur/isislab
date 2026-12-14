@@ -1,15 +1,11 @@
 <div align="center">
 
-# 🏛️ ISIS Lab — Laboratory Information Management System (LIMS)
-### High-Reliability, ISO 15189:2022–Compliant Clinical Laboratory Platform
+# Isislab — Medical Laboratory Management System
 
-[![Build & Test](https://img.shields.io/badge/C%2B%2B17-257%20Tests%20Passing-emerald)](CMakeLists.txt)
-[![Frontend Tests](https://img.shields.io/badge/Vitest-93%20Passing-teal)](frontend/)
-[![Standard](https://img.shields.io/badge/ISO-15189%3A2022%20Compliant-blue)](docs/)
-[![Architecture](https://img.shields.io/badge/Architecture-5--Layer%20Clean-indigo)](AGENTS.md)
-[![TypeScript](https://img.shields.io/badge/TypeScript-Strict%20Mode-blue)](frontend/tsconfig.json)
+[![CI](https://github.com/KamalAsh0ur/isislab/actions/workflows/ci.yml/badge.svg)](https://github.com/KamalAsh0ur/isislab/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-**Owner Company & Developer:** [ISIS Lab maintainers](https://github.com/KamalAsh0ur/isislab) — *"Simplifying Labs. Empowering Care."*
+An information system for medical analysis laboratory workflows. This project is not affiliated with ISISLab at the University of Salerno or any other similarly named project.
 
 </div>
 
@@ -17,9 +13,9 @@
 
 ## 🔬 System Overview
 
-**ISIS Lab** is a high-reliability, ISO 15189:2022–accredited Laboratory Information Management System designed for modern diagnostic laboratories, hospital networks, and pathology centers. It provides end-to-end specimen accessioning, clinical workorder processing, diagnostic results validation, longitudinal patient histories, bilingual patient consent management, lab-to-lab referrals, financial billing, and hardware-compatible thermal barcode printing.
+**Isislab** is a laboratory information management system for medical analysis laboratories. The application includes workflows for specimen accessioning, orders, results, patient histories, consent records, referrals, billing, and barcode printing. It is not a certified medical device or an accreditation claim.
 
-Every write and transition on clinical data is cryptographically anchored in an append-only, HMAC-SHA256 hashed audit chain, guaranteeing clinical accountability, traceability, and patient confidentiality.
+The backend implements an HMAC-SHA256 audit chain for audit records. Operators remain responsible for key management, validation, and protection of patient data.
 
 ---
 
@@ -73,7 +69,7 @@ Every write and transition on clinical data is cryptographically anchored in an 
 └───────────────────────────┬────────────────────────────┘
                             │
 ┌───────────────────────────▼────────────────────────────┐
-│  Storage: SQLite3 Embedded / PostgreSQL Compatible     │
+│  Storage: SQLite3                                      │
 │  opensylab.db with WAL mode & HMAC Hash Chaining       │
 └────────────────────────────────────────────────────────┘
 ```
@@ -98,9 +94,8 @@ cmake --build D:\isislab\build --target isislab_tests
 & D:\isislab\build\bin\isislab_tests.exe
 
 # Run ISIS Lab backend server
-$env:OPENSYLAB_AUDIT_HMAC_KEY = '12345678901234567890123456789012'
-$env:OPENSYLAB_JWT_SECRET     = '12345678901234567890123456789012'
-$env:JWT_SECRET               = '12345678901234567890123456789012'
+$env:OPENSYLAB_AUDIT_HMAC_KEY = (openssl rand -hex 32)
+$env:OPENSYLAB_JWT_SECRET     = (openssl rand -hex 32)
 & D:\isislab\build\bin\isislab.exe --api --api-port 8080 --db isislab.db
 ```
 
@@ -117,26 +112,25 @@ Open **`http://localhost:5173`** in your browser.
 cp .env.example .env
 docker compose up -d
 ```
-Access the application on **`http://localhost:9090`**.
+Access the frontend on **`http://localhost`** and the backend API on
+**`http://localhost:8080`**.
 
 ---
 
 ## 🧪 Testing & Quality Gates
 
-The codebase enforces strict clinical gatekeeper standards:
-- **Backend Test Suite (`isislab_tests.exe` / `opensylab_tests.exe`)**: **265/265 passed (100%)**
-- **Frontend Vitest Suite (`npm test`)**: **120/120 tests passed (100%)** across 15 test suites
-- **TypeScript Compiler**: Strict mode enabled, 0 type errors.
-- **Production Bundle**: Clean Vite build (`npm run build`).
+The repository includes backend, frontend, and end-to-end tests. Run the current test commands from a configured build:
 
-Run all test suites:
-```powershell
-# Backend tests
-& D:\isislab\build\bin\isislab_tests.exe
+```sh
+cmake -B build -DCMAKE_BUILD_TYPE=Debug
+cmake --build build --parallel
+export OPENSYLAB_JWT_SECRET="$(openssl rand -hex 32)"
+export OPENSYLAB_AUDIT_HMAC_KEY="$(openssl rand -hex 32)"
+ctest --test-dir build --output-on-failure
 
-# Frontend tests
 cd frontend
-npm test -- --run
+npm ci
+npm test
 ```
 
 ---
@@ -158,11 +152,6 @@ All technical guides and specifications are organized under [`docs/`](docs/):
 
 ---
 
-## 🏛️ Corporate Ownership & Compliance
+## License
 
-**ISIS Lab** is developed, maintained, and owned by:
-**ISIS Lab maintainers**
-- **Website**: [github.com/KamalAsh0ur/isislab](https://github.com/KamalAsh0ur/isislab)
-- **Tagline**: *"Simplifying Labs. Empowering Care."*
-- **Accreditation Focus**: ISO 15189:2022 Medical laboratories — Requirements for quality and competence
-- **License**: Proprietary / All Rights Reserved
+Isislab is distributed under the MIT License. See [LICENSE](LICENSE).

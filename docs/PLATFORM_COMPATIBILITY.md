@@ -4,7 +4,6 @@
 **Version:** 1.1.0  
 **Effective Date:** 2026-10-21  
 **Product:** ISIS Lab Clinical LIMS Desktop  
-**Publisher:** ISIS Lab maintainers ([github.com/KamalAsh0ur/isislab](https://github.com/KamalAsh0ur/isislab))  
 **Regulatory Reference:** ISO 15189:2022 §5.3 (Facilities and environmental conditions), §5.6 (Work environment), §8.4 (Information management control)
 
 ---

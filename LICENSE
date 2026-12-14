@@ -1,64 +1,21 @@
-# ISIS Lab Commercial Software License Agreement (EULA)
+MIT License
 
-Copyright © 2026 ISIS Lab maintainers. All rights reserved in ISIS Lab-owned original materials and modifications, subject to applicable third-party licenses.
+Copyright (c) 2026 Kamal Ashour
 
-Website: https://github.com/KamalAsh0ur/isislab
-Product: ISIS Lab — Clinical Laboratory Information Management System (LIMS)
-Version: 1.1.0-COMMERCIAL
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
 
-==============================================================================
-STATUTORY PROTECTION & EGYPTIAN INTELLECTUAL PROPERTY FRAMEWORK
-==============================================================================
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
 
-This software application, its proprietary modules, user interfaces, database 
-structures, and documentation are protected by copyright laws, international 
-treaties (including the Berne Convention and TRIPS Agreement), and the 
-statutory framework of the Arab Republic of Egypt under:
-
-  Law No. 82 of 2002 on the Protection of Intellectual Property Rights
-  (Book Three: Copyright and Neighboring Rights)
-
-Computer programs, clinical diagnostic workflow engines, and organized 
-medical databases are recognized as protected literary and intellectual works 
-under Articles 140, 141, and 142 of Law No. 82 of 2002.
-
-==============================================================================
-COMMERCIAL LICENSE GRANT & TERMS
-==============================================================================
-
-ISIS Lab maintainers ("ISIS Lab") hereby grants to the purchasing or activating 
-laboratory ("Licensee") a commercial, non-exclusive, non-transferable license 
-to install and operate ISIS Lab on physical desktop workstations or within an 
-internal Local Area Network (LAN) at Licensee's physical clinical facility.
-
-1. PERMITTED USE:
-   Licensee may utilize the Software solely for its internal medical diagnostic, 
-   laboratory analytics, sample accessioning, result reporting, and billing 
-   operations in compliance with ISO 15189:2022 laboratory accreditation.
-
-2. RESTRICTIONS:
-   Except as permitted by mandatory law, Licensee shall not:
-   a) Decompile, reverse engineer, or disassemble ISIS Lab-owned binary modules.
-   b) Rent, lease, sublicense, distribute, or host the Software as an unauthorized 
-      public multi-tenant cloud SaaS service.
-   c) Tamper with or alter the immutable ISO 15189 cryptographic HMAC-SHA256 
-      audit trail.
-   d) Remove or alter any copyright, trademark, or ownership notices.
-
-3. DATA SOVEREIGNTY:
-   All patient records, medical results, invoices, and audit logs created by 
-   Licensee belong strictly, solely, and exclusively to Licensee. ISIS Lab 
-   Insights claims no ownership, custodial rights, or remote access to 
-   Licensee's clinical data. The Software operates completely offline without 
-   telemetry or cloud dependence.
-
-5. MEDICAL ACCOUNTABILITY:
-   The Software is an administrative and diagnostic data management system. 
-   Final clinical validation, report sign-off, reference interval suitability, 
-   and patient care remain the sole responsibility of the qualified medical 
-   laboratory director and authorized clinical pathologists.
-
-For full terms and the Arabic legal draft prepared for Egyptian legal review, 
-consult:
-  - English EULA: docs/COMMERCIAL_EULA_EN.md
-  - Arabic EULA:  docs/COMMERCIAL_EULA_AR.md
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

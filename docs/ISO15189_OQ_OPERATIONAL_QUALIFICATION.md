@@ -6,7 +6,6 @@
 **Software:** ISIS Lab Clinical LIMS v1.1.0  
 **Governing Standard:** ISO 15189:2022 §5.6 & §7.4, GAMP 5 Category 4  
 **Target Architecture:** Windows MinGW64 C++17 Backend + SQLite WAL + Local Web Frontend  
-**Developer:** [ISIS Lab maintainers](https://github.com/KamalAsh0ur/isislab) — Kamal Ashour ([removed])  
 
 ---
 

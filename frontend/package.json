@@ -4,8 +4,6 @@
   "description": "ISIS Lab — ISO 15189 Clinical Laboratory Information Management System",
   "private": true,
   "version": "1.1.0",
-  "author": "ISIS Lab maintainers <https://github.com/KamalAsh0ur/isislab>",
-  "homepage": "https://github.com/KamalAsh0ur/isislab",
   "type": "module",
   "scripts": {
     "dev": "vite",

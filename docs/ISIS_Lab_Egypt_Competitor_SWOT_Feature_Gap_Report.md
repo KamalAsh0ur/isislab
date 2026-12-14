@@ -3,7 +3,6 @@
 Egyptian Medical Laboratory Software  
 Competitor SWOT & Feature-Gap Report
 
-**Prepared for ISIS Lab maintainers**
 
 A source-based market scan of publicly advertised capabilities,
 competitor positioning, and likely product gaps versus the currently

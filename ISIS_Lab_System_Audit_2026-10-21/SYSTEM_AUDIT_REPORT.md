@@ -3,7 +3,6 @@
 
 **Product:** ISIS Lab Desktop  
 **Product Version:** v1.1.0 (Build 2026-10-17 / Git Commit `3472329`)  
-**Owner & Developer:** [ISIS Lab maintainers](https://github.com/KamalAsh0ur/isislab) — Kamal Ashour ([removed])  
 **Product Type:** Closed-source commercial laboratory information management system (LIS/LIMS)  
 **Audit Date:** 2026-10-21 (Updated with Reproducible Packaging & Assertion Audit)  
 **Audit Mode:** Read-Only Full Repository & Environment Inspection  
@@ -219,9 +218,6 @@ Static analysis across `src/`, `include/`, and `frontend/src/` confirmed zero in
 
 | Domain / File | Occurrence Type | Current Value | Required Action | Status |
 |---|---|---|---|---|
-| Customer UI & Web Components | Customer-Facing | ISIS Lab / ISIS Lab maintainers | None (Verified Clean) | **PASS** |
-| Windows Executable Metadata (`isislab.rc`) | Windows OS Explorer | ISIS Lab Desktop / ISIS Lab maintainers | None (Verified Clean) | **PASS** |
-| Legal EULA Documents (EN/AR) | Legal Contract | ISIS Lab maintainers / Law 82 of 2002 | None (Verified Clean) | **PASS** |
 | Python Compliance Scanner | Verification Tool | 5/5 Checks Passed | None (Verified Clean) | **PASS** |
 | `src/utils/Hl7.cpp:303` | Protocol Header | `OPENSYLAB` / `OSY` | Make configurable with migration path | **P1 Backlog** |
 | `src/api/ApiServer.cpp:3926` | Environment Variable | `OPENSYLAB_CORS_ORIGIN` | Add `ISISLAB_CORS_ORIGIN` + validation | **P1 Backlog** |
@@ -307,4 +303,3 @@ Commercial Release Gate (General Distribution HOLD Items)
 3. **Large Database Upgrade Stress Testing:** Migrations 1–34 have been verified on synthetic databases; migration performance on multi-gigabyte production databases requires pilot staging validation.
 
 ---
-*Report updated and certified by Antigravity System Audit Agent for ISIS Lab maintainers.*

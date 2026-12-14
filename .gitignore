@@ -49,6 +49,8 @@ openSylab
 *.swo
 *~
 .DS_Store
+Thumbs.db
+Desktop.ini
 
 # Qt Creator
 *.pro.user
@@ -101,6 +103,12 @@ certs/
 *.crt
 *.key
 *.csr
+*.cer
+*.der
+*.p12
+*.pfx
+*.dump
+*.sql.gz
 
 # Node modules (frontend)
 node_modules/
@@ -121,6 +129,7 @@ __pycache__/
 
 # Local secrets (see .env.example)
 .env
+.env.*
 !.env.example
 *.lic
 *.xlsx

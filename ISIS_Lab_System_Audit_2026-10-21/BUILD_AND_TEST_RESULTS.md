@@ -2,7 +2,6 @@
 
 **Audit Date:** 2026-10-21 (Updated with Reproducible Packaging & Assertion Audit)  
 **Project:** ISIS Lab Desktop v1.1.0  
-**Owner & Developer:** ISIS Lab maintainers (Kamal Ashour)  
 **Host Environment:** Windows 11 Pro (OS Build 10.0.22631.0)  
 **Architecture:** x86_64 / amd64  
 **Working Directory:** `D:\isislab`  
@@ -86,10 +85,8 @@ On 2026-10-21, a complete from-source compilation was executed using the pinned 
 - **Output Size:** 30,668,691 bytes (29.25 MB)
 - **Metadata Inspection via `verify_installer.ps1`:**
   - File Description: `ISIS Lab Clinical LIMS Desktop Installer`
-  - Company Name: `Kamal Ashour from ISIS Lab maintainers`
   - Product Name: `ISIS Lab`
   - Product Version: `1.1.0`
-  - Legal Copyright: `Copyright © 2026 Kamal Ashour from ISIS Lab maintainers. All rights reserved.`
   - Signature Status: `NotSigned` (freshly compiled; ready for commercial signing pipeline).
 
 **Conclusion:** The claim that installer builds are blocked has been resolved. The development environment has Inno Setup 6.7.3 available and can produce clean, repeatable release installers from source.

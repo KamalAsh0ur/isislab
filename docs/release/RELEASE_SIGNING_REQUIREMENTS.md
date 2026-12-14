@@ -3,7 +3,6 @@
 **Document Version:** 1.0.0 (Release Engineering Milestone)  
 **Date:** 2026-10-21  
 **Product:** ISIS Lab Desktop v1.1.0  
-**Owner & Publisher:** ISIS Lab maintainers (Kamal Ashour)  
 **Commercial Gate Status:** **BLOCKED (Awaiting Public CA Certificate Procurement)**  
 **Related Backlog Task:** `TASK-P0-01`  
 
@@ -23,12 +22,10 @@ This specification establishes the mandatory cryptographic code-signing standard
 
 ## 2. Approved Public Trust Architectures
 
-For general commercial release, all distributed binaries must chain directly to a root certificate that is natively trusted by the Microsoft Trusted Root Program. ISIS Lab maintainers must adopt one of the following two approved signing mechanisms:
 
 ### Option A: Public CA Extended Validation (EV) Code Signing Certificate
 - **Authorized Providers:** DigiCert, Sectigo, GlobalSign, or Entrust.
 - **Key Storage Requirement:** In accordance with CA/Browser Forum baseline requirements, private signing keys must reside on a FIPS 140-2 Level 2 / Common Criteria EAL 4+ compliant cryptographic hardware token (e.g., YubiKey FIPS, SafeNet eToken) or a Cloud HSM (e.g., AWS CloudHSM, Azure Key Vault).
-- **Subject Identity:** Must verify organizational identity as `ISIS Lab maintainers` or `Kamal Ashour (ISIS Lab maintainers)`.
 
 ### Option B: Microsoft Azure Trusted Signing (Recommended for CI/CD)
 - **Service:** Microsoft Azure Trusted Signing (formerly Microsoft Artifact Signing).
@@ -109,7 +106,6 @@ powershell -ExecutionPolicy Bypass -File tools/build_installer.ps1 -Mode Release
 
 ## 6. External Prerequisite Checklist to Unblock Commercial Release
 
-Until the following external organizational prerequisites are completed by ISIS Lab maintainers, the commercial distribution gate remains **HOLD / BLOCKED**:
 
 - [ ] Complete business entity identity verification with an accredited CA (Sectigo/DigiCert) or Microsoft Azure.
 - [ ] Procure EV Code Signing Certificate or provision Azure Trusted Signing profile.

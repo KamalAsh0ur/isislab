@@ -1,6 +1,7 @@
-# ISIS Lab Documentation
+# Isislab Documentation
 
-Comprehensive technical documentation, architecture specifications, deployment guides, and compliance references for **ISIS Lab** (ISO 15189:2022 LIMS), developed and owned by [ISIS Lab maintainers](https://github.com/KamalAsh0ur/isislab).
+Technical documentation, architecture notes, deployment guides, and project references for Isislab.
+
 
 ---
 
@@ -25,8 +26,8 @@ Comprehensive technical documentation, architecture specifications, deployment g
 - **Default Ports**:
   - Native Backend: `8080` (HTTP / REST)
   - Native Frontend: `5173` (Vite)
-  - Production Nginx / Docker: `9090` (Frontend), `9080` (Backend API)
+  - Docker Compose: `80` (Frontend), `8080` (Backend API)
 - **Mandatory Production Environment Variables**:
   - `OPENSYLAB_JWT_SECRET` (≥ 32 chars)
   - `OPENSYLAB_AUDIT_HMAC_KEY` (≥ 32 chars)
-- **Default Admin Account**: `admin` / `admin` (Initial setup only; forced password change on first login)
+- **Administrator credentials:** Configure unique credentials before deployment; never rely on defaults.

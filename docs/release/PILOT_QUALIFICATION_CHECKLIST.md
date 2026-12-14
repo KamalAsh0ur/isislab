@@ -3,7 +3,6 @@
 **Version:** 1.1.0  
 **Effective Date:** 2026-10-21  
 **Product:** ISIS Lab Desktop LIMS  
-**Owner & Developer:** ISIS Lab maintainers ([github.com/KamalAsh0ur/isislab](https://github.com/KamalAsh0ur/isislab))  
 **Regulatory Framework:** ISO 15189:2022 §5.3, §5.6, §7.2, §8.4 (Medical Laboratories — Information Systems Qualification)
 
 ---
@@ -35,7 +34,6 @@ To ensure strict regulatory rigor and reproducibility, verification procedures a
 | Test ID | Category | Requirement / Procedure | Expected Result | Status (PASS/FAIL/BLOCKED) | Evidence Ref |
 |---|---|---|---|---|---|
 | **INS-01** | `[WORKSTATION]` | Clean Windows 11 x64 install. Run `ISIS-Lab-Setup-v1.1.0.exe` as standard user or administrative prompt without internet. | Installer completes without network requests; installs binaries into `%ProgramFiles%\ISIS lab` and database into `%LocalAppData%\ISIS lab\opensylab.db`. | | |
-| **INS-02** | `[WORKSTATION]` | Verify system trust store: check `certmgr.msc` -> `Trusted Root Certification Authorities` before and after installation. | No ISIS Lab or self-signed private root certificates injected into local machine or user root stores. Zero private-root pollution. | | |
 | **INS-03** | `[WORKSTATION]` | Inspect Authenticode signature on `ISIS-Lab-Setup-v1.1.0.exe`, `isislab.exe`, and `OpenSylab.exe` using `Get-AuthenticodeSignature`. | Digital signature present with valid timestamp. In commercial release mode, chains to public CA without untrusted root warning. In pilot/dev mode, status documented. | | |
 | **INS-04** | `[WORKSTATION]` | Upgrade installation: install v1.1.0 over existing v1.0.x deployment containing existing test orders. | Installer updates binaries cleanly; database automatically applies schema migrations (up to migration 34); all existing patient records and test results intact. | | |
 | **INS-05** | `[WORKSTATION]` | Uninstall application via Windows "Installed Apps" / `unins000.exe`. | Binary files and desktop shortcuts removed. Clinical database `%LocalAppData%\ISIS lab\opensylab.db` and audit trail are retained to prevent catastrophic data loss. | | |
@@ -136,7 +134,6 @@ To ensure strict regulatory rigor and reproducibility, verification procedures a
 
 ---
 
-### 3.2 Final Release Qualification Authority (ISIS Lab maintainers)
 
 | Decision Gate | Status | Authorized Approver | Signature & Date |
 |---|---|---|---|

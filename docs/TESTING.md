@@ -1,13 +1,10 @@
-# OpenSylab - Testing Guide
+# Isislab - Testing Guide
 
 ## Overview
 
-OpenSylab v1.1.0 includes a simple, self-implemented test framework with no external dependencies. This enables fast testing without complex setup processes. The test suite comprises 236 automated backend unit tests (including API-layer compliance tests) as well as 46 frontend tests via Vitest.
+Isislab includes backend unit tests, frontend tests using Vitest, and browser-based end-to-end tests using Playwright. Test totals can change as the suite evolves; run the commands below to verify the current checkout.
 
-**Version:** 1.1.0
-**Last Updated:** 2026-07-07
-**Backend Tests:** 236 unit tests
-**Frontend Tests:** 46 tests (Vitest + React Testing Library)
+The project version is maintained in `CMakeLists.txt` and `frontend/package.json`.
 
 ## Test Framework
 
@@ -37,29 +34,15 @@ TEST(TestName) {
 
 ## Running Tests
 
-### Option 1: Build & Test Script (Recommended)
+### Backend tests
 
 ```bash
-chmod +x test_and_build.sh
-./test_and_build.sh
-```
-
-This script:
-1. Compiles the entire project
-2. Runs all unit tests
-3. Prints detailed results
-
-### Option 2: Manual
-
-```bash
-cd build
-make
-make test
-# Or for detailed output:
+cmake -B build -DCMAKE_BUILD_TYPE=Debug
+cmake --build build --parallel
 ctest --output-on-failure
 ```
 
-### Option 3: Run the Test Binary Directly
+### Run the backend test binary directly
 
 ```bash
 ./build/opensylab_tests
@@ -67,7 +50,7 @@ ctest --output-on-failure
 
 ## Test Overview
 
-### Sample Tests (6 tests)
+### Sample Tests
 - ✓ DefaultConstructor
 - ✓ ParameterizedConstructor
 - ✓ SettersAndGetters
@@ -75,7 +58,7 @@ ctest --output-on-failure
 - ✓ StringToStatus
 - ✓ StatusRoundtrip
 
-### Order Tests (8 tests)
+### Order Tests
 - ✓ DefaultConstructor
 - ✓ ParameterizedConstructor
 - ✓ SettersAndGetters
@@ -85,7 +68,7 @@ ctest --output-on-failure
 - ✓ StringToPriority
 - ✓ StatusRoundtrip
 
-### TestResult Tests (10 tests)
+### TestResult Tests
 - ✓ DefaultConstructor
 - ✓ ParameterizedConstructor
 - ✓ SettersAndGetters
@@ -97,7 +80,7 @@ ctest --output-on-failure
 - ✓ CalculateFlag_Abnormal
 - ✓ CalculateFlag_NoRange
 
-### Database Tests (26 tests)
+### Database Tests
 - ✓ OpenAndClose
 - ✓ InitializeSchema
 - ✓ CreateSample
@@ -125,14 +108,14 @@ ctest --output-on-failure
 - ✓ CreateUser
 - ✓ AuthenticateUser
 
-### CsvImport Tests (5 tests)
+### CsvImport Tests
 - ✓ ImportValidCsv
 - ✓ ImportWithMissingFields
 - ✓ ImportWithEmptyId
 - ✓ ImportWithWhitespaceId
 - ✓ ImportMixedValidAndInvalid
 
-### CsvResultImport Tests (5 tests)
+### CsvResultImport Tests
 - ✓ ImportValidCsv
 - ✓ ImportWithMissingFields
 - ✓ ImportWithInvalidValue
@@ -141,25 +124,8 @@ ctest --output-on-failure
 
 ## Expected Output
 
-```
-╔═══════════════════════════════════════════════════════════╗
-║          OpenSylab v1.1.0 - Unit Test Suite               ║
-╚═══════════════════════════════════════════════════════════╝
-
-Running 236 tests...
-
-TEST: Sample::DefaultConstructor... ✓ PASSED
-TEST: Sample::ParameterizedConstructor... ✓ PASSED
-...
-TEST: CsvResultImport::ImportMixedValidAndInvalid... ✓ PASSED
-
-═══════════════════════════════════════════════════════════
-Results:
-  ✓ Passed: 236
-  ✗ Failed: 0
-  Total:   236
-═══════════════════════════════════════════════════════════
-```
+The test runner exits successfully when all registered tests pass and reports
+any failing tests. Exact totals are intentionally not hard-coded here.
 
 ## Test Coverage
 
@@ -176,8 +142,8 @@ Currently tested:
   ADMIN-only VALIDATE 403, delete guards)
 - ✅ JWT authentication & RBAC (auth-required and rejected-role cases)
 - ✅ HL7/FHIR parser, statistics aggregation, migrations, audit hash chain
-- ✅ Frontend components (46 tests via Vitest + React Testing Library)
-- ✅ End-to-end workflows (8 Playwright tests: login, navigation, API read,
+- ✅ Frontend components (Vitest + React Testing Library)
+- ✅ End-to-end workflows (Playwright: login, navigation, API read,
   mobile drawer — start a real backend + frontend, run in CI)
 
 Not yet tested:
@@ -269,11 +235,11 @@ For CI/CD pipelines:
 
 The exit code is 0 on success, 1 on failure.
 
-## Already Delivered (as of v1.1.0)
+## Current Test Coverage
 
-- **Frontend unit tests** — 46 tests via Vitest + React Testing Library (components, auth context, protected routes).
+- **Frontend unit tests** — Vitest + React Testing Library (components, auth context, protected routes).
 - **RBAC & JWT auth tests** — auth-required and rejected-role cases in the backend.
-- **End-to-end tests** — 8 Playwright tests (login, navigation, API read, mobile drawer), starting a real backend + frontend.
+- **End-to-end tests** — Playwright tests (login, navigation, API read, mobile drawer), starting a real backend + frontend.
 - **CI/CD pipeline** — GitHub Actions runs backend, frontend, and E2E tests on every push/PR.
 
 ### Running Frontend Tests
@@ -290,7 +256,7 @@ npm run test:e2e      # Playwright E2E (starts backend + frontend itself)
 ```bash
 curl -X POST http://localhost:8080/api/v1/auth/login \
   -H "Content-Type: application/json" \
-  -d '{"username":"admin","password":"admin"}'
+  -d '{"username":"<username>","password":"<password>"}'
 ```
 
 ## Planned
