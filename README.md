@@ -1,17 +1,56 @@
 <div align="center">
 
-# Isislab — Medical Laboratory Management System
+<img src="docs/assets/banner.png" alt="ISIS Lab — Simplifying Labs. Empowering Care." width="100%"/>
 
 [![CI](https://github.com/KamalAsh0ur/isislab/actions/workflows/ci.yml/badge.svg)](https://github.com/KamalAsh0ur/isislab/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-0B3D91.svg)](LICENSE)
+[![C++17](https://img.shields.io/badge/Backend-C%2B%2B17-2E86F7.svg)](#-5-layer-clean-architecture)
+[![React 19](https://img.shields.io/badge/Frontend-React%2019-00C2A8.svg)](#-5-layer-clean-architecture)
+[![Offline-first](https://img.shields.io/badge/Offline--first-Yes-0B3D91.svg)](#-system-overview)
+[![Arabic / English](https://img.shields.io/badge/Languages-Arabic%20%2F%20English-2E86F7.svg)](#-core-features--modules)
 
-An information system for medical analysis laboratory workflows. This project is not affiliated with ISISLab at the University of Salerno or any other similarly named project.
+**A free, open-source laboratory information system for medical labs — Arabic/English, offline-first, designed in line with ISO 15189:2022 requirements.**
 
-Isislab was open-sourced after completing a 90-day pilot at Etqan Lab in Egypt (1 September–30 November 2026). It is free and open source, in particular for newly established Egyptian medical labs that need a laboratory system without licensing costs. There is no prebuilt Windows binary release: build your own copy from source using the instructions below.
+[Live demo](https://isislab.vercel.app/login) · [Features](#-core-features--modules) · [Architecture](#-5-layer-clean-architecture) · [Quick start](#-quick-start-guide) · [Contributing](CONTRIBUTING.md)
+
+<img src="docs/assets/dashboard.png" alt="ISIS Lab dashboard with sample and order time-series, status charts, CLSI tube-cap guidance and ISO quality indicators" width="100%"/>
+
+<sub>Dashboard: live KPIs, 14-day sample/order time-series with moving average, status breakdowns, CLSI tube-cap guidance, and ISO quality indicators. Demo data shown.</sub>
 
 </div>
 
----
+> **Story:** Isislab was open-sourced after completing a 90-day pilot at Etqan Lab in Egypt (1 September–30 November 2026). It is free and open source, in particular for newly established Egyptian medical labs that need a laboratory system without licensing costs. There is no prebuilt Windows binary release: build your own copy from source using the instructions below.
+>
+> This project is not affiliated with ISISLab at the University of Salerno or any other similarly named project.
+
+## 🧭 How a sample flows through ISIS Lab
+
+```mermaid
+flowchart LR
+    A[Patient registration] --> B[Order created]
+    B --> C[Sample accessioning<br/>barcode label]
+    C --> D[Analysis<br/>device linking HL7 / ASTM]
+    D --> E[Results entry<br/>reference ranges + flags]
+    E --> F[QC check<br/>Levey-Jennings / Westgard]
+    F --> G[Consultant sign-off]
+    G --> H[Report dispatch<br/>print / WhatsApp / email]
+    H --> I[(Audit trail<br/>HMAC-SHA256 chain)]
+```
+
+## 🏗️ System architecture at a glance
+
+```mermaid
+flowchart TB
+    subgraph Lab["Inside the lab — fully offline"]
+        UI[React 19 + TypeScript UI<br/>Arabic RTL / English]
+        API[C++17 backend<br/>REST API · JWT · RBAC]
+        DB[(SQLite<br/>local data sovereignty)]
+        HW[Barcode printers · scanners<br/>analyzers HL7 / ASTM]
+        UI --> API --> DB
+        API <--> HW
+    end
+```
+
 
 ## 🔬 System Overview
 
@@ -153,6 +192,14 @@ All technical guides and specifications are organized under [`docs/`](docs/):
 | [TODO.md](TODO.md) | Implementation Roadmap & Architecture Progress |
 
 ---
+
+<div align="center">
+
+<img src="docs/assets/launch.png" alt="ISIS Lab open-source launch" width="720"/>
+
+**If ISIS Lab helps your lab, a ⭐ helps other labs discover it.**
+
+</div>
 
 ## License
 
