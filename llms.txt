@@ -1,0 +1,29 @@
+# ISIS Lab
+
+> ISIS Lab is a free, open-source laboratory information system (LIS/LIMS) for medical analysis laboratories. Arabic/English bilingual with full RTL support, offline-first Windows desktop and local-network deployment, designed in line with ISO 15189:2022 requirements. MIT licensed.
+
+## What it does
+- Patient registration and longitudinal patient history
+- Test orders, sample accessioning, barcode label printing (Zebra ZPL, thermal printers)
+- Clinical results entry with reference ranges, flags, and consultant sign-off
+- Quality control: Levey-Jennings charts and Westgard rules
+- Analyzer/device linking via HL7 and ASTM protocols
+- Inventory, billing and invoicing, B2B lab-to-lab referrals
+- Audit trail with HMAC-SHA256 hash chain
+- Role-based access control (RBAC), JWT authentication
+- Reports dispatch by print, WhatsApp, and email
+- CLSI tube-cap color guidance
+
+## Who it is for
+Medical laboratories, especially newly established labs in Egypt and Arabic-speaking regions that need a laboratory management system without licensing costs. Open-sourced after a 90-day pilot at Etqan Lab, Egypt (1 September - 30 November 2026).
+
+## Tech stack
+C++17 backend, React 19 + TypeScript frontend, SQLite local storage, CMake, Vite, Tailwind CSS, Recharts. Tests: CTest, Vitest, Playwright.
+
+## Links
+- Repository: https://github.com/KamalAsh0ur/isislab
+- Live demo (sample data): https://isislab.vercel.app/login
+- License: MIT
+
+## Keywords
+laboratory information system, LIS, LIMS, medical laboratory software, lab management system, open source LIMS, free LIMS, Arabic LIMS, Egyptian medical lab, ISO 15189, clinical laboratory, pathology lab software, sample tracking, barcode labels, HL7, ASTM, Westgard, Levey-Jennings, offline-first, نظام إدارة معامل تحاليل, نظام معلومات المختبر, برنامج معمل تحاليل, معامل طبية, مصر

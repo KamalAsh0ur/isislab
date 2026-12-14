@@ -1,22 +1,21 @@
 cff-version: 1.2.0
-message: "If you use OpenSylab in your work, please cite it as below."
-title: "OpenSylab LIMS"
-abstract: >-
-  Open-source Laboratory Information Management System for medical diagnostics,
-  with a tamper-evident ISO 15189-oriented audit trail (HMAC-SHA256 hash chain),
-  RBAC, MFA/TOTP, and native HL7 v2.5.1 + FHIR R4 support. Self-hosted, C++17
-  backend with an embedded SQLite database and a React/TypeScript frontend.
+message: "If you use ISIS Lab, please cite it as below."
+title: "ISIS Lab — Open-Source Laboratory Information System"
+abstract: "Free, open-source, Arabic/English, offline-first laboratory information system (LIS/LIMS) for medical analysis laboratories, designed in line with ISO 15189:2022 requirements."
 type: software
-authors:
 license: MIT
-version: "1.0.0"
-date-released: "2026-07-05"
+repository-code: "https://github.com/KamalAsh0ur/isislab"
+url: "https://github.com/KamalAsh0ur/isislab"
 keywords:
+  - laboratory information system
+  - LIS
   - LIMS
-  - medical-diagnostics
-  - ISO-15189
-  - audit-trail
+  - medical laboratory
+  - open source
+  - Arabic
+  - Egypt
+  - ISO 15189
   - HL7
-  - FHIR
-  - RBAC
-  - self-hosted
+  - offline-first
+authors:
+  - name: "ISIS Lab maintainers"
