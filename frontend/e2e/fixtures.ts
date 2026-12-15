@@ -32,6 +32,8 @@ export const test = base.extend({
         }),
       }),
     )
+    // Playwright's fixture callback, not a React hook.
+    // eslint-disable-next-line react-hooks/rules-of-hooks
     await use(page)
   },
 })
