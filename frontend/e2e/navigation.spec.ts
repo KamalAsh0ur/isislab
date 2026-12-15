@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect } from './fixtures'
 import { API_BASE } from './config'
 
 // Log in once per test via the real login flow, then exercise navigation.
