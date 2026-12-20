@@ -125,36 +125,34 @@ The backend implements an HMAC-SHA256 audit chain for audit records. Operators r
 - **Windows**: MinGW64 GCC 13+ (or MSVC 2022), CMake ≥ 3.20, Node.js ≥ 20.
 - **Linux/macOS**: GCC/Clang with C++17 support, CMake ≥ 3.20, OpenSSL 3.x, SQLite3, Node.js ≥ 20.
 
-### 1. Backend Build & Launch (Windows MinGW64)
-```powershell
-# Set MinGW64 compiler path
-$env:PATH = 'D:\isislab\mingw64\mingw64\bin;' + $env:PATH
-
-# Build backend and run test suite
-cmake --build D:\isislab\build --target isislab_tests
-& D:\isislab\build\bin\isislab_tests.exe
-
-# Run ISIS Lab backend server
-$env:OPENSYLAB_AUDIT_HMAC_KEY = (openssl rand -hex 32)
-$env:OPENSYLAB_JWT_SECRET     = (openssl rand -hex 32)
-& D:\isislab\build\bin\isislab.exe --api --api-port 8080 --db isislab.db
-```
-
-### 2. Frontend Launch
-```bash
-cd frontend
-npm install
-npm run dev
-```
-Open **`http://localhost:5173`** in your browser.
-
-### 3. Docker Deployment
+### 1. Docker Deployment (recommended first run)
 ```bash
 cp .env.example .env
 docker compose up -d
 ```
 Access the frontend on **`http://localhost`** and the backend API on
 **`http://localhost:8080`**.
+
+### 2. Backend Build & Launch (Windows MinGW64)
+```powershell
+# From the repository root. Make sure MinGW64 GCC 13+ and CMake 3.20+ are on your PATH.
+cmake -S . -B build -G "MinGW Makefiles"
+cmake --build build --target isislab_tests
+.\build\bin\isislab_tests.exe
+
+# Run the backend server (generate your own secrets, never reuse examples)
+$env:OPENSYLAB_AUDIT_HMAC_KEY = (openssl rand -hex 32)
+$env:OPENSYLAB_JWT_SECRET = (openssl rand -hex 32)
+.\build\bin\isislab.exe --api --api-port 8080 --db isislab.db
+```
+
+### 3. Frontend Launch
+```bash
+cd frontend
+npm install
+npm run dev
+```
+Open **`http://localhost:5173`** in your browser.
 
 ---
 
