@@ -4,7 +4,7 @@
 **Project:** ISIS Lab Desktop v1.1.0  
 **Host Environment:** Windows 11 Pro (OS Build 10.0.22631.0)  
 **Architecture:** x86_64 / amd64  
-**Working Directory:** `D:\isislab`  
+**Working Directory:** `<repo>`  
 **Git Branch / Commit:** `main` @ `34723293b4aab1184e2ec7f9df2fd3309d4fc52a`  
 
 ---
@@ -13,15 +13,15 @@
 
 | Component | Path / Command | Detected Version | Status |
 |---|---|---|---|
-| **C++ Compiler** | `D:\isislab\mingw64\mingw64\bin\gcc.exe` | MinGW-w64 GCC 13.2.0 (POSIX threads, SEH) | Available & Verified |
-| **C++ Linker** | `D:\isislab\mingw64\mingw64\bin\g++.exe` | GNU ld (GNU Binutils) 2.41 | Available & Verified |
+| **C++ Compiler** | `<repo>\mingw64\mingw64\bin\gcc.exe` | MinGW-w64 GCC 13.2.0 (POSIX threads, SEH) | Available & Verified |
+| **C++ Linker** | `<repo>\mingw64\mingw64\bin\g++.exe` | GNU ld (GNU Binutils) 2.41 | Available & Verified |
 | **Build System** | `cmake` | CMake version 4.4.3 | Available & Verified |
-| **Make Program** | `D:\isislab\mingw64\mingw64\bin\mingw32-make.exe` | GNU Make 4.4.1 | Available & Verified |
+| **Make Program** | `<repo>\mingw64\mingw64\bin\mingw32-make.exe` | GNU Make 4.4.1 | Available & Verified |
 | **JavaScript Runtime** | `node.exe` | Node.js v24.18.0 | Available & Verified |
 | **Package Manager** | `npm.cmd` | npm 11.16.0 | Available & Verified |
 | **Scripting Engine** | `python.exe` | Python 3.12.5 (tags/v3.12.5:ff52845) | Available & Verified |
 | **Shell** | `powershell.exe` & `cmd.exe` | PowerShell 5.1.22621.4391 / Windows Command Shell | Available & Verified |
-| **Installer Compiler** | `C:\Users\Kemmy\AppData\Local\Programs\Inno Setup 6\iscc.exe` | Inno Setup 6.7.3 (Jordan Russell / Martijn Laan) | **Available & Verified (Reproducible)** |
+| **Installer Compiler** | `%LOCALAPPDATA%\Programs\Inno Setup 6\iscc.exe` | Inno Setup 6.7.3 (Jordan Russell / Martijn Laan) | **Available & Verified (Reproducible)** |
 | **Code Signing Utility** | `signtool.exe` / PowerShell PKI Module | Windows 10/11 SDK & PowerShell PKI | Available (Public CA Required for Release) |
 
 ---
@@ -30,17 +30,17 @@
 
 | Target / Build Step | Configuration | Invocation Command | Exit Code | Result | Generated Artifact | Evidence / Notes |
 |---|---|---|---|---|---|---|
-| **C++ Backend Test Suite** | MinGW64 / C++17 | `$env:PATH = 'D:\isislab\mingw64\mingw64\bin;' + $env:PATH; cmake --build D:\isislab\build --target opensylab_tests` | 0 | **PASS** | `D:\isislab\build\bin\opensylab_tests.exe` | Clean compilation. Zero compiler warnings or errors. |
-| **C++ Backend Test Suite Execution** | Isolated In-Memory SQLite | `$env:PATH = 'D:\isislab\mingw64\mingw64\bin;' + $env:PATH; & D:\isislab\build\bin\opensylab_tests.exe` | 0 | **PASS** | Test run console report | **278 passed, 0 failed** across 22 test suites (duration: 2m 22s). |
-| **License Manager Test Suite** | MinGW64 / C++17 | `$env:PATH = 'D:\isislab\mingw64\mingw64\bin;' + $env:PATH; cmake --build D:\isislab\build --target test_license_manager` | 0 | **PASS** | `D:\isislab\build\bin\test_license_manager.exe` | Cryptographic license verification tests. |
-| **License Manager Execution** | Cryptographic Unit Test | `$env:PATH = 'D:\isislab\mingw64\mingw64\bin;' + $env:PATH; & D:\isislab\build\bin\test_license_manager.exe` | 0 | **PASS** | Test run console report | **15 passed, 0 failed** (15 tests total). |
-| **C++ Server Binary (`isislab`)** | MinGW64 / C++17 Release | `$env:PATH = 'D:\isislab\mingw64\mingw64\bin;' + $env:PATH; cmake --build D:\isislab\build --target isislab` | 0 | **PASS** | `D:\isislab\build\bin\isislab.exe` | Native desktop Windows server executable with Windows PE resource icon. |
-| **C++ Server Binary (`OpenSylab` alias)** | MinGW64 / C++17 Release | `$env:PATH = 'D:\isislab\mingw64\mingw64\bin;' + $env:PATH; cmake --build D:\isislab\build --target OpenSylab` | 0 | **PASS** | `D:\isislab\build\bin\OpenSylab.exe` | Backward compatibility binary alias. Identical build hash. |
-| **Keygen Target** | MinGW64 / C++17 | `$env:PATH = 'D:\isislab\mingw64\mingw64\bin;' + $env:PATH; cmake --build D:\isislab\build --target keygen` | 0 | **PASS** | `D:\isislab\build\bin\keygen.exe` | Developer offline machine license key generator. |
+| **C++ Backend Test Suite** | MinGW64 / C++17 | `$env:PATH = '<repo>\mingw64\mingw64\bin;' + $env:PATH; cmake --build <repo>\build --target opensylab_tests` | 0 | **PASS** | `<repo>\build\bin\opensylab_tests.exe` | Clean compilation. Zero compiler warnings or errors. |
+| **C++ Backend Test Suite Execution** | Isolated In-Memory SQLite | `$env:PATH = '<repo>\mingw64\mingw64\bin;' + $env:PATH; & <repo>\build\bin\opensylab_tests.exe` | 0 | **PASS** | Test run console report | **278 passed, 0 failed** across 22 test suites (duration: 2m 22s). |
+| **License Manager Test Suite** | MinGW64 / C++17 | `$env:PATH = '<repo>\mingw64\mingw64\bin;' + $env:PATH; cmake --build <repo>\build --target test_license_manager` | 0 | **PASS** | `<repo>\build\bin\test_license_manager.exe` | Cryptographic license verification tests. |
+| **License Manager Execution** | Cryptographic Unit Test | `$env:PATH = '<repo>\mingw64\mingw64\bin;' + $env:PATH; & <repo>\build\bin\test_license_manager.exe` | 0 | **PASS** | Test run console report | **15 passed, 0 failed** (15 tests total). |
+| **C++ Server Binary (`isislab`)** | MinGW64 / C++17 Release | `$env:PATH = '<repo>\mingw64\mingw64\bin;' + $env:PATH; cmake --build <repo>\build --target isislab` | 0 | **PASS** | `<repo>\build\bin\isislab.exe` | Native desktop Windows server executable with Windows PE resource icon. |
+| **C++ Server Binary (`OpenSylab` alias)** | MinGW64 / C++17 Release | `$env:PATH = '<repo>\mingw64\mingw64\bin;' + $env:PATH; cmake --build <repo>\build --target OpenSylab` | 0 | **PASS** | `<repo>\build\bin\OpenSylab.exe` | Backward compatibility binary alias. Identical build hash. |
+| **Keygen Target** | MinGW64 / C++17 | `$env:PATH = '<repo>\mingw64\mingw64\bin;' + $env:PATH; cmake --build <repo>\build --target keygen` | 0 | **PASS** | `<repo>\build\bin\keygen.exe` | Developer offline machine license key generator. |
 | **Frontend Production Build** | Vite 5.2 / TypeScript / React | `cmd /c "npm run build"` (in `frontend/`) | 0 | **PASS** | `frontend/dist/` (assets, chunks, index.html) | Built in 10.25s. All bundles chunked under threshold. |
 | **Frontend Test Suite** | Vitest v1.6.0 / jsdom | `cmd /c "npm test -- --run"` (in `frontend/`) | 0 | **PASS** | Console test summary | **18 test files passed, 133 tests passed (100% clean)**. |
 | **Rebrand Compliance Scanner** | Python 3.12 AST & Text Analysis | `python tools/rebrand_scanner.py` | 0 | **PASS** | 5 compliance verification checks | All 5 checks PASSED (zero customer-facing legacy leaks). |
-| **Inno Setup Source Build** | Inno Setup 6.7.3 CLI | `& "C:\Users\Kemmy\AppData\Local\Programs\Inno Setup 6\iscc.exe" D:\isislab\packaging\isislab.iss` | 0 | **PASS** | `packaging/Output/ISIS-Lab-Setup-v1.1.0.exe` (29.25 MB) | **Reproducible source build confirmed.** Compiled in 78.5s. |
+| **Inno Setup Source Build** | Inno Setup 6.7.3 CLI | `& "%LOCALAPPDATA%\Programs\Inno Setup 6\iscc.exe" <repo>\packaging\isislab.iss` | 0 | **PASS** | `packaging/Output/ISIS-Lab-Setup-v1.1.0.exe` (29.25 MB) | **Reproducible source build confirmed.** Compiled in 78.5s. |
 | **Installer Signature Status** | Authenticode Inspection | `powershell -ExecutionPolicy Bypass -File tools/verify_installer.ps1` | 0 | **NOT SIGNED (FRESH BUILD)** | Console report | Fresh compile verified. Requires signing with Public CA certificate. |
 
 ---
@@ -78,10 +78,10 @@ On 2026-10-21, a complete from-source compilation was executed using the pinned 
 
 - **Compiler Invocation:**
   ```powershell
-  & "C:\Users\Kemmy\AppData\Local\Programs\Inno Setup 6\iscc.exe" D:\isislab\packaging\isislab.iss
+  & "%LOCALAPPDATA%\Programs\Inno Setup 6\iscc.exe" <repo>\packaging\isislab.iss
   ```
 - **Duration:** 78.547 seconds
-- **Output Artifact:** `D:\isislab\packaging\Output\ISIS-Lab-Setup-v1.1.0.exe`
+- **Output Artifact:** `<repo>\packaging\Output\ISIS-Lab-Setup-v1.1.0.exe`
 - **Output Size:** 30,668,691 bytes (29.25 MB)
 - **Metadata Inspection via `verify_installer.ps1`:**
   - File Description: `ISIS Lab Clinical LIMS Desktop Installer`

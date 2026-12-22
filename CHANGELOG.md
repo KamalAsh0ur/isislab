@@ -6,6 +6,14 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+- E2E navigation test strict-mode failure: section links now matched exactly, so dashboard cards containing section names no longer make the locator ambiguous.
+- Docker Compose now passes the required JWT/HMAC secrets from `.env` to the backend and fails fast when they are missing; frontend image builds with Node 22 (Vite 8 requires Node 20+).
+- Removed hardcoded secrets from `start_backend.bat` (environment variables are now required) and personal machine paths from tools, packaging scripts, and the Import page defaults.
+
+### Added
+- Dependabot configuration (weekly, grouped minor/patch updates for the frontend).
+
 ## [1.1.0] - 2026-07-06
 
 Post-1.0 hardening, a full UX overhaul, and an outward-presentation pass. Backed by
