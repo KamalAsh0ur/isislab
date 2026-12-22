@@ -16,7 +16,7 @@
       7. Exit codes: 0 = PASS, 1 = Metadata/File error, 2 = Signature/Trust/Publisher error.
 #>
 param(
-    [string]$TargetFile = "D:\isislab\packaging\Output\ISIS-Lab-Setup-v1.1.0.exe",
+    [string]$TargetFile = (Join-Path $PSScriptRoot "..\packaging\Output\ISIS-Lab-Setup-v1.1.0.exe"),
     [string]$ExpectedPublisher = "ISIS Lab maintainers",
     [switch]$RequirePublicTrust,
     [switch]$RequireTimestamp

@@ -7,7 +7,7 @@ test.beforeEach(async ({ page }) => {
   await page.getByLabel('Username').fill('admin')
   await page.getByLabel('Password').fill('admin')
   await page.getByRole('button', { name: 'Sign In' }).click()
-  await expect(page.getByRole('link', { name: 'Samples' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Samples', exact: true })).toBeVisible()
 })
 
 const sections = [
@@ -19,10 +19,12 @@ const sections = [
 
 for (const { name, path } of sections) {
   test(`navigates to ${name} and loads the page`, async ({ page }) => {
-    await page.getByRole('link', { name }).click()
+    // exact: true — dashboard cards (e.g. "View critical results") also
+    // contain section names and would trip Playwright strict mode.
+    await page.getByRole('link', { name, exact: true }).click()
     await expect(page).toHaveURL(new RegExp(path.replace('/', '\\/')))
     // The authenticated shell (sidebar) is still present after navigation.
-    await expect(page.getByRole('link', { name: 'Dashboard' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Dashboard', exact: true })).toBeVisible()
   })
 }
 

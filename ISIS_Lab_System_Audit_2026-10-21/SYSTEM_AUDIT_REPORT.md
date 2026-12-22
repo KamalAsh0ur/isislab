@@ -6,7 +6,7 @@
 **Product Type:** Closed-source commercial laboratory information management system (LIS/LIMS)  
 **Audit Date:** 2026-10-21 (Updated with Reproducible Packaging & Assertion Audit)  
 **Audit Mode:** Read-Only Full Repository & Environment Inspection  
-**Audit Directory:** `D:\isislab\ISIS_Lab_System_Audit_2026-10-21`  
+**Audit Directory:** `<repo>\ISIS_Lab_System_Audit_2026-10-21`  
 **Accompanying Deliverables:**
 - [`FEATURE_COMPLETENESS_MATRIX.csv`](FEATURE_COMPLETENESS_MATRIX.csv)
 - [`BUILD_AND_TEST_RESULTS.md`](BUILD_AND_TEST_RESULTS.md)
@@ -36,7 +36,7 @@ Following rigorous scrutiny of build reproducibility, assertion quality, platfor
 3. **B2B Institutional & Financial Management:** Features a multi-tier B2B client registry (hospitals, clinics, referring physicians, mobile phlebotomy, lab partners), custom price override matrices per client/test, doctor referral commission tracking, double-entry financial ledgers, and printable periodic statements of account.
 4. **Backend Test Suite (278/278 Passed):** Built with MinGW64 GCC 13.2.0 (C++17) warning-free; execution duration 2 minutes 22 seconds across 22 test files covering API routes, database queries, audit chain tamper detection, and migrations 1 to 34.
 5. **Frontend Test Suite (133/133 Passed) & Production Build:** 18 test files passed in 4.8s (Vitest v1.6.0). Production bundle compiled in 10.25 seconds using Vite 5.2 and strict TypeScript with zero bundling or type-checking errors.
-6. **Reproducible Source Installer Build Verified:** Inno Setup 6.7.3 (`C:\Users\Kemmy\AppData\Local\Programs\Inno Setup 6\iscc.exe`) compiled `packaging/isislab.iss` directly from source in 78.5 seconds, generating `packaging/Output/ISIS-Lab-Setup-v1.1.0.exe` (29.25 MB) with verified version and publisher metadata.
+6. **Reproducible Source Installer Build Verified:** Inno Setup 6.7.3 (`%LOCALAPPDATA%\Programs\Inno Setup 6\iscc.exe`) compiled `packaging/isislab.iss` directly from source in 78.5 seconds, generating `packaging/Output/ISIS-Lab-Setup-v1.1.0.exe` (29.25 MB) with verified version and publisher metadata.
 7. **Commercial Code Signing & SmartScreen Strategy (HOLD Item):** The previous private-root trust injection workflow (`Trust-Publisher.cmd`) is formally rejected as a commercial release mechanism. For general commercial distribution, binaries must be signed with an Authenticode certificate chaining to a publicly recognized CA (or Microsoft Azure Trusted Signing) with RFC 3161 timestamps. Newly signed binaries must accumulate SmartScreen download reputation over time.
 8. **Configurable HL7 Interoperability:** HL7 sending and receiving application identifiers in `src/utils/Hl7.cpp` will be made dynamically configurable with backward-compatible defaults, avoiding breaking existing hospital information systems or clinical analyzers.
 
@@ -46,17 +46,17 @@ Following rigorous scrutiny of build reproducibility, assertion quality, platfor
 
 | Attribute | Detected Value / Specification |
 |---|---|
-| **Repository Root** | `D:\isislab` |
+| **Repository Root** | `<repo>` |
 | **Current Git Branch** | `main` |
 | **Current Git Commit** | `34723293b4aab1184e2ec7f9df2fd3309d4fc52a` |
 | **Working Tree Status** | Clean (17 tracked UI styling files modified and verified) |
 | **Host Operating System** | Microsoft Windows 11 Pro (Version 10.0.22631.0, Build 22631) |
 | **Hardware Architecture** | x86_64 / amd64 |
-| **C++ Toolchain** | MinGW-w64 GCC 13.2.0 (`D:\isislab\mingw64\mingw64\bin\gcc.exe`) |
+| **C++ Toolchain** | MinGW-w64 GCC 13.2.0 (`<repo>\mingw64\mingw64\bin\gcc.exe`) |
 | **CMake Version** | 4.4.3 |
 | **Node.js & npm** | Node.js v24.18.0 / npm 11.16.0 |
 | **Python Environment** | Python 3.12.5 |
-| **Inno Setup Compiler** | Inno Setup 6.7.3 (`C:\Users\Kemmy\AppData\Local\Programs\Inno Setup 6\iscc.exe`) |
+| **Inno Setup Compiler** | Inno Setup 6.7.3 (`%LOCALAPPDATA%\Programs\Inno Setup 6\iscc.exe`) |
 | **Primary Backend Executables** | `build/bin/isislab.exe` & `build/bin/OpenSylab.exe` |
 | **Freshly Built Installer** | `packaging/Output/ISIS-Lab-Setup-v1.1.0.exe` (30,668,691 bytes / 29.25 MB) |
 
@@ -171,10 +171,10 @@ Static analysis across `src/`, `include/`, and `frontend/src/` confirmed zero in
 
 | Build Target | Toolchain | Command | Result | Duration | Artifact Generated |
 |---|---|---|---|---|---|
-| **Backend Test Suite** | MinGW64 GCC 13.2.0 | `cmake --build D:\isislab\build --target opensylab_tests` | **PASS** | 34.2s | `build/bin/opensylab_tests.exe` |
+| **Backend Test Suite** | MinGW64 GCC 13.2.0 | `cmake --build <repo>\build --target opensylab_tests` | **PASS** | 34.2s | `build/bin/opensylab_tests.exe` |
 | **Backend Test Execution** | Native Windows | `build\bin\opensylab_tests.exe` | **PASS** | 142.2s | 278 passed, 0 failed across 22 suites. |
 | **License Test Suite** | MinGW64 GCC 13.2.0 | `build\bin\test_license_manager.exe` | **PASS** | 0.4s | 15 passed, 0 failed (HMAC-SHA256). |
-| **Server Target (`isislab`)**| MinGW64 Release | `cmake --build D:\isislab\build --target isislab` | **PASS** | 18.7s | `build/bin/isislab.exe` |
+| **Server Target (`isislab`)**| MinGW64 Release | `cmake --build <repo>\build --target isislab` | **PASS** | 18.7s | `build/bin/isislab.exe` |
 | **Frontend Test Suite** | Vitest 1.6.0 / jsdom | `npm test -- --run` | **PASS** | 4.8s | 133 passed, 0 failed across 18 files. |
 | **Frontend Production Build**| Vite 5.2.11 / tsc | `npm run build` | **PASS** | 10.3s | `frontend/dist/` (zero TS errors). |
 | **Rebrand Scanner** | Python 3.12 | `python tools/rebrand_scanner.py` | **PASS** | 1.1s | 5/5 compliance checks clean. |
