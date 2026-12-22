@@ -1,14 +1,15 @@
-$Installer = "D:\isislab\packaging\Output\ISIS-Lab-Setup-v1.1.0.exe"
-$LogPath = "D:\isislab\test_sandbox\install.log"
-$AppDir = "D:\isislab\test_sandbox\app"
+$RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
+$Installer = (Join-Path $PSScriptRoot "Output\ISIS-Lab-Setup-v1.1.0.exe")
+$LogPath = (Join-Path $RepoRoot "test_sandbox\install.log")
+$AppDir = (Join-Path $RepoRoot "test_sandbox\app")
 
-if (-not (Test-Path "D:\isislab\test_sandbox")) {
-    New-Item -ItemType Directory -Path "D:\isislab\test_sandbox" -Force | Out-Null
+if (-not (Test-Path (Join-Path $RepoRoot "test_sandbox"))) {
+    New-Item -ItemType Directory -Path (Join-Path $RepoRoot "test_sandbox") -Force | Out-Null
 }
 
 $args = @(
     "/DIR=$AppDir",
-    "/DATADIR=D:\isislab\test_sandbox\lab_data",
+    "/DATADIR=$(Join-Path $RepoRoot 'test_sandbox\lab_data')",
     "/LOG",
     "/VERYSILENT",
     "/SUPPRESSMSGBOXES",

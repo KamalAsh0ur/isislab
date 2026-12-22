@@ -75,9 +75,7 @@ export const Import = () => {
 
   const [csvError, setCsvError] = useState('');
 
-  const [legacyFiles, setLegacyFiles] = useState<string[]>([
-    'c:\\Users\\Kemmy\\Desktop\\Patients31.mdb',
-  ]);
+  const [legacyFiles, setLegacyFiles] = useState<string[]>([]);
   const [newFilePath, setNewFilePath] = useState('');
   const [legacyInspecting, setLegacyInspecting] = useState(false);
   const [legacyInspection, setLegacyInspection] = useState<LegacyInspectionData | null>(null);
@@ -767,25 +765,6 @@ export const Import = () => {
           </>
          )}
         </Button>
-       </div>
-
-       <div className="flex items-center gap-2 mt-2">
-        <span className="text-xs text-slate-400">{t('import.quickSelect')}</span>
-        <button
-         type="button"
-         onClick={() => addLegacyFile('C:\\Users\\Kemmy\\Desktop\\Patients31.mdb')}
-         className="text-xs text-blue-600 hover:text-blue-800 underline font-mono"
-        >
-         + Patients31.mdb (Desktop)
-        </button>
-        <span className="text-slate-300">|</span>
-        <button
-         type="button"
-         onClick={() => addLegacyFile('C:\\Users\\Kemmy\\Desktop\\Patients31_copy.mdb')}
-         className="text-xs text-indigo-600 hover:text-indigo-800 underline font-mono"
-        >
-         + Patients31_copy.mdb (Overlap Test)
-        </button>
        </div>
       </div>
 
