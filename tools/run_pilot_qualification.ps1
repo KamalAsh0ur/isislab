@@ -110,7 +110,7 @@ $dbPath = Join-Path $LabDataDir "database\opensylab.db"
 $sqlite = Get-Command sqlite3 -ErrorAction SilentlyContinue
 if (-not $sqlite) {
     # Check MinGW sqlite3
-    $sqlitePath = "D:\isislab\mingw64\mingw64\bin\sqlite3.exe"
+    $sqlitePath = (Join-Path $PSScriptRoot "..\mingw64\mingw64\bin\sqlite3.exe")
     if (Test-Path $sqlitePath) {
         $sqlite = $sqlitePath
     }

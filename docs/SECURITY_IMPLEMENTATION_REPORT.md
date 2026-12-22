@@ -101,7 +101,7 @@ In strict compliance with the **Coding Agent Prompt (`02_CODING_AGENT_PROMPT.md`
 ## 4. Verification Commands Run & Results
 
 ### 4.1 License Verification Test Suite
-- **Command:** `D:\isislab\build\bin\test_license_manager.exe`
+- **Command:** `<repo>\build\bin\test_license_manager.exe`
 - **Result:** **10/10 Tests Passed (100%)**
   - Machine HWID format validation (`ISIS-HWID-XXXX`)
   - Authentic license accepted as `Valid`
@@ -114,7 +114,7 @@ In strict compliance with the **Coding Agent Prompt (`02_CODING_AGENT_PROMPT.md`
   - License activation and state persistence verified
 
 ### 4.2 Core Backend Test Suite
-- **Command:** `D:\isislab\build\bin\opensylab_tests.exe`
+- **Command:** `<repo>\build\bin\opensylab_tests.exe`
 - **Result:** **265/265 Tests Passed (100%)**
   - All 29 database schema migrations verified
   - Audit trail hash chaining verified

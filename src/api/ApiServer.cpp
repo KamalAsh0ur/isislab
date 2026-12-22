@@ -7478,8 +7478,6 @@ static std::string resolveLegacyAdapterScript() {
     "tools/legacy_backup_adapter.py",
     "../tools/legacy_backup_adapter.py",
     "../../tools/legacy_backup_adapter.py",
-    "D:/isislab/tools/legacy_backup_adapter.py",
-    "D:\\isislab\\tools\\legacy_backup_adapter.py"
   };
   for (const auto &c : candidates) {
     if (std::filesystem::exists(c)) {

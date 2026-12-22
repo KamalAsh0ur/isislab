@@ -1,6 +1,7 @@
 $ErrorActionPreference = "Stop"
 
-$MinGW = "D:\isislab\mingw64\mingw64\bin"
+# MinGW location: $env:MINGW_BIN, else a mingw64 folder beside the repo, else PATH.
+$MinGW = if ($env:MINGW_BIN) { $env:MINGW_BIN } elseif (Test-Path (Join-Path $PSScriptRoot "..\mingw64\mingw64\bin")) { (Join-Path $PSScriptRoot "..\mingw64\mingw64\bin") } else { (Split-Path (Get-Command g++.exe -ErrorAction Stop).Source) }
 $env:PATH = "$MinGW;$env:PATH"
 
 $Windres = Join-Path $MinGW "windres.exe"
