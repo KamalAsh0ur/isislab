@@ -328,12 +328,9 @@ class LegacyMdbAdapter:
         candidates = [
             cleaned_path,
             os.path.join(os.getcwd(), cleaned_path),
-            os.path.join(r"C:\Users\Kemmy\Desktop", cleaned_path),
-            os.path.join(r"C:\Users\Kemmy\Desktop", base),
             os.path.join(os.path.expanduser("~"), "Desktop", cleaned_path),
             os.path.join(os.path.expanduser("~"), "Desktop", base),
             os.path.join(os.path.expanduser("~"), "Downloads", base),
-            os.path.join(r"D:\isislab", base),
         ]
         for c in candidates:
             if c and os.path.exists(c):

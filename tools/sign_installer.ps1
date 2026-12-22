@@ -11,7 +11,7 @@
                  a certificate chaining to a publicly trusted root CA (or Azure Trusted Signing).
 #>
 param(
-    [string]$TargetFile = "D:\isislab\packaging\Output\ISIS-Lab-Setup-v1.1.0.exe",
+    [string]$TargetFile = (Join-Path $PSScriptRoot "..\packaging\Output\ISIS-Lab-Setup-v1.1.0.exe"),
     [ValidateSet("Developer", "Release")][string]$Mode = "Developer",
     [string]$CertificateThumbprint = $env:SIGNING_CERT_THUMBPRINT,
     [string]$CertPath = $env:SIGNING_CERT_PATH,
@@ -119,7 +119,7 @@ if ($Mode -eq "Release") {
 # ---------------------------------------------------------------------------
 # 3. Export Public Certificate for Documentation / Pilot
 # ---------------------------------------------------------------------------
-$packagingDir = "D:\isislab\packaging"
+$packagingDir = (Join-Path $PSScriptRoot "..\packaging")
 if (Test-Path $packagingDir) {
     $cerPath = Join-Path $packagingDir "ISISLab_Publisher.cer"
     Export-Certificate -Cert $cert -FilePath $cerPath -Force | Out-Null
@@ -131,7 +131,7 @@ if (Test-Path $packagingDir) {
 # ---------------------------------------------------------------------------
 $filesToSign = @($TargetFile)
 if (-not (Test-Path $TargetFile)) {
-    $filesToSign = @("D:\isislab\build\bin\isislab.exe", "D:\isislab\build\bin\OpenSylab.exe")
+    $filesToSign = @((Join-Path $PSScriptRoot "..\build\bin\isislab.exe"), (Join-Path $PSScriptRoot "..\build\bin\OpenSylab.exe"))
 }
 
 $timestampServers = @($TimestampServer, "http://timestamp.sectigo.com", "http://timestamp.apple.com/ts01")

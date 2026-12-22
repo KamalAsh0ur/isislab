@@ -58,7 +58,6 @@ function Find-Iscc {
     # 3. Common installation paths
     $candidatePaths = @(
         "$env:LOCALAPPDATA\Programs\Inno Setup 6\iscc.exe",
-        "C:\Users\Kemmy\AppData\Local\Programs\Inno Setup 6\iscc.exe",
         "${env:ProgramFiles(x86)}\Inno Setup 6\iscc.exe",
         "$env:ProgramFiles\Inno Setup 6\iscc.exe"
     )

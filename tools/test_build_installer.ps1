@@ -37,7 +37,7 @@ Assert-Condition ($proc.ExitCode -ne 0) "Missing compiler returns non-zero exit 
 
 # Test 2: Environment variable ISCC_PATH discovery
 Write-Host "`nTest 2: Compiler discovered via environment variable ISCC_PATH" -ForegroundColor Yellow
-$realIscc = "C:\Users\Kemmy\AppData\Local\Programs\Inno Setup 6\iscc.exe"
+$realIscc = "$env:LOCALAPPDATA\Programs\Inno Setup 6\iscc.exe"
 if (Test-Path $realIscc) {
     $env:ISCC_PATH = $realIscc
     Assert-Condition ($env:ISCC_PATH -eq $realIscc) "ISCC_PATH environment variable holds valid path"
