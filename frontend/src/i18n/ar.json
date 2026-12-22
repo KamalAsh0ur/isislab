@@ -937,7 +937,7 @@
     "legacyBackupTitle": "قاعدة بيانات الأنظمة السابقة (.mdb)",
     "legacyBackupSubtitle": "ترحيل المرضى، الزيارات، دليل التحاليل، تقارير الفحوصات المتخصصة (CBC، بول، كيمياء...) والفواتير من الأنظمة السابقة (RealLab، SmartLab)",
     "legacyFilePath": "مسار ملف قاعدة البيانات MDB",
-    "legacyFilePathPlaceholder": "مثال: C:\\Users\\Kemmy\\Desktop\\Patients31.mdb",
+    "legacyFilePathPlaceholder": "مثال: C:\\Users\\<user>\\Desktop\\legacy-backup.mdb",
     "browseFile": "استعراض",
     "analyzeBackup": "تحليل بنية النسخة الاحتياطية",
     "analyzing": "جاري التحليل...",

@@ -23,7 +23,7 @@ def get_openssl_bin():
     found = shutil.which("openssl")
     if found:
         return found
-    candidate = r"D:\isislab\mingw64\mingw64\bin\openssl.exe"
+    candidate = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "mingw64", "mingw64", "bin", "openssl.exe")
     if os.path.exists(candidate):
         return candidate
     return "openssl"

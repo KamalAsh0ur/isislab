@@ -19,6 +19,18 @@ export default defineConfig({
     baseURL: FRONTEND_URL,
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
+    // The app defaults to Arabic (SRS §5) regardless of browser language,
+    // while these specs assert the English labels. Seed the saved locale
+    // preference so every test starts in English deterministically.
+    storageState: {
+      cookies: [],
+      origins: [
+        {
+          origin: FRONTEND_URL,
+          localStorage: [{ name: 'isislab_locale', value: 'en' }],
+        },
+      ],
+    },
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: [
