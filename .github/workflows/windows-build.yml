@@ -53,7 +53,7 @@ jobs:
         rm nginx.zip
 
     - name: Compile Inno Setup Installer
-      uses: Minionguyjpro/Inno-Setup-Action@v1.2.2
+      uses: Minionguyjpro/Inno-Setup-Action@v1.3.0
       with:
         path: packaging/opensylab.iss
         options: /O+
