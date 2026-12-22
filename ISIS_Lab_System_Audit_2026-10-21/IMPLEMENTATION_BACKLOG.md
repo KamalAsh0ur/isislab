@@ -48,11 +48,11 @@
 - **Priority:** **P1**
 - **Status:** **COMPLETED ✅** (2026-10-21)
 - **Domain:** Build Engineering & Release Reproducibility
-- **Problem Statement:** Although Inno Setup 6.7.3 is installed on the build machine (`C:\Users\Kemmy\AppData\Local\Programs\Inno Setup 6\iscc.exe`), the build repository lacked a single-command script that detects this pinned path and verifies source-to-installer reproducibility.
+- **Problem Statement:** Although Inno Setup 6.7.3 is installed on the build machine (`%LOCALAPPDATA%\Programs\Inno Setup 6\iscc.exe`), the build repository lacked a single-command script that detects this pinned path and verifies source-to-installer reproducibility.
 - **Scope:**
   1. Create `tools/build_installer.ps1` with automated path resolution:
      - Check system PATH for `iscc.exe`.
-     - Check standard user location: `C:\Users\Kemmy\AppData\Local\Programs\Inno Setup 6\iscc.exe`.
+     - Check standard user location: `%LOCALAPPDATA%\Programs\Inno Setup 6\iscc.exe`.
      - Check 64-bit/32-bit Program Files: `C:\Program Files (x86)\Inno Setup 6\iscc.exe`.
   2. Script must verify prerequisites (`build/bin/isislab.exe` and `frontend/dist/` exist) before invoking the compiler.
   3. Emit build timing, output file size, and SHA-256 checksum upon completion.

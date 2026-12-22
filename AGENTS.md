@@ -79,27 +79,27 @@ Every feature, database change, and user interface must embody precision, clinic
 ## 🛠️ BUILD & TEST COMMANDS
 
 ### Windows MinGW64 Environment
-MinGW64 toolchain path: `D:\isislab\mingw64\mingw64\bin`
+MinGW64 toolchain path: `<repo>\mingw64\mingw64\bin`
 
 ```powershell
 # Set path and build backend tests
-$env:PATH = 'D:\isislab\mingw64\mingw64\bin;' + $env:PATH; cmake --build D:\isislab\build --target opensylab_tests
+$env:PATH = '<repo>\mingw64\mingw64\bin;' + $env:PATH; cmake --build <repo>\build --target opensylab_tests
 
 # Run backend test suite
-$env:PATH = 'D:\isislab\mingw64\mingw64\bin;' + $env:PATH; & D:\isislab\build\bin\opensylab_tests.exe
+$env:PATH = '<repo>\mingw64\mingw64\bin;' + $env:PATH; & <repo>\build\bin\opensylab_tests.exe
 
 # Build server executable
-$env:PATH = 'D:\isislab\mingw64\mingw64\bin;' + $env:PATH; cmake --build D:\isislab\build --target OpenSylab
+$env:PATH = '<repo>\mingw64\mingw64\bin;' + $env:PATH; cmake --build <repo>\build --target OpenSylab
 
 # Run server executable
 .\start_backend.bat
 # or in PowerShell:
-$env:PATH = 'D:\isislab\mingw64\mingw64\bin;' + $env:PATH; $env:OPENSYLAB_AUDIT_HMAC_KEY = '12345678901234567890123456789012'; & D:\isislab\build\bin\OpenSylab.exe --api
+$env:PATH = '<repo>\mingw64\mingw64\bin;' + $env:PATH; $env:OPENSYLAB_AUDIT_HMAC_KEY = '<generate-your-own-32+-char-secret>'; & <repo>\build\bin\OpenSylab.exe --api
 ```
 
 ### Frontend Environment
 ```powershell
-cd D:\isislab\frontend
+cd <repo>\frontend
 
 # Run Vitest test suite
 npm test -- --run

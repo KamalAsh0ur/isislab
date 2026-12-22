@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect } from './fixtures'
 
 // Phone viewport: the sidebar is an off-canvas drawer opened by the header
 // hamburger. Desktop keeps the sidebar always visible (covered elsewhere).

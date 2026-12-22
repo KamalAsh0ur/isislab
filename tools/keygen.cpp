@@ -135,8 +135,6 @@ std::string resolvePrivateKeyPath(const std::string& userSpecifiedPath, const ch
         "config/isislab_private_key.pem",
         "../config/isislab_private_key.pem",
         "../../config/isislab_private_key.pem",
-        "D:/isislab/config/isislab_private_key.pem",
-        "D:\\isislab\\config\\isislab_private_key.pem"
     };
 
     if (argv0) {

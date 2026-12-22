@@ -125,36 +125,34 @@ The backend implements an HMAC-SHA256 audit chain for audit records. Operators r
 - **Windows**: MinGW64 GCC 13+ (or MSVC 2022), CMake ≥ 3.20, Node.js ≥ 20.
 - **Linux/macOS**: GCC/Clang with C++17 support, CMake ≥ 3.20, OpenSSL 3.x, SQLite3, Node.js ≥ 20.
 
-### 1. Backend Build & Launch (Windows MinGW64)
-```powershell
-# Set MinGW64 compiler path
-$env:PATH = 'D:\isislab\mingw64\mingw64\bin;' + $env:PATH
-
-# Build backend and run test suite
-cmake --build D:\isislab\build --target isislab_tests
-& D:\isislab\build\bin\isislab_tests.exe
-
-# Run ISIS Lab backend server
-$env:OPENSYLAB_AUDIT_HMAC_KEY = (openssl rand -hex 32)
-$env:OPENSYLAB_JWT_SECRET     = (openssl rand -hex 32)
-& D:\isislab\build\bin\isislab.exe --api --api-port 8080 --db isislab.db
-```
-
-### 2. Frontend Launch
-```bash
-cd frontend
-npm install
-npm run dev
-```
-Open **`http://localhost:5173`** in your browser.
-
-### 3. Docker Deployment
+### 1. Docker Deployment (recommended first run)
 ```bash
 cp .env.example .env
 docker compose up -d
 ```
 Access the frontend on **`http://localhost`** and the backend API on
 **`http://localhost:8080`**.
+
+### 2. Backend Build & Launch (Windows MinGW64)
+```powershell
+# From the repository root. Make sure MinGW64 GCC 13+ and CMake 3.20+ are on your PATH.
+cmake -S . -B build -G "MinGW Makefiles"
+cmake --build build --target isislab_tests
+.\build\bin\isislab_tests.exe
+
+# Run the backend server (generate your own secrets, never reuse examples)
+$env:OPENSYLAB_AUDIT_HMAC_KEY = (openssl rand -hex 32)
+$env:OPENSYLAB_JWT_SECRET = (openssl rand -hex 32)
+.\build\bin\isislab.exe --api --api-port 8080 --db isislab.db
+```
+
+### 3. Frontend Launch
+```bash
+cd frontend
+npm install
+npm run dev
+```
+Open **`http://localhost:5173`** in your browser.
 
 ---
 
@@ -200,6 +198,45 @@ All technical guides and specifications are organized under [`docs/`](docs/):
 **If ISIS Lab helps your lab, a ⭐ helps other labs discover it.**
 
 </div>
+
+
+## ❓ Frequently Asked Questions
+
+### What is ISIS Lab?
+ISIS Lab is a free, open-source laboratory information system (LIS/LIMS) for medical analysis laboratories. It manages patients, test orders, sample accessioning with barcode labels, clinical results with reference ranges, quality control, inventory, billing, and lab-to-lab referrals, in Arabic (full RTL) and English.
+
+### Is ISIS Lab really free?
+Yes. ISIS Lab is released under the MIT license. Any laboratory can use, modify, and redistribute it without licensing fees or subscriptions. It was open-sourced after a 90-day pilot at Etqan Lab in Egypt (1 September–30 November 2026), in particular for newly established Egyptian medical labs.
+
+### Does ISIS Lab work offline?
+Yes. ISIS Lab is offline-first: it runs on the laboratory's local network or a single workstation with local SQLite storage, so daily lab work does not depend on internet access. Patient data stays under the laboratory's control.
+
+### What is the difference between LIS and LIMS, and which is ISIS Lab?
+LIS (Laboratory Information System) usually refers to clinical/medical laboratory software, while LIMS (Laboratory Information Management System) is the broader term also used in research and industry. ISIS Lab is a clinical LIS that covers the LIMS workflow end to end: accessioning, analysis, QC, reporting, and audit.
+
+### Does ISIS Lab support Arabic?
+Yes. The interface is fully bilingual Arabic/English with right-to-left layout, Arabic reports, and bilingual consent forms and receipts.
+
+### Is ISIS Lab compliant with ISO 15189?
+ISIS Lab is designed in line with ISO 15189:2022 requirements, including an HMAC-SHA256 audit chain, role-based access control, amendment governance, and quality indicators. It is not a certified medical device, and using it does not by itself confer ISO 15189 accreditation.
+
+### How do I install ISIS Lab?
+There is no prebuilt Windows binary yet. Build from source using the Quick Start instructions above (C++17 backend with CMake, React 19 frontend), or try the live demo with sample data first: https://isislab.vercel.app/login
+
+### نظام إدارة معامل التحاليل مجاني؟
+نعم، نظام ISIS Lab لإدارة معامل التحاليل الطبية مفتوح المصدر ومجاني بالكامل برخصة MIT، بواجهة عربية كاملة ويعمل دون اتصال بالإنترنت داخل شبكة المعمل، وصُمم بما يتوافق مع متطلبات ISO 15189:2022.
+
+## 🆚 ISIS Lab vs. paper-based lab management
+
+| | Paper / spreadsheets | Commercial LIS | ISIS Lab |
+|---|---|---|---|
+| Cost | Hidden error cost | License + subscription | Free, MIT |
+| Arabic RTL interface | Manual | Often add-on | Built in |
+| Offline operation | Yes | Varies | Yes, offline-first |
+| Barcode sample tracking | No | Yes | Yes |
+| QC (Westgard) | Manual charts | Yes | Yes |
+| Audit trail | Paper log | Yes | HMAC-SHA256 chain |
+| Source code access | — | No | Full, open source |
 
 ## License
 

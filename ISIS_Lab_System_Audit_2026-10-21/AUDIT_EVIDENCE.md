@@ -3,7 +3,7 @@
 **Audit Date:** 2026-10-21  
 **Project:** ISIS Lab Desktop v1.1.0  
 **Host Environment:** Windows 11 Pro (OS Build 10.0.22631.0)  
-**Repository Path:** `D:\isislab`  
+**Repository Path:** `<repo>`  
 **Git Branch / Commit:** `main` @ `34723293b4aab1184e2ec7f9df2fd3309d4fc52a`  
 
 ---
@@ -55,7 +55,7 @@ CommitDate: Sat Oct 17 21:30:24 2026 +0300
 
 ### 2.1 Compilers & Runtime Detection
 - **MinGW-w64 GCC:**
-  `D:\isislab\mingw64\mingw64\bin\gcc.exe --version`
+  `<repo>\mingw64\mingw64\bin\gcc.exe --version`
   `gcc.exe (MinGW-W64 x86_64-posix-seh, built by Brecht Sanders, r1) 13.2.0`
 - **CMake:**
   `cmake --version`
@@ -74,8 +74,8 @@ CommitDate: Sat Oct 17 21:30:24 2026 +0300
 ### 3.1 Command & Console Transcript
 Command:
 ```powershell
-$env:PATH = 'D:\isislab\mingw64\mingw64\bin;' + $env:PATH
-& D:\isislab\build\bin\opensylab_tests.exe
+$env:PATH = '<repo>\mingw64\mingw64\bin;' + $env:PATH
+& <repo>\build\bin\opensylab_tests.exe
 ```
 Execution Transcript:
 ```
@@ -108,8 +108,8 @@ Exit Code: `0`
 ### 4.1 Test Execution Transcript
 Command:
 ```powershell
-$env:PATH = 'D:\isislab\mingw64\mingw64\bin;' + $env:PATH
-& D:\isislab\build\bin\test_license_manager.exe
+$env:PATH = '<repo>\mingw64\mingw64\bin;' + $env:PATH
+& <repo>\build\bin\test_license_manager.exe
 ```
 Output:
 ```
@@ -136,7 +136,7 @@ Command:
 ```powershell
 cmd /c "npm test -- --run"
 ```
-Directory: `D:\isislab\frontend`
+Directory: `<repo>\frontend`
 Output:
 ```
  ✓ src/test/demoMode.test.ts (6)
@@ -174,7 +174,7 @@ Command:
 ```powershell
 cmd /c "npm run build"
 ```
-Directory: `D:\isislab\frontend`
+Directory: `<repo>\frontend`
 Output:
 ```
 > isislab-lims@1.1.0 build
@@ -216,11 +216,11 @@ Exit Code: `0`
 ## 8. Installer Compilation & Authenticode Code Signing Evidence
 
 ### 8.1 Inno Setup 6.7.3 Source Compilation
-- **Compiler Executable:** `C:\Users\Kemmy\AppData\Local\Programs\Inno Setup 6\iscc.exe`
-- **Script File:** `D:\isislab\packaging\isislab.iss`
+- **Compiler Executable:** `%LOCALAPPDATA%\Programs\Inno Setup 6\iscc.exe`
+- **Script File:** `<repo>\packaging\isislab.iss`
 - **Command:**
 ```powershell
-& "C:\Users\Kemmy\AppData\Local\Programs\Inno Setup 6\iscc.exe" D:\isislab\packaging\isislab.iss
+& "%LOCALAPPDATA%\Programs\Inno Setup 6\iscc.exe" <repo>\packaging\isislab.iss
 ```
 - **Execution Log Excerpt:**
 ```
@@ -230,14 +230,14 @@ Compiling [Code] section
 Creating setup files
    Verification successful
    Updating icons (Setup.exe)
-   Compressing: D:\isislab\packaging\..\build\bin\isislab.exe
-   Compressing: D:\isislab\packaging\..\build\bin\OpenSylab.exe
-   Compressing: D:\isislab\packaging\..\frontend\dist\...
+   Compressing: <repo>\packaging\..\build\bin\isislab.exe
+   Compressing: <repo>\packaging\..\build\bin\OpenSylab.exe
+   Compressing: <repo>\packaging\..\frontend\dist\...
    Updating version info (Setup.exe)
    Updating manifest (Setup.exe)
 
 Successful compile (78.547 sec). Resulting Setup program filename is:
-D:\isislab\packaging\Output\ISIS-Lab-Setup-v1.1.0.exe
+<repo>\packaging\Output\ISIS-Lab-Setup-v1.1.0.exe
 ```
 - **Exit Code:** `0`
 - **Resulting Binary Size:** `30,668,691 bytes (29.25 MB)`
@@ -250,7 +250,7 @@ powershell -ExecutionPolicy Bypass -File tools/verify_installer.ps1
 Output:
 ```
 ================ METADATA & VERSION INFO ================
-File Name:           D:\isislab\packaging\Output\ISIS-Lab-Setup-v1.1.0.exe
+File Name:           <repo>\packaging\Output\ISIS-Lab-Setup-v1.1.0.exe
 File Size (MB):      29.25
 File Description:    ISIS Lab Clinical LIMS Desktop Installer
 Product Name:        ISIS Lab

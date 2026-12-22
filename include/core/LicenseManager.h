@@ -37,10 +37,15 @@ struct LicenseInfo {
     std::string plan{"lifetime"};
 
     bool isValid() const {
-        return status == LicenseStatus::Valid || status == LicenseStatus::MaintenanceExpired;
+        // Open-source edition (MIT): no activation key is required.
+        // A fresh install with no license file runs fully unlocked;
+        // signed license files remain supported for support contracts.
+        return status == LicenseStatus::Valid || status == LicenseStatus::MaintenanceExpired
+            || status == LicenseStatus::NoLicense;
     }
 
     bool hasFeature(const std::string& feature) const {
+        if (status == LicenseStatus::NoLicense) return true;
         if (!isValid()) return false;
         for (const auto& f : features) {
             if (f == feature || f == "*") return true;

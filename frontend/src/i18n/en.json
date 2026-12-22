@@ -937,7 +937,7 @@
     "legacyBackupTitle": "Legacy Laboratory Database Backup (.mdb)",
     "legacyBackupSubtitle": "Migrate patients, visits, test catalog, panel reports (CBC, Urine, Chemistry...), and billing from legacy systems (RealLab, SmartLab, etc.)",
     "legacyFilePath": "MDB Database File Path",
-    "legacyFilePathPlaceholder": "e.g. C:\\Users\\Kemmy\\Desktop\\Patients31.mdb",
+    "legacyFilePathPlaceholder": "e.g. C:\\Users\\<user>\\Desktop\\legacy-backup.mdb",
     "browseFile": "Browse",
     "analyzeBackup": "Analyze Backup Structure",
     "analyzing": "Analyzing...",
